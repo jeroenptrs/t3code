@@ -183,7 +183,7 @@ const BackgroundWaitTool = Tool.make("t3_background_wait", {
 
 const ScheduleTaskTool = Tool.make("schedule_task", {
   description:
-    "Schedule only if asked; to watch, wait here. Needs `prompt`, object `schedule`. Waits if busy; `sendMode=auto` steers. `scheduledTaskId` updates given fields; `enabled=false` pauses. Report next run/`webhookUrl` (new; else Settings). Webhook prompt: {{body.path}}, {{headers.name}}, {{query.name}}, {{body}}, {{request}} (untrusted).",
+    "Schedule only if asked; to watch, wait here. Needs `prompt`, object `schedule`; fixed times may add IANA `timeZone`. Waits if busy; `sendMode=auto` steers. `scheduledTaskId` updates given fields; `enabled=false` pauses. Report next run/`webhookUrl` (new; else Settings). Webhook prompt: {{body.path}}, {{headers.name}}, {{query.name}}, {{body}}, {{request}} (untrusted).",
   parameters: OrchestratorMcpSaveScheduledTaskInput,
   success: OrchestratorMcpScheduleTaskResult,
   failure: OrchestratorMcpFailure,

@@ -74,7 +74,7 @@ export function scheduleLabel(
     .filter((day) => day >= 0 && day <= 6)
     .toSorted((a, b) => a - b);
   const time = formatTimeOfDay(schedule.timeOfDay, timestampFormat);
-  const zone = scheduleTimeZoneLabel(timeZone, runAt);
+  const zone = scheduleTimeZoneLabel(schedule.timeZone ?? timeZone, runAt);
   if (weekdays.length === 0 || weekdays.length === 7) {
     return zone === undefined
       ? resolve(msg`Daily at ${{ time }}`)
@@ -125,6 +125,9 @@ export function validateScheduledTasksSearch(raw: Record<string, unknown>): {
 }
 
 export type ScheduleMode = "fixed" | "once" | "interval" | "webhook";
+
+/** The zone new fixed-time schedules start in: wherever the person editing is. */
+export const localTimeZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
 export type WorkspaceMode = "root" | "worktree" | "existing_worktree";
 
 export interface DraftState extends WebhookDedupeDraft {
@@ -138,6 +141,8 @@ export interface DraftState extends WebhookDedupeDraft {
   /** Local date and time as a `datetime-local` input value, such as 2026-11-02T15:00. */
   readonly runAt: string;
   readonly savedRunAt: { readonly iso: string; readonly local: string } | null;
+  /** IANA zone for `timeOfDay`; empty means the server's local zone. */
+  readonly timeZone: string;
   readonly weekdays: ReadonlySet<number>;
   readonly projectId: string;
   readonly threadId: string;
@@ -311,6 +316,7 @@ export function scheduleFromDraft(
   return {
     type: "fixed_time",
     timeOfDay: draft.timeOfDay,
+    ...(draft.timeZone ? { timeZone: draft.timeZone } : {}),
     ...(selectedEveryDay ? {} : { weekdays: [...draft.weekdays].toSorted() }),
   };
 }
@@ -344,6 +350,7 @@ export function taskToDraft(task: ScheduledTask): DraftState {
     // A time input shows nothing for an unpadded hour such as 9:05, which agents may save.
     timeOfDay: schedule.type === "fixed_time" ? schedule.timeOfDay.padStart(5, "0") : "09:00",
     ...scheduledRunAtDraft(schedule.type === "once" ? schedule.runAt : undefined),
+    timeZone: schedule.type === "fixed_time" ? (schedule.timeZone ?? "") : localTimeZone(),
     weekdays,
     projectId: task.projectId,
     threadId: task.threadId ?? "",
