@@ -33,10 +33,16 @@ export function nextScheduledRunAt(
 
   const time = parseTimeOfDay(schedule.timeOfDay);
   if (time === null) return null;
+  // Wall-clock parts and weekdays are read in the zone `from` carries, so a
+  // schedule with its own zone moves `from` there before stepping through days.
+  const start =
+    schedule.timeZone === undefined
+      ? from
+      : DateTime.setZone(from, DateTime.zoneMakeNamedUnsafe(schedule.timeZone));
   const weekdays =
     schedule.weekdays && schedule.weekdays.length > 0 ? new Set(schedule.weekdays) : null;
   for (let offset = -1; offset <= 7; offset += 1) {
-    const targetDay = DateTime.add(from, { days: offset });
+    const targetDay = DateTime.add(start, { days: offset });
     if (weekdays !== null && !weekdays.has(DateTime.toParts(targetDay).weekDay)) continue;
     // Resolve the wall time afresh: keeping the offset of `from` would pick the
     // repeated fall-back hour once `from` is in it, scheduling the slot twice.
@@ -72,6 +78,7 @@ export function isSameSchedule(a: ScheduledTaskSchedule, b: ScheduledTaskSchedul
     bTime !== null &&
     aTime.hour === bTime.hour &&
     aTime.minute === bTime.minute &&
+    a.timeZone === b.timeZone &&
     weekdayKey(a.weekdays) === weekdayKey(b.weekdays)
   );
 }
