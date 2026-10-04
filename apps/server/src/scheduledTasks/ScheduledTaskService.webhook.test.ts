@@ -95,6 +95,8 @@ const withService = <A, E>(
     readonly sql?: SqlClient.SqlClient;
     readonly workers?: Map<string, Effect.Effect<void>>;
     readonly policy?: ManagedPolicyDocument;
+    readonly relayHookBaseUrl?: string;
+    readonly publicUrl?: string;
   } = {},
 ) =>
   Effect.gen(function* () {
@@ -152,7 +154,23 @@ const withService = <A, E>(
       const service = yield* ScheduledTaskService.ScheduledTaskService;
       const sql = yield* SqlClient.SqlClient;
       return yield* body({ service, launches, sql, secretsByRef });
-    }).pipe(Effect.provide(Layer.fresh(serviceLayer)));
+    }).pipe(
+      Effect.provide(
+        Layer.fresh(
+          serviceLayer.pipe(
+            Layer.provide(
+              Layer.succeed(
+                ScheduledTaskService.ScheduledTaskWebhookOrigin,
+                Effect.succeed({
+                  relayHookBaseUrl: options.relayHookBaseUrl ?? null,
+                  publicUrl: options.publicUrl ?? null,
+                }),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   });
 
 it.effect("dispatches exactly the rendered prompt and logs the delivery", () =>
@@ -219,6 +237,39 @@ it("builds the relay hook URL from the managed tunnel's key, never the environme
     assert.isNull(ScheduledTaskService.relayHookBaseUrl({ relayUrl, tunnelName }));
   }
 });
+
+it.effect(
+  "gives webhook tasks a relay URL when the environment has a managed tunnel, even with a public URL",
+  () =>
+    withService(
+      ({ service }) =>
+        Effect.gen(function* () {
+          const { task } = yield* service.upsert(yield* webhookTaskInput());
+          const token = task.webhook!.path.split("/").at(-1);
+          assert.equal(
+            task.webhook?.url,
+            `https://relay.example.com/v1/hooks/0123456789abcdef/scheduled-task%3Ahook/${token}`,
+          );
+        }),
+      {
+        relayHookBaseUrl: "https://relay.example.com/v1/hooks/0123456789abcdef",
+        publicUrl: "https://t3.example.com",
+      },
+    ),
+);
+
+it.effect("builds the URL from the public URL when not linked", () =>
+  withService(
+    ({ service }) =>
+      Effect.gen(function* () {
+        const { task } = yield* service.upsert(yield* webhookTaskInput());
+        assert.equal(task.webhook!.url, `https://t3.example.com${task.webhook!.path}`);
+        const listed = yield* service.list();
+        assert.equal(listed.tasks[0]?.webhook?.url, task.webhook!.url);
+      }),
+    { publicUrl: "https://t3.example.com" },
+  ),
+);
 
 it.effect("answers not found for a wrong token or unknown hook without logging", () =>
   withService(({ service }) =>
