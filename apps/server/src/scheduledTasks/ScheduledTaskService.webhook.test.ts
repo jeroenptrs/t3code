@@ -85,6 +85,34 @@ const requestFor = (
   ...overrides,
 });
 
+/** A service whose launches are pushed to `launches`, each then running `hold`. */
+const serviceLayer = (
+  launches: Queue.Queue<LaunchInput>,
+  hold: Effect.Effect<void> = Effect.void,
+) =>
+  ScheduledTaskService.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        NodePlatformCrypto.layer,
+        Scheduler.layer,
+        Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+          launch: (input) =>
+            Queue.offer(launches, input).pipe(
+              Effect.andThen(hold),
+              Effect.as({ threadId: "thread-1", resumed: false } as never),
+            ),
+        }),
+        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+          namedProjectsRoot: "/projects",
+          isScratchProject: () => Effect.succeed(false),
+        }),
+        Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+        Layer.mock(SecretRequests.SecretRequests)({}),
+        ManagedPolicy.layerTest(),
+      ),
+    ),
+  );
+
 const withService = <A, E>(
   body: (input: {
     readonly service: ScheduledTaskService.ScheduledTaskService["Service"];
@@ -839,7 +867,9 @@ it.effect("main retention keeps fifty runs and preserves filtered and dedupe buc
       yield* Queue.take(launches);
       for (const outcome of ["filtered", "duplicate"]) {
         yield* sql`WITH RECURSIVE n(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM n WHERE value < 20)
-        INSERT INTO scheduled_task_webhook_deliveries
+        INSERT INTO scheduled_task_webhook_deliveries (delivery_id, task_id, received_at, method, query,
+          headers_json, body, body_bytes, body_truncated, outcome, signature_verified,
+          missing_fields_json, rendered_prompt, error)
         SELECT ${outcome} || n.value, d.task_id, d.received_at, d.method, d.query, d.headers_json, d.body,
           d.body_bytes, d.body_truncated, ${outcome}, d.signature_verified, d.missing_fields_json, d.rendered_prompt, d.error
         FROM n CROSS JOIN (SELECT * FROM scheduled_task_webhook_deliveries WHERE outcome = 'accepted' LIMIT 1) d`;
@@ -939,4 +969,56 @@ it.effect("checks filters after the signature and max age, and runs only matchin
       ]);
     }),
   ),
+);
+it.effect("dispatches accepted deliveries a restart cut off, in order and once", () =>
+  Effect.gen(function* () {
+    const launches = yield* Queue.unbounded<LaunchInput>();
+    // Each launch finishes once it takes a token, so the test picks which
+    // launch is still mid-dispatch when a run stops.
+    const tokens = yield* Queue.unbounded<void>();
+    const held = Queue.take(tokens);
+    const service = ScheduledTaskService.ScheduledTaskService;
+    const deliveryId = (result: ScheduledTaskService.WebhookTriggerResult) =>
+      result._tag === "accepted" ? result.deliveryId : assert.fail(result._tag);
+    const commandIdOf = (id: string) => `scheduled-task:scheduled-task:hook:webhook:${id}`;
+    const nextLaunch = Queue.take(launches).pipe(Effect.map((launch) => launch.commandId));
+
+    // First run: one delivery is mid-dispatch and one waits behind it when
+    // the server stops; both were already answered 202.
+    const first = yield* Effect.gen(function* () {
+      const { task } = yield* (yield* service).upsert(yield* webhookTaskInput());
+      const running = deliveryId(yield* (yield* service).triggerWebhook(requestFor(task)));
+      const queued = deliveryId(yield* (yield* service).triggerWebhook(requestFor(task)));
+      assert.equal(yield* nextLaunch, commandIdOf(running));
+      return { task, running, queued };
+    }).pipe(Effect.provide(serviceLayer(launches, held)));
+
+    // Second run: both dispatch in arrival order before a new delivery, the
+    // interrupted one under its original command id so a committed dispatch
+    // replays instead of running twice.
+    const inFlight = yield* Effect.gen(function* () {
+      yield* Queue.offerAll(tokens, [undefined, undefined, undefined]);
+      const fresh = deliveryId(yield* (yield* service).triggerWebhook(requestFor(first.task)));
+      assert.deepEqual(
+        [yield* nextLaunch, yield* nextLaunch, yield* nextLaunch],
+        [first.running, first.queued, fresh].map(commandIdOf),
+      );
+      // Queued behind `fresh`, so it launches only after `fresh` is recorded
+      // as dispatched. It is mid-dispatch when this run stops.
+      const last = deliveryId(yield* (yield* service).triggerWebhook(requestFor(first.task)));
+      assert.equal(yield* nextLaunch, commandIdOf(last));
+      return last;
+    }).pipe(Effect.provide(serviceLayer(launches, held)));
+
+    // Third run: only the delivery still mid-dispatch runs again.
+    yield* Effect.gen(function* () {
+      const fresh = deliveryId(yield* (yield* service).triggerWebhook(requestFor(first.task)));
+      assert.deepEqual([yield* nextLaunch, yield* nextLaunch], [inFlight, fresh].map(commandIdOf));
+      const { deliveries } = yield* (yield* service).listWebhookDeliveries({ id: first.task.id });
+      assert.deepEqual(
+        deliveries.map((delivery) => delivery.outcome),
+        Array.from({ length: 5 }, () => "accepted"),
+      );
+    }).pipe(Effect.provide(serviceLayer(launches)));
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
