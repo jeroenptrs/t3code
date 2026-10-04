@@ -27,6 +27,7 @@ import {
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import type { MenuAction } from "@react-native-menu/menu";
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
+import { describeWebhookAudit } from "@t3tools/client-runtime/portal-user";
 import {
   isAtomCommandInterrupted,
   atomCommandFailureMessage,
@@ -1573,6 +1574,8 @@ function TaskForm({
   );
 }
 
+const rotatedOnFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+
 function WebhookScheduleDetails({
   environmentId,
   task,
@@ -1625,6 +1628,15 @@ function WebhookScheduleDetails({
           {resolved.note !== null ? (
             <Text className="text-sm text-foreground-muted">{resolved.note}</Text>
           ) : null}
+          {webhook === undefined
+            ? null
+            : describeWebhookAudit(webhook, (isoDate) =>
+                rotatedOnFormatter.format(new Date(isoDate)),
+              ).map((line) => (
+                <Text key={line} className="text-sm text-foreground-muted">
+                  {line}
+                </Text>
+              ))}
           <Button
             label={rotating ? gt`Rotating…` : gt`Rotate URL`}
             tone="danger"
