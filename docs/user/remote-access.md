@@ -85,7 +85,7 @@ The original becomes read-only. Recent messages travel with the thread. Recreate
 
 ## Manage or revoke access
 
-In **Settings → Sharing & access** filter to the intended host first. Changes can affect every displayed environment. Revoke unused links and each session for a lost device. **Sign out all other clients** also ends unused pairing links and incoming machine links.
+In **Settings → Sharing & access** filter to the intended host first. Changes can affect every displayed environment. Revoke unused links and each session for a lost device. **Sign out all other clients** also ends unused pairing links and incoming machine links. On a server where people sign in with Microsoft Entra ID, browsers sign in instead of pairing, and pairing links are issued from the host rather than in Settings; see [Deploying the Slack conversation portal](./slack-conversation-portal-deployment.md).
 
 Use `t3 pair --scope orchestration:read` to limit access. Repeat `--scope` for additional permissions. Re-pair to change them. **Account → T3 Connect → Deregister** or `t3 connect unlink` removes the host from Connect. Separately paired devices retain access.
 

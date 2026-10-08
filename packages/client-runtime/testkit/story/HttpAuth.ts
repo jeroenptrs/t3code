@@ -1,5 +1,5 @@
 import { expect } from "@effect/vitest";
-import type { AuthEnvironmentScope, AuthSessionState } from "@t3tools/contracts/auth";
+import type { AuthEnvironmentScope } from "@t3tools/contracts/auth";
 import { type EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   ORCHESTRATION_PROTOCOL_HEADER,
@@ -12,6 +12,7 @@ import {
   OrchestrationV2ThreadBoundedSnapshot,
   OrchestrationV2ThreadTranscript,
 } from "@t3tools/contracts/orchestrationV2";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
