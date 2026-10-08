@@ -1,3 +1,4 @@
+import { AuthUserId, AuthUserReference } from "./authUser.ts";
 import { OrchestrationMessageContext } from "./composerContext.ts";
 import { withRecordIdTable } from "./orchestrationV2IdTable.ts";
 import { withCompactShellWire } from "./orchestrationV2ShellWire.ts";
@@ -658,6 +659,11 @@ export type OrchestrationV2LinkedThreadClaim = typeof OrchestrationV2LinkedThrea
 
 export const OrchestrationV2AppThread = Schema.Struct({
   ...OrchestrationV2CreationFields,
+  /**
+   * Portal user whose session started the thread. Audit only; absent for
+   * agents, scheduled runs, forks, child tasks and sessions without a user.
+   */
+  createdByUserId: Schema.optional(AuthUserId),
   id: ThreadId,
   projectId: ProjectId,
   title: TrimmedNonEmptyString,
@@ -2957,6 +2963,8 @@ export type OrchestrationV2LatestVisibleMessageSummary =
 
 export const OrchestrationV2ThreadShell = Schema.Struct({
   ...OrchestrationV2CreationFields,
+  /** Portal user who started the thread, named on read; absent when no user did. */
+  createdByUser: Schema.optional(AuthUserReference),
   id: ThreadId,
   projectId: ProjectId,
   title: Schema.String,
@@ -3071,6 +3079,7 @@ export const latestResultCompletedAt = (
 export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   createdBy: Schema.optionalKey(OrchestrationV2ThreadShell.fields.createdBy),
   creationSource: Schema.optionalKey(OrchestrationV2ThreadShell.fields.creationSource),
+  createdByUser: OrchestrationV2ThreadShell.fields.createdByUser,
   projectId: Schema.optionalKey(OrchestrationV2ThreadShell.fields.projectId),
   title: Schema.optionalKey(OrchestrationV2ThreadShell.fields.title),
   providerInstanceId: Schema.optionalKey(OrchestrationV2ThreadShell.fields.providerInstanceId),
@@ -3848,6 +3857,8 @@ export const OrchestrationV2Command = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("thread.create"),
     ...OrchestrationV2CreationFields,
+    /** Set by the server from the creating session; a client-sent value is replaced. */
+    createdByUserId: Schema.optional(AuthUserId),
     commandId: CommandId,
     threadId: ThreadId,
     projectId: ProjectId,
