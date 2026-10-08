@@ -6,10 +6,10 @@ import {
   type AuthEnvironmentScope,
   AuthOrchestrationOperateScope,
   type AuthClientMetadata,
-  type AuthSessionState,
   AuthTerminalOperateScope,
   sessionGrantsScope,
 } from "@t3tools/contracts/auth";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { AUTH_SCOPE_OPTIONS } from "@t3tools/shared/authScopeOptions";

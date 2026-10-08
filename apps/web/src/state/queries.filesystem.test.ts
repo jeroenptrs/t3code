@@ -1,5 +1,6 @@
-import { AuthFilesystemReadScope, type AuthSessionState } from "@t3tools/contracts/auth";
+import { AuthFilesystemReadScope } from "@t3tools/contracts/auth";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import type { VcsListRefsResult, VcsRef } from "@t3tools/contracts/git";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";

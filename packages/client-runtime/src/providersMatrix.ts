@@ -1,9 +1,9 @@
 import {
   AuthProvidersManageScope,
-  type AuthSessionState,
   AuthSettingsWriteScope,
   sessionGrantsScope,
 } from "@t3tools/contracts/auth";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import {

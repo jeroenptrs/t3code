@@ -60,6 +60,21 @@ export interface ServerDerivedPaths {
   readonly secretsDir: string;
 }
 
+/**
+ * Microsoft Entra ID sign-in for browsers. When set, human browser access
+ * requires a user-bound session. See docs/internals/04_environment-auth.md.
+ */
+export interface EntraSignInConfig {
+  readonly tenantId: string;
+  readonly clientId: string;
+  readonly clientSecret: Redacted.Redacted<string>;
+  /**
+   * Canonical public origin of the portal. The OAuth redirect URI is built
+   * from it, never from request or forwarded headers.
+   */
+  readonly publicUrl: URL;
+}
+
 export interface DeriveServerPathsOptions {
   readonly baseDirIsExplicit?: boolean;
 }
@@ -120,6 +135,7 @@ export class ServerConfig extends Context.Service<
     readonly tailscaleServePort: number;
     /** Turned on by this command line, so for the tailnet active now, not a remembered one. */
     readonly tailscaleServeRequested?: boolean | undefined;
+    readonly entraSignIn?: EntraSignInConfig | undefined;
   }
 >()("t3/config/ServerConfig") {
   static readonly layerTest = (
