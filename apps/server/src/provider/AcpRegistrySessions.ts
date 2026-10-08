@@ -10,6 +10,7 @@ import {
 import { CommandId, ThreadId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { Project } from "@t3tools/contracts/project";
 import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { AuthUserId } from "@t3tools/contracts/authUser";
 import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/server/AcpRegistryRuntimeCoordinator";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
@@ -71,6 +72,7 @@ export class AcpRegistrySessions extends Context.Service<
      */
     readonly importSession: (
       input: AcpRegistryImportSessionInput,
+      createdByUserId?: AuthUserId | null,
     ) => Effect.Effect<AcpRegistryImportSessionResult, AcpRegistryOperationError>;
   }
 >()("t3/provider/AcpRegistrySessions") {}
@@ -177,6 +179,7 @@ const make = Effect.gen(function* () {
 
   const importSession = Effect.fn("AcpRegistrySessions.importSession")(function* (
     input: AcpRegistryImportSessionInput,
+    createdByUserId: AuthUserId | null = null,
   ) {
     const { workspaceRoot } = yield* project(input.projectId);
     const { instance } = yield* sessionManager(input.instanceId);
@@ -267,6 +270,7 @@ const make = Effect.gen(function* () {
           },
           createdBy: "user",
           creationSource: "web",
+          createdByUserId,
         }),
       ),
     );
