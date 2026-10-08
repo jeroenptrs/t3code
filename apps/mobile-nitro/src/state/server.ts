@@ -8,13 +8,10 @@ import {
   createEnvironmentSessionAtoms,
   sessionDeniesScope,
 } from "@t3tools/client-runtime/state/session";
-import {
-  type AuthEnvironmentScope,
-  type AuthSessionState,
-  sessionGrantsScope,
-} from "@t3tools/contracts/auth";
+import { type AuthEnvironmentScope, sessionGrantsScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
 import type { ScheduledTaskListResult } from "@t3tools/contracts/scheduledTask";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 

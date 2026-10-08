@@ -15,9 +15,11 @@ export const Route = createFileRoute("/pair")({
       };
     }
 
-    // "guest" gets here only when a link on the guest page is preloaded. Sending it to "/" would
-    // loop, because "/" sends it back here and a preload follows redirects without a limit.
-    if (authGateState.status === "authenticated" || authGateState.status === "hosted-static") {
+    // Signed-in browsers have nothing to pair, and with Entra sign-in on the root shows sign-in
+    // instead of the pairing screen. "guest" gets here only when a link on the guest page is
+    // preloaded. Sending it to "/" would loop, because "/" sends it back here and a preload
+    // follows redirects without a limit.
+    if (authGateState.status !== "requires-auth" && authGateState.status !== "guest") {
       throw redirect({ to: "/", replace: true });
     }
     return {
@@ -38,6 +40,9 @@ function PairRouteView() {
 
   if (authGateState.status === "hosted-pairing") {
     return <HostedPairingRouteSurface />;
+  }
+  if (authGateState.status !== "requires-auth") {
+    return null;
   }
 
   return (

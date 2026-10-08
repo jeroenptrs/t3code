@@ -1,8 +1,5 @@
-import {
-  AuthEnvironmentMaintainScope,
-  sessionGrantsScope,
-  type AuthSessionState,
-} from "@t3tools/contracts/auth";
+import { AuthEnvironmentMaintainScope, sessionGrantsScope } from "@t3tools/contracts/auth";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import {
   CLI_RELEASES_PAGE_URL,
   cliReleaseChannelOf,

@@ -2,8 +2,8 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   sessionGrantsScope,
-  type AuthSessionState,
 } from "@t3tools/contracts/auth";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { GuestShareListResult } from "@t3tools/contracts/guestShare";
 import * as Cause from "effect/Cause";
