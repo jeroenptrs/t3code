@@ -5,12 +5,12 @@ import {
   AuthOrchestrationReadScope,
   AuthTerminalOperateScope,
   type AuthEnvironmentScope,
-  type AuthSessionState,
 } from "@t3tools/contracts/auth";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentCloudLinkStateResult } from "@t3tools/contracts/environmentHttp";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";

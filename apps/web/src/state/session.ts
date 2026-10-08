@@ -5,11 +5,11 @@ import {
 } from "@t3tools/client-runtime/state/session";
 import {
   type AuthEnvironmentScope,
-  type AuthSessionState,
   AuthRelayConfigureScope,
   sessionGrantsScope,
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";

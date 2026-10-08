@@ -504,6 +504,8 @@ type CreatePairingLinkProps = {
   /** Opens the dialog for a new pairing link right away. */
   readonly initiallyOpen?: boolean;
   environmentId: EnvironmentId;
+  /** False with Entra sign-in on: only the host CLI issues pairing credentials there. */
+  canCreatePairingLinks: boolean;
   /** `watched`: the dialog that made it stayed open, so nothing else is on screen by now. */
   onPairingLinkCreated: (result: AuthPairingCredentialResult, watched: boolean) => void;
   delegatableScopes: ReadonlyArray<AuthEnvironmentScope>;
@@ -511,6 +513,7 @@ type CreatePairingLinkProps = {
 
 export const CreatePairingLink = memo(function CreatePairingLink({
   environmentId,
+  canCreatePairingLinks,
   onPairingLinkCreated,
   delegatableScopes,
   initiallyOpen = false,
@@ -584,7 +587,7 @@ export const CreatePairingLink = memo(function CreatePairingLink({
 
   return (
     <>
-      {pairingDenial !== undefined ? (
+      {canCreatePairingLinks && pairingDenial !== undefined ? (
         <ManagedControl reason={pairingDenial}>
           <Button size="xs-multiline" className="max-w-full" variant="default" disabled>
             <PlusIcon className="size-3" />
@@ -596,7 +599,7 @@ export const CreatePairingLink = memo(function CreatePairingLink({
         open={dialogOpen && pairingDenial === undefined}
         onOpenChange={handlePairingDialogOpenChange}
       >
-        {pairingDenial === undefined ? (
+        {canCreatePairingLinks && pairingDenial === undefined ? (
           <DialogTrigger
             render={
               <Button size="xs-multiline" className="max-w-full" variant="default">
