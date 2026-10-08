@@ -10,6 +10,7 @@ import type { ThreadRepositorySection } from "@t3tools/client-runtime/state/thre
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { resolveCheckoutBranch } from "@t3tools/client-runtime/checkout-branch";
+import { describeThreadCreator } from "@t3tools/client-runtime/portal-user";
 import { changeRequestTermKind } from "../../../lib/changeRequestTerm";
 import {
   CommonActions,
@@ -176,6 +177,7 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
             )}`
           : statusSummary(gitStatus.data, m);
   const currentWorktreePath = repository === undefined ? selectedThreadWorktreePath : null;
+  const creatorLabel = describeThreadCreator(selectedThread?.source.createdByUser);
   const gitOperationLabel = gitState.gitOperationLabel;
   const busy = gitOperationLabel !== null;
   const hasPrimaryRemote = gitStatus.data?.hasPrimaryRemote ?? false;
@@ -570,6 +572,11 @@ function GitOverviewSheetContent(props: GitOverviewSheetProps) {
             {currentWorktreePath}
           </Text>
         </ListSection>
+      ) : null}
+      {creatorLabel !== null ? (
+        <Text textRole="footnote" className="px-4 text-foreground-muted">
+          {creatorLabel}
+        </Text>
       ) : null}
     </NativeScrollView>
   );
