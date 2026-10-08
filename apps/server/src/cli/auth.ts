@@ -4,6 +4,7 @@ import {
   AuthStandardClientScopes,
 } from "@t3tools/contracts/auth";
 import { AuthSessionId } from "@t3tools/contracts/baseSchemas";
+import { EntraGuid } from "@t3tools/contracts/authUser";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -23,6 +24,8 @@ import {
   formatIssuedSession,
   formatPairingCredentialList,
   formatSessionList,
+  formatProvisionedAdministrator,
+  formatUserList,
 } from "../cliAuthFormat.ts";
 import * as ServerConfig from "../config.ts";
 import { authScopesFlag } from "./authScopes.ts";
@@ -33,6 +36,8 @@ import {
   resolveCliAuthConfig,
 } from "./config.ts";
 import * as RunningServer from "./runningServer.ts";
+import * as UserRegistry from "../auth/UserRegistry.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 
 const runWithEnvironmentAuth = Effect.fn("auth.runWithEnvironmentAuth")(function* <A, E, R>(
   flags: CliAuthLocationFlags,
@@ -62,6 +67,36 @@ const changeAccess = <A, E, R, E2, R2>(change: {
   readonly viaServer: (client: RunningServer.ServerClient) => Effect.Effect<A, E, R>;
   readonly locally: Effect.Effect<A, E2, R2>;
 }) => RunningServer.changeState({ scopes: [AuthAccessWriteScope], ...change });
+
+// Opens the local state directly, like the other auth commands, so it works
+// whether or not a server is running against the same state directory.
+const runWithUserRegistry = <A, E>(
+  flags: CliAuthLocationFlags,
+  run: (
+    userRegistry: UserRegistry.UserRegistry["Service"],
+    config: ServerConfig.ServerConfig["Service"],
+  ) => Effect.Effect<A, E>,
+  options?: {
+    readonly quietLogs?: boolean;
+  },
+) =>
+  Effect.gen(function* () {
+    const logLevel = yield* GlobalFlag.LogLevel;
+    const config = yield* resolveCliAuthConfig(flags, logLevel);
+    const minimumLogLevel = options?.quietLogs ? "Error" : config.logLevel;
+    return yield* Effect.gen(function* () {
+      const userRegistry = yield* UserRegistry.UserRegistry;
+      return yield* run(userRegistry, config);
+    }).pipe(
+      Effect.provide(
+        UserRegistry.layer.pipe(
+          Layer.provide(SqlitePersistence.layerConfig),
+          Layer.provide(ServerConfig.layer(config)),
+          Layer.provide(Layer.succeed(References.MinimumLogLevel, minimumLogLevel)),
+        ),
+      ),
+    );
+  });
 
 const ttlFlag = Flag.String("ttl").pipe(
   Flag.withSchema(DurationFromString),
@@ -383,7 +418,71 @@ const sessionCommand = Command.make("session").pipe(
   Command.withSubcommands([sessionIssueCommand, sessionListCommand, sessionRevokeCommand]),
 );
 
+const userProvisionAdminCommand = Command.make("provision-admin", {
+  ...authLocationFlags,
+  tenantId: Flag.String("tenant-id").pipe(
+    Flag.withSchema(EntraGuid),
+    Flag.withDescription("Entra tenant ID (GUID) of the user."),
+  ),
+  objectId: Flag.String("object-id").pipe(
+    Flag.withSchema(EntraGuid),
+    Flag.withDescription("Entra object ID (GUID) of the user."),
+  ),
+  json: jsonFlag,
+}).pipe(
+  Command.withDescription(
+    "Make an Entra user an active administrator. Works before their first sign-in, and re-enables or promotes an existing user.",
+  ),
+  Command.withHandler((flags) =>
+    runWithUserRegistry(
+      flags,
+      (userRegistry, config) =>
+        Effect.gen(function* () {
+          // Sign-in only admits the configured tenant, so this user could never sign in.
+          if (config.entraSignIn !== undefined && config.entraSignIn.tenantId !== flags.tenantId) {
+            yield* Console.error(
+              `Warning: tenant ${flags.tenantId} is not the configured Entra tenant (${config.entraSignIn.tenantId}). This user cannot sign in until the tenant matches.`,
+            );
+          }
+          const user = yield* userRegistry.provisionAdministratorFromHost({
+            tenantId: flags.tenantId,
+            objectId: flags.objectId,
+          });
+          yield* Console.log(formatProvisionedAdministrator(user, { json: flags.json }));
+        }),
+      {
+        quietLogs: flags.json,
+      },
+    ),
+  ),
+);
+
+const userListCommand = Command.make("list", {
+  ...authLocationFlags,
+  json: jsonFlag,
+}).pipe(
+  Command.withDescription("List portal users with their status and role."),
+  Command.withHandler((flags) =>
+    runWithUserRegistry(
+      flags,
+      (userRegistry) =>
+        Effect.gen(function* () {
+          const users = yield* userRegistry.list();
+          yield* Console.log(formatUserList(users, { json: flags.json }));
+        }),
+      {
+        quietLogs: flags.json,
+      },
+    ),
+  ),
+);
+
+const userCommand = Command.make("user").pipe(
+  Command.withDescription("Manage portal users who sign in with Entra ID."),
+  Command.withSubcommands([userProvisionAdminCommand, userListCommand]),
+);
+
 export const authCommand = Command.make("auth").pipe(
   Command.withDescription("Manage the local auth control plane for headless deployments."),
-  Command.withSubcommands([pairingCommand, sessionCommand, connectDeviceCommand]),
+  Command.withSubcommands([pairingCommand, sessionCommand, connectDeviceCommand, userCommand]),
 );

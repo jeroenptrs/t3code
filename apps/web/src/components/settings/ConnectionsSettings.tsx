@@ -1133,6 +1133,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
               <CreatePairingLink
                 environmentId={accessEnvironmentId}
                 initiallyOpen={createsLink}
+                canCreatePairingLinks={accessSessionState.data?.auth.entraSignIn !== true}
                 delegatableScopes={delegatableScopes(accessSessionState.data)}
                 onPairingLinkCreated={handlePairingLinkCreated}
               />

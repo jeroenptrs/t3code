@@ -2,11 +2,7 @@
 // then the runner. The rules: a choice lowers every connected host the user can change, raises
 // only the hosts the user selected, and a background sync never raises anything.
 
-import {
-  AuthSettingsWriteScope,
-  sessionGrantsScope,
-  type AuthSessionState,
-} from "@t3tools/contracts/auth";
+import { AuthSettingsWriteScope, sessionGrantsScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
   ServerConfig,
@@ -18,6 +14,7 @@ import {
   lowerTelemetryTier,
   type TelemetryTier,
 } from "@t3tools/contracts/settings";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import { msg } from "gt-react";
 import * as DateTime from "effect/DateTime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
