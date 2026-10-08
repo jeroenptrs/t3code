@@ -1459,6 +1459,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                 canWriteAccess ? (
                   <AuthorizedClientsHeaderAction
                     environmentId={accessEnvironmentId}
+                    canCreatePairingLinks={accessSessionState.data?.auth.entraSignIn !== true}
                     delegatableScopes={currentSessionScopes ?? []}
                     onPairingLinkCreated={handlePairingLinkCreated}
                     clientSessions={
