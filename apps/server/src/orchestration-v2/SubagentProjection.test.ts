@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import {
+  AuthUserId,
   type ModelSelection,
   NodeId,
   RunId,
@@ -65,6 +66,7 @@ function makeParentThread(): OrchestrationV2AppThread {
     snoozedAt,
     deletedAt: null,
     historyOrigin: "v1_import",
+    createdByUserId: AuthUserId.make("user-ada"),
   };
 }
 
