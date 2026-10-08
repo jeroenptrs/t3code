@@ -5,12 +5,12 @@ import {
   type AuthConnectDevice,
   AuthOrchestrationOperateScope,
   type AuthClientMetadata,
-  type AuthSessionState,
   AuthTerminalOperateScope,
   sessionGrantsScope,
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import * as Cause from "effect/Cause";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";

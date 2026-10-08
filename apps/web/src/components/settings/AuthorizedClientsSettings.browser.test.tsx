@@ -72,6 +72,7 @@ const renderHeader = (environmentId: EnvironmentId) =>
     <RegistryContext.Provider value={appAtomRegistry}>
       <AuthorizedClientsHeaderAction
         environmentId={environmentId}
+        canCreatePairingLinks
         onPairingLinkCreated={() => {}}
         canRevokeOthers
         onRevokeOtherClients={() => {}}
@@ -99,6 +100,7 @@ describe("AuthorizedClientsHeaderAction", () => {
       <RegistryContext.Provider value={appAtomRegistry}>
         <AuthorizedClientsHeaderAction
           environmentId={localId}
+          canCreatePairingLinks
           onPairingLinkCreated={() => {}}
           canRevokeOthers
           onRevokeOtherClients={() => {}}
