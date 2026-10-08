@@ -1334,6 +1334,7 @@ type ShellThreadRow = {
   readonly latest_user_message_at: string | null;
   readonly latest_user_authored_message_at: string | null;
   readonly has_actionable_proposed_plan: number;
+  readonly created_by_user_name: string | null;
 };
 
 type ShellRunRow = {
@@ -2003,6 +2004,7 @@ export function threadShellFromProjection(
     runs,
     pullRequests: projection.thread.pullRequests,
   });
+  // createdByUser is named from auth_users, so only the SQL shell reads carry it.
   return {
     createdBy: projection.thread.createdBy,
     creationSource: projection.thread.creationSource,
@@ -2212,6 +2214,7 @@ type ShellThreadState = {
   readonly pendingBackgroundTasks: OrchestrationV2ThreadShell["pendingBackgroundTasks"];
   readonly providerInstanceHistory: OrchestrationV2ThreadShell["providerInstanceHistory"];
   readonly goal: OrchestrationV2ThreadShell["goal"];
+  readonly createdByUser: OrchestrationV2ThreadShell["createdByUser"];
   readonly itemCount: number;
   readonly runlessItemCount: number;
   readonly updatedAt: OrchestrationV2ThreadProjection["updatedAt"];
@@ -2334,6 +2337,9 @@ function shellFromState(input: {
   return {
     createdBy: input.state.thread.createdBy,
     creationSource: input.state.thread.creationSource,
+    ...(input.state.createdByUser === undefined
+      ? {}
+      : { createdByUser: input.state.createdByUser }),
     id: input.state.thread.id,
     projectId: input.state.thread.projectId,
     title: input.state.thread.title,
@@ -9213,7 +9219,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 WHERE plan.thread_id = t.thread_id
                   AND plan.kind = 'proposed_plan'
                   AND plan.status = 'active'
-              ) AS has_actionable_proposed_plan
+              ) AS has_actionable_proposed_plan,
+              -- Audit name from the fork's user registry; NULL once the user is removed.
+              (
+                SELECT COALESCE(u.display_name, u.email)
+                FROM auth_users u
+                WHERE u.user_id = json_extract(t.payload_json, '$.createdByUserId')
+              ) AS created_by_user_name
             FROM orchestration_v2_projection_threads t
             LEFT JOIN orchestration_v2_projection_runs active ON active.run_id = (
               SELECT r.run_id
@@ -10001,6 +10013,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             providerThreadsByThreadId.get(thread.id) ?? [],
             thread.activeProviderThreadId,
           ),
+          createdByUser:
+            thread.createdByUserId === undefined
+              ? undefined
+              : { userId: thread.createdByUserId, name: row.created_by_user_name },
           itemCount: shellItemCountsByThreadId.get(thread.id)?.itemCount ?? 0,
           runlessItemCount: shellItemCountsByThreadId.get(thread.id)?.runlessItemCount ?? 0,
           updatedAt: thread.updatedAt,
