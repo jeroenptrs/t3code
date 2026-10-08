@@ -22,8 +22,8 @@ import {
 } from "effect/http";
 import * as Socket from "effect/socket/Socket";
 
-import { authenticateMediaRequest, failEnvironmentInternal } from "../auth/http.ts";
-import * as SessionStore from "../auth/SessionStore.ts";
+import { authenticateMediaRequest } from "../auth/http.ts";
+import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import { assetResponseHeaders } from "../http.ts";
 import * as PreviewBrowser from "./PreviewBrowser.ts";
 import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
@@ -92,7 +92,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
   if (threadId.length === 0 || tabId.length === 0) {
     return HttpServerResponse.text("Not Found", { status: 404 });
   }
-  const sessions = yield* SessionStore.SessionStore;
+  const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
   const stream = Effect.scoped(
     Effect.gen(function* () {
       const attached = yield* browser
@@ -277,15 +277,10 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
     }),
     Effect.orElseSucceed(() => HttpServerResponse.empty()),
   );
+  // Like `/ws`, the stream also ends when its user's access changes.
   return yield* Effect.raceFirst(
     stream,
-    sessions.awaitInvalidation(session.sessionId).pipe(
-      Effect.as(HttpServerResponse.empty()),
-      Effect.catchTags({
-        SessionCredentialVerificationError: (error) =>
-          failEnvironmentInternal("internal_error", error),
-      }),
-    ),
+    serverAuth.awaitSessionAccessChange(session).pipe(Effect.as(HttpServerResponse.empty())),
   );
 });
 
