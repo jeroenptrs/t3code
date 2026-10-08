@@ -1,11 +1,8 @@
-import {
-  type AuthSessionState,
-  type EnvironmentAuthorizationError,
-  sessionGrantsScope,
-} from "@t3tools/contracts/auth";
+import { type EnvironmentAuthorizationError, sessionGrantsScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { clientRpcRequiredScopes } from "@t3tools/contracts/clientRpcPermissions";
 import type { ServerConfig } from "@t3tools/contracts/server";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
