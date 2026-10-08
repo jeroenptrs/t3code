@@ -58,6 +58,7 @@ const renderHeader = (environmentId: EnvironmentId) =>
   render(
     <AuthorizedClientsHeaderAction
       environmentId={environmentId}
+      canCreatePairingLinks
       onPairingLinkCreated={() => {}}
       clientSessions={null}
       isRevokingOtherClients={false}
@@ -89,6 +90,7 @@ describe("AuthorizedClientsHeaderAction", () => {
         isRevokingOtherClients={false}
         onRevokeOtherClients={() => {}}
         delegatableScopes={[...AuthStandardClientScopes]}
+        canCreatePairingLinks
       />,
     );
     await screen.getByRole("button", { name: "Create link" }).click();
