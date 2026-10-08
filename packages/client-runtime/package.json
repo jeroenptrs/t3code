@@ -144,6 +144,7 @@
     "./settings-text": "./src/settingsText.ts",
     "./scheduled-task-model": "./src/scheduledTaskModel.ts",
     "./scheduled-task-worktree": "./src/scheduledTaskWorktree.ts",
+    "./portal-user": "./src/portalUser.ts",
     "./connection": "./src/connection/index.ts",
     "./authorization": "./src/authorization/index.ts",
     "./connect-device-notices": "./src/connectDeviceNotices.ts",

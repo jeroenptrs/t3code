@@ -5,9 +5,9 @@ import {
   AuthAccessWriteScope,
   AuthRelayReadScope,
   AuthRelayWriteScope,
-  type AuthSessionState,
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { msg, T, useGT, useMessages } from "gt-react";
