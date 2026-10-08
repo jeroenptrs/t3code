@@ -381,6 +381,16 @@ export const openStartupBrowser = Effect.gen(function* () {
   const serverConfig = yield* ServerConfig.ServerConfig;
   const target =
     serverConfig.devUrl?.toString() ?? resolveLocalOrigin(serverConfig.host, serverConfig.port);
+  // With Entra sign-in on, browsers sign in as users; no administrator
+  // pairing token is minted.
+  if (serverConfig.mode !== "desktop" && serverConfig.entraSignIn !== undefined) {
+    const signInUrl = serverConfig.entraSignIn.publicUrl.origin;
+    yield* Effect.logInfo("Sign in to T3 Code with Microsoft Entra ID.").pipe(
+      Effect.annotateLogs({ url: signInUrl }),
+    );
+    yield* runStartupPhase("browser.open", maybeOpenBrowser(signInUrl));
+    return;
+  }
   if (serverConfig.mode !== "desktop") {
     const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
     yield* announceStartupPairingUrl(yield* serverAuth.issueStartupPairingUrl(target));
