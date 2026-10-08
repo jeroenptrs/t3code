@@ -17,6 +17,7 @@ import type {
   OrchestrationV2AppThread,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { AuthUserId } from "@t3tools/contracts/authUser";
 import * as DateTime from "effect/DateTime";
 
 import {
@@ -69,6 +70,7 @@ function makeParentThread(): OrchestrationV2AppThread {
     snoozedAt,
     deletedAt: null,
     historyOrigin: "v1_import",
+    createdByUserId: AuthUserId.make("user-ada"),
   };
 }
 
