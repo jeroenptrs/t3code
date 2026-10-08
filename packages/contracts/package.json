@@ -15,6 +15,7 @@
     "./assets": "./src/assets.ts",
     "./assistantCitations": "./src/assistantCitations.ts",
     "./auth": "./src/auth.ts",
+    "./authUser": "./src/authUser.ts",
     "./background": "./src/background.ts",
     "./baseSchemas": "./src/baseSchemas.ts",
     "./browserImport": "./src/browserImport.ts",

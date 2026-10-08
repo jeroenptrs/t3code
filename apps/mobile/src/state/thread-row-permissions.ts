@@ -1,12 +1,9 @@
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import { sessionDeniesScope } from "@t3tools/client-runtime/state/session";
-import {
-  AuthOrchestrationOperateScope,
-  sessionGrantsScope,
-  type AuthSessionState,
-} from "@t3tools/contracts/auth";
+import { AuthOrchestrationOperateScope, sessionGrantsScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ServerConfig } from "@t3tools/contracts/server";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 

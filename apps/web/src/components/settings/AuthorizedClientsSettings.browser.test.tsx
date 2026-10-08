@@ -72,6 +72,7 @@ const renderHeader = (environmentId: EnvironmentId) =>
     <RegistryContext.Provider value={appAtomRegistry}>
       <CreatePairingLink
         environmentId={environmentId}
+        canCreatePairingLinks
         onPairingLinkCreated={() => {}}
         delegatableScopes={[]}
       />
@@ -97,6 +98,7 @@ describe("CreatePairingLink", () => {
       <RegistryContext.Provider value={appAtomRegistry}>
         <CreatePairingLink
           environmentId={localId}
+          canCreatePairingLinks
           onPairingLinkCreated={() => {}}
           delegatableScopes={[...AuthStandardClientScopes]}
         />

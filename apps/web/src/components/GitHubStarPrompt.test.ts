@@ -2,7 +2,6 @@ import {
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   type AuthEnvironmentScope,
-  type AuthSessionState,
 } from "@t3tools/contracts/auth";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
@@ -12,6 +11,7 @@ import {
   type ServerSettings,
   type ServerSettingsPatch,
 } from "@t3tools/contracts/settings";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";

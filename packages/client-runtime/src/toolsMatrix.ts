@@ -7,16 +7,13 @@ import {
   mcpServerTransportSummary,
   suggestMcpServerName,
 } from "@t3tools/contracts/agentTools";
-import {
-  type AuthSessionState,
-  AuthSettingsWriteScope,
-  sessionGrantsScope,
-} from "@t3tools/contracts/auth";
+import { AuthSettingsWriteScope, sessionGrantsScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { type ManagedPolicySummary, isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import type { McpGatewayServer, McpGatewayServers } from "@t3tools/contracts/provider";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import type { ServerSettings } from "@t3tools/contracts/settings";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import { isAgentMcpServerOff, isT3McpServer } from "@t3tools/shared/agentTools";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
