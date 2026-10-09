@@ -88,6 +88,8 @@ export type T3McpToolSummaryAction =
   | "review-pr"
   | "ci-logs"
   | "ci-rerun"
+  | "diff-walkthrough-write"
+  | "thread-diff-read"
   | "browser"
   | "device"
   | "html-preview"
@@ -223,6 +225,11 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "merge-pr",
     "pull-request",
   ),
+  write_diff_walkthrough: tool(
+    ["Write", "Writing", "Wrote", "a diff walkthrough"],
+    "diff-walkthrough-write",
+  ),
+  read_thread_diff: tool(["Read", "Reading", "Read", "a thread diff"], "thread-diff-read"),
   orchestrator_capabilities: tool(
     ["Get", "Getting", "Got", "orchestration capabilities"],
     "capabilities",
