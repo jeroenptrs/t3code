@@ -119,6 +119,8 @@ import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 import { PullRequestsToolkit } from "./toolkits/pullRequests/tools.ts";
 import * as IssuesHandlers from "./toolkits/issues/handlers.ts";
 import { IssuesToolkit } from "./toolkits/issues/tools.ts";
+import * as DiffWalkthroughHandlers from "./toolkits/diffWalkthrough/handlers.ts";
+import { DiffWalkthroughToolkit } from "./toolkits/diffWalkthrough/tools.ts";
 import * as DeviceHandlers from "./toolkits/device/handlers.ts";
 import {
   DeviceScreenshotTool,
@@ -1689,6 +1691,10 @@ export const layerPullRequestsToolkit = servedToolkitRegistration(
 ).pipe(Layer.provide(PullRequestWatchService.layer));
 
 const layerIssuesToolkit = servedToolkitRegistration(IssuesToolkit, IssuesHandlers.layer);
+const layerDiffWalkthroughToolkit = servedToolkitRegistration(
+  DiffWalkthroughToolkit,
+  DiffWalkthroughHandlers.layer,
+);
 
 const layerDeviceStandardToolkitRegistration = servedToolkitRegistration(
   DeviceStandardToolkit,
@@ -1750,6 +1756,7 @@ export const layerTools = Layer.mergeAll(
   layerWorktreeToolkitRegistration,
   layerPullRequestsToolkit,
   layerIssuesToolkit,
+  layerDiffWalkthroughToolkit,
   layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,
