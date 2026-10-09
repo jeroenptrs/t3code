@@ -27,6 +27,7 @@ import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/provi
 import { WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
 import { SecretProviderId } from "@t3tools/contracts/secretReference";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { clientRpcRequiredScopes } from "@t3tools/contracts/clientRpcPermissions";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -73,6 +74,18 @@ describe("RPC authorization scopes", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.filesystemBrowse)).toBe(
       AuthOrchestrationOperateScope,
     );
+  });
+
+  it("lets readers watch diff walkthroughs and operators write them", () => {
+    expect(requiredScopeForRpcMethod(WS_METHODS.diffWalkthroughSubscribe)).toBe(
+      AuthOrchestrationReadScope,
+    );
+    expect(requiredScopeForRpcMethod(WS_METHODS.diffWalkthroughPut)).toBe(
+      AuthOrchestrationOperateScope,
+    );
+    expect(clientRpcRequiredScopes(WS_METHODS.diffWalkthroughPut, undefined)).toEqual([
+      AuthOrchestrationOperateScope,
+    ]);
   });
 
   it("separates passive terminal observation from operations that can change a shell", () => {
