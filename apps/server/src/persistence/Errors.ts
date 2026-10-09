@@ -119,5 +119,6 @@ export type PullRequestFilesViewedRepositoryError = PersistenceSqlError | Persis
 export type IssueTrackerBindingsRepositoryError = PersistenceSqlError | PersistenceDecodeError;
 export type PullRequestReviewGuideRepositoryError = PersistenceSqlError | PersistenceDecodeError;
 export type HomeWidgetRepositoryError = PersistenceSqlError | PersistenceDecodeError;
+export type DiffWalkthroughRepositoryError = PersistenceSqlError | PersistenceDecodeError;
 
 export type ProjectionRepositoryError = PersistenceSqlError | PersistenceDecodeError;
