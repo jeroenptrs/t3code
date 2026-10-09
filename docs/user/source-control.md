@@ -53,6 +53,7 @@ Use **Git actions** to commit, push and open a PR. In **Pull requests**, draft c
 
 - Enable **Settings → Source control & issues → Review guides**, then **Guide → Write guide** for a Claude, Codex or Grok Build walkthrough. Use **Rewrite guide** after pushes.
 - To route PRs through another machine signed into the same account, enable **Settings → Environments → Pull request sharing** (**Pull request routing** on mobile) on both. Grant **Read and act** only to machines you control.
+- Choose **Generate walkthrough** from the PR menu or the **Code** tab rail for files grouped by purpose in reading order (web and desktop). **Regenerate** after a push.
 
 ## Linked pull requests and watching
 
