@@ -94,6 +94,7 @@ import {
   TextSearchIcon,
   UserPlusIcon,
   WorkflowIcon,
+  RouteIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
@@ -320,6 +321,9 @@ import { IssueGlyph } from "~/components/issue/issuePresentation";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { threadRecentUse } from "@t3tools/shared/paletteSearch";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { useOpenPullRequestWalkthrough } from "../lib/openPullRequestLink";
+import { openThreadDiffWalkthrough } from "../diffPanelStore";
+import { resolveOpenWalkthroughTarget } from "./diffs/openWalkthrough.logic";
 
 const EMPTY_BROWSE_ENTRIES: FilesystemBrowseResult["entries"] = [];
 const ADD_PROJECT_ENTRY_GROUP = "add-project";
@@ -571,6 +575,7 @@ function OpenCommandPaletteDialog(props: {
       )
     : undefined;
   const workflowsReachable = useWorkflowEnvironmentIds().length > 0;
+  const openPullRequestWalkthrough = useOpenPullRequestWalkthrough();
   const serverConfigs = useServerConfigs();
   const activeThreadServerConfig = serverConfigs.get(
     activeThread?.environmentId ?? ("" as EnvironmentId),
@@ -1857,6 +1862,22 @@ function OpenCommandPaletteDialog(props: {
 
   if (activeThread !== null) {
     const thread = activeThread;
+    const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+    actionItems.push({
+      kind: "action",
+      value: "action:open-walkthrough",
+      searchTerms: ["walkthrough", "guide", "review", "diff", "pull request", "pr", "sections"],
+      title: "Open walkthrough",
+      icon: <RouteIcon className={ITEM_ICON_CLASS} />,
+      // Opens the view only; generating a walkthrough is the view's own action.
+      run: async () => {
+        const target = resolveOpenWalkthroughTarget(thread);
+        if (target.kind === "pull-request" && openPullRequestWalkthrough(threadRef, target.url)) {
+          return;
+        }
+        openThreadDiffWalkthrough(threadRef);
+      },
+    });
     actionItems.push({
       kind: "action",
       value: "action:restart-agent-session",
