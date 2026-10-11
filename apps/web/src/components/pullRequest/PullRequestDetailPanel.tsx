@@ -2590,9 +2590,6 @@ export function PullRequestDetailPanel({
                     fixFindingLabel={handoffLabels.fixFinding}
                     {...(canFixFindings ? { onFixFinding: startFixFindingStable } : {})}
                     {...(attachTarget === null ? {} : { onAddToChat: addCommentToChatStable })}
-                    {...(canGenerateWalkthrough && handoff === null
-                      ? { onGenerateWalkthrough: generateWalkthrough }
-                      : {})}
                     onRefresh={refreshDetail}
                     refreshToken={refreshToken}
                     backgroundRefreshToken={turnRefresh ?? 0}
