@@ -148,7 +148,7 @@ export const defaultCheckoutWorkers = (
 
 const DEFAULT_MAX_OUTPUT_BYTES = 1_000_000;
 const REF_SNAPSHOT_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
-const OUTPUT_TRUNCATED_MARKER = "\n\n[truncated]";
+export const OUTPUT_TRUNCATED_MARKER = "\n\n[truncated]";
 // `git worktree add` creates this file of a new worktree and fills it a moment later. Another
 // `git worktree add` that reads it in between stops before it makes anything or runs a hook.
 const STOPPED_AT_UNFINISHED_WORKTREE =
