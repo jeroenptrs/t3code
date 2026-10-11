@@ -26,6 +26,7 @@ import {
   PULL_REQUESTS_PANEL_REF,
   rightPanelHostRef,
   useRightPanelStore,
+  type PullRequestDetailTab,
 } from "../rightPanelStore";
 import {
   selectThreadBranchBaseRef,
@@ -103,6 +104,7 @@ export function useOpenChangeRequestLink(
   targetThreadRef?: ScopedThreadRef,
   targetEnvironmentId?: EnvironmentId,
   onCommitUnavailable?: () => void,
+  tab?: PullRequestDetailTab,
 ) => boolean {
   const m = useMessages();
   const navigate = useNavigate();
@@ -116,7 +118,7 @@ export function useOpenChangeRequestLink(
     refresh: true,
   });
   const openLink = useOpenLink(threadRef);
-  return (event, targetUrl, targetThreadRef, targetEnvironmentId, onCommitUnavailable) => {
+  return (event, targetUrl, targetThreadRef, targetEnvironmentId, onCommitUnavailable, tab) => {
     if (!openInApp || shouldOpenPullRequestExternally(event)) return false;
     const clickedThreadRef = targetThreadRef ?? threadRef;
     const resolvedThreadRef = clickedThreadRef ? rightPanelHostRef(clickedThreadRef) : undefined;
@@ -156,6 +158,7 @@ export function useOpenChangeRequestLink(
           url: targetUrl,
           ...(revealUrl === undefined ? {} : { revealUrl }),
           number,
+          ...(tab === undefined ? {} : { tab }),
         });
         // The pull request list names the open one in its URL. Issues names only issues, so it clears that.
         if (resolvedPanelRef === PULL_REQUESTS_PANEL_REF) {
@@ -329,6 +332,24 @@ export function startDeferredChangeRequestLinkOpen(panel?: ScopedThreadRef): () 
   const isPanelUnchanged = panel === undefined ? () => true : panelUnchangedSinceNow(panel);
   const location = window.location.href;
   return () => isLatestOpen() && window.location.href === location && isPanelUnchanged();
+}
+
+const PLAIN_OPEN = {
+  metaKey: false,
+  ctrlKey: false,
+  preventDefault: () => undefined,
+  stopPropagation: () => undefined,
+};
+
+/**
+ * Opens a pull request's Walkthrough tab beside a thread, through the same resolution as its link,
+ * so it lands on the tab the link opens. Never a browser: says false when no project here can read
+ * the pull request, for the caller to fall back.
+ */
+export function useOpenPullRequestWalkthrough() {
+  const openChangeRequest = useOpenChangeRequestLink();
+  return (threadRef: ScopedThreadRef, url: string) =>
+    openChangeRequest(PLAIN_OPEN, url, threadRef, undefined, undefined, "walkthrough");
 }
 
 export function useOpenPrLink(threadRef?: ScopedThreadRef) {
