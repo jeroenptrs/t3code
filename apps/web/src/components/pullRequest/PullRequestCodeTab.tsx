@@ -90,7 +90,7 @@ import {
   buildFileDiffIdentityKey,
   buildFileDiffRenderKey,
   fnv1a32,
-  resolveDiffThemeName,
+  useDiffThemeName,
   resolveFileDiffPath,
   resolveFileDiffPreviousPath,
 } from "~/lib/diffRendering";
@@ -112,12 +112,11 @@ import { DiffPanelLoadingState } from "../DiffPanelShell";
 import { useDiffWorkerPool, useDiffWorkerPoolReady } from "../DiffWorkerPoolProvider";
 import { DiffCommentAnnotation } from "../diffs/DiffCommentAnnotation";
 import { DiffFileTree } from "../diffs/DiffFileTree";
-import { getDiffHeaderFileKey } from "../diffs/diffHeaderClick";
 import { FileExplorerPane } from "../files/FileExplorerPane";
 import {
   DiffFileFoldButton,
   DiffFileHeaderMetadata,
-  pressedDiffHeaderPath,
+  pressedDiffHeaderFileKey,
   REPLACE_FILE_COUNTS_CSS,
 } from "../diffs/DiffFileHeaderControls";
 import { useCodeViewFileReveal } from "../diffs/useCodeViewFileReveal";
@@ -155,6 +154,7 @@ import { parseSlice, usePullRequestDiffSlices } from "./usePullRequestDiffSlices
 import { usePullRequestFilesViewed } from "./usePullRequestFilesViewed";
 import { hasCutLines } from "@t3tools/shared/diffCutLines";
 import { CUT_LINES_CSS, markCutLineNotes } from "./cutLineNotes";
+import type { PullRequestFilesViewedView } from "./usePullRequestFilesViewed";
 import {
   nextPendingReviewCommentId,
   pullRequestReviewKey,
@@ -345,6 +345,7 @@ function PullRequestCodeTab({
   revealRequest = null,
   revealUrl,
   onRevealSettled,
+  filesViewed,
 }: {
   scrollerRef: (node: HTMLDivElement | null) => void;
   environmentId: EnvironmentId;
@@ -366,6 +367,8 @@ function PullRequestCodeTab({
   revealUrl?: string | undefined;
   onRevealSettled?: ((revealUrl: string) => void) | undefined;
   revealRequest?: { readonly path: string; readonly nonce: number } | null;
+  /** The panel's viewed ticks, shared with the Walkthrough tab. */
+  filesViewed: PullRequestFilesViewedView;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -424,7 +427,6 @@ function PullRequestCodeTab({
     reference,
     commit,
     ignoreWhitespace,
-    resolvedTheme,
   });
   // The panel keeps this mounted across pull requests, so an open composer would otherwise
   // survive the switch and attach its comment to whichever one is on screen when it is sent.
@@ -476,11 +478,6 @@ function PullRequestCodeTab({
   const getDiffFileContents = useAtomCommand(pullRequestEnvironment.diffFileContents);
 
   const viewedFilesStore = detail.capabilities.viewedFiles;
-  const filesViewed = usePullRequestFilesViewed({
-    environmentId,
-    reference,
-    enabled: viewedFilesStore !== undefined,
-  });
   const {
     setViewed,
     refresh: refreshFilesViewed,
@@ -1024,7 +1021,11 @@ function PullRequestCodeTab({
     );
 
   const renderHeaderPrefix = (item: CodeViewItem<ReviewAnnotationGroup>) => (
-    <DiffFileFoldButton collapsed={item.collapsed === true} onToggle={() => toggleFile(item.id)} />
+    <DiffFileFoldButton
+      fileKey={item.id}
+      collapsed={item.collapsed === true}
+      onToggle={() => toggleFile(item.id)}
+    />
   );
 
   const renderHeaderMetadata = (item: CodeViewItem<ReviewAnnotationGroup>) => {
@@ -1888,12 +1889,8 @@ function PullRequestCodeTab({
           onKeyDownCapture={codeViewReveal.cancel}
           // Headers live in shadow DOM; composedPath crosses that boundary.
           onClickCapture={(event) => {
-            const filePath = pressedDiffHeaderPath(event);
-            if (filePath === null) return;
-            const item = items.find(
-              (candidate) => resolveFileDiffPath(candidate.fileDiff) === filePath,
-            );
-            if (item !== undefined) toggleFile(item.id);
+            const fileKey = pressedDiffHeaderFileKey(event);
+            if (fileKey !== null) toggleFile(fileKey);
           }}
         >
           {/* The viewer must own its scroll element to position virtual rows within it. */}
