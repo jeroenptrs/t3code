@@ -171,6 +171,8 @@ vi.mock(import("~/state/pullRequests"), async (original) => {
 });
 import { render } from "../../../test/render";
 import PullRequestCodeTab from "./PullRequestCodeTab";
+import type { ComponentProps } from "react";
+import { usePullRequestFilesViewed } from "./usePullRequestFilesViewed";
 
 const detail: PullRequestDetailView = {
   provider: SourceControlProviderKind.make("github"),
@@ -242,6 +244,29 @@ function setup({ paged }: { paged: boolean }) {
   return { environmentId, tab: tabIn(environmentId) };
 }
 
+const noFilesViewed = {
+  enabled: false,
+  isViewed: () => false,
+  isStale: () => false,
+  setViewed: () => {},
+  viewedCount: 0,
+  truncated: false,
+  error: null,
+  refresh: () => {},
+};
+
+/** The panel owns the viewed-files hook in the fork; tests that read viewed counts route the mock in. */
+function CodeTabWithViewedFiles(
+  props: Omit<ComponentProps<typeof PullRequestCodeTab>, "filesViewed">,
+) {
+  const filesViewed = usePullRequestFilesViewed({
+    environmentId: props.environmentId,
+    reference: props.reference,
+    enabled: true,
+  });
+  return <PullRequestCodeTab {...props} filesViewed={filesViewed} />;
+}
+
 const tabIn =
   (environmentId: EnvironmentId) =>
   (
@@ -250,7 +275,7 @@ const tabIn =
     revealUrl?: string,
     onRevealSettled?: (url: string) => void,
   ) => (
-    <PullRequestCodeTab
+    <CodeTabWithViewedFiles
       scrollerRef={() => {}}
       environmentId={environmentId}
       reference={detail}
@@ -394,6 +419,7 @@ it("keeps an unfinished inline comment when a background refresh changes another
       onSelectedCommitChange={() => {}}
       onRefresh={() => {}}
       backgroundRefreshToken={backgroundRefreshToken}
+      filesViewed={noFilesViewed}
     />
   );
   const container = document.createElement("div");
@@ -460,6 +486,7 @@ it("keeps an unsent reply to a review conversation when a background refresh cha
       onSelectedCommitChange={() => {}}
       onRefresh={() => {}}
       backgroundRefreshToken={backgroundRefreshToken}
+      filesViewed={noFilesViewed}
     />
   );
   const container = document.createElement("div");
@@ -531,6 +558,7 @@ it("keeps an unsaved edit to a review comment when a background refresh changes 
       onSelectedCommitChange={() => {}}
       onRefresh={() => {}}
       backgroundRefreshToken={backgroundRefreshToken}
+      filesViewed={noFilesViewed}
     />
   );
   const container = document.createElement("div");
