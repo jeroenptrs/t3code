@@ -9851,6 +9851,20 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       ],
       { concurrency: 2 },
     );
+    // The commits the branch range spans, so a client can tell when it has moved. With no base
+    // the range starts at HEAD; an unborn HEAD has no commits to name.
+    const rangeShas = yield* Effect.gen(function* () {
+      if (review.mergeBase === null) return {};
+      const head = yield* executeGit(
+        "GitVcsDriver.getReviewDiffPreview.head",
+        cwd,
+        ["rev-parse", "--verify", "--quiet", "HEAD"],
+        { allowNonZeroExit: true },
+      );
+      const headSha = head.stdout.trim();
+      if (head.exitCode !== 0 || headSha.length === 0) return {};
+      return { baseSha: review.mergeBase === "HEAD" ? headSha : review.mergeBase, headSha };
+    });
 
     const diffArgs = [
       ...submoduleConfigArgs,
@@ -10081,6 +10095,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         ...(input.metadataOnly && !input.file && baseFiles !== undefined
           ? { patchesDeferred: true }
           : {}),
+        ...rangeShas,
       },
     ];
     const filteredSources = input.sourceKind
