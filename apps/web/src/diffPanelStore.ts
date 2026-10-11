@@ -48,12 +48,18 @@ const DEFAULT_SELECTIONS: Record<DiffPanelDefaultScope, DiffPanelSelection> = {
   "latest-turn": { kind: "latest-turn" },
 };
 
+/** What the panel shows of its selection: the diff itself, or the walkthrough of it. */
+export type DiffPanelView = "diff" | "walkthrough";
+
 interface DiffPanelStoreState {
   byThreadKey: Record<string, DiffPanelSelection>;
   defaultScope: DiffPanelDefaultScope;
   branchBaseRefByThreadKey: Record<string, string | null>;
   /** A tracked repository the Git scopes read instead of the thread's folder. */
   gitRepositoryPathByThreadKey: Record<string, string>;
+  /** One choice for every thread, as the layout and file tree toggles are. */
+  view: DiffPanelView;
+  setView: (view: DiffPanelView) => void;
   selectGitScope: (ref: ScopedThreadRef, scope: "branch" | "unstaged") => void;
   selectDefaultScope: (ref: ScopedThreadRef) => void;
   setDefaultScope: (scope: DiffPanelDefaultScope) => void;
@@ -132,6 +138,8 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
       defaultScope: "branch",
       branchBaseRefByThreadKey: {},
       gitRepositoryPathByThreadKey: {},
+      view: "diff",
+      setView: (view) => set({ view }),
       selectGitScope: (ref, scope) => setThread(ref, (state) => withScope(state, ref, scope)),
       selectDefaultScope: (ref) =>
         setThread(ref, (state) => withScope(state, ref, state.defaultScope)),
@@ -271,6 +279,7 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
         defaultScope: state.defaultScope,
         branchBaseRefByThreadKey: state.branchBaseRefByThreadKey,
         gitRepositoryPathByThreadKey: state.gitRepositoryPathByThreadKey,
+        view: state.view,
       }),
     },
   ),
