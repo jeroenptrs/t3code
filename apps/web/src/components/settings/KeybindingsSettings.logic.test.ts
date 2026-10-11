@@ -2,6 +2,7 @@ import { assert, describe, expect, it } from "vite-plus/test";
 import { type ResolvedKeybindingsConfig } from "@t3tools/contracts";
 import {
   compileResolvedKeybindingsConfig,
+  DEFAULT_RESOLVED_KEYBINDINGS,
   parseKeybindingShortcut,
 } from "@t3tools/shared/keybindings";
 import { resolveShortcutCommand } from "../../keybindings";
@@ -10,7 +11,9 @@ import { type MessageResolver } from "../../i18n/messages";
 import {
   buildKeybindingRows,
   buildWhenVariableOptions,
+  commandLabel,
   filterKeybindingRows,
+  groupKeybindingRows,
   keybindingConflictLabels,
   keybindingFromKeyboardEvent,
   parseWhenExpressionDraft,
@@ -49,6 +52,23 @@ describe("KeybindingsSettings.logic", () => {
         filterKeybindingRows(rows, query, french, "Linux x86_64").map((row) => row.command),
       ).toEqual(["chat.new"]);
     }
+  });
+
+  it("groups and labels the walkthrough shortcuts with preview and diff", () => {
+    const groups = groupKeybindingRows(buildKeybindingRows(DEFAULT_RESOLVED_KEYBINDINGS));
+    const previewAndDiff = groups.find((group) => group.id === "preview");
+    expect(previewAndDiff?.rows.map((row) => row.command)).toEqual(
+      expect.arrayContaining([
+        "diff.toggle",
+        "walkthrough.previousSection",
+        "walkthrough.nextSection",
+        "walkthrough.markReviewed",
+      ]),
+    );
+    expect(commandLabel("walkthrough.nextSection")).toBe("Walkthrough: Next Section");
+    expect(commandLabel("walkthrough.markReviewed")).toBe(
+      "Walkthrough: Mark Reviewed and Continue",
+    );
   });
 
   it("captures platform-specific mod shortcuts", () => {
