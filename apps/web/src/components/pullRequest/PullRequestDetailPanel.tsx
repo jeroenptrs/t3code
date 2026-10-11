@@ -60,6 +60,7 @@ import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
+import { isEditableFocused } from "~/lib/editableFocus";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import {
   prepareDraftCheckout,
@@ -125,6 +126,7 @@ import { PullRequestActivityUnavailableState } from "./PullRequestActivityUnavai
 import { SourceControlAppAccessNotice } from "../SourceControlAppAccessNotice";
 import { DiffPanelLoadingState } from "../DiffPanelShell";
 import type { DiffWalkthroughViewHandle } from "../diffs/DiffWalkthroughView";
+import { walkthroughStepForCommand } from "../diffs/diffWalkthroughView.logic";
 import { PullRequestsUnavailableState } from "./PullRequestsUnavailableState";
 import type { PullRequestAgentSelectionInput } from "./PullRequestCodeTab";
 import { openOnHostLabel } from "./pullRequestLinkContextMenu";
@@ -737,7 +739,7 @@ export function PullRequestDetailPanel({
         description: error.message,
       }),
   });
-  const copyFromShortcut = useEffectEvent((event: KeyboardEvent) => {
+  const runPanelShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (
       !shortcutsEnabled ||
       backgroundThread ||
@@ -747,30 +749,39 @@ export function PullRequestDetailPanel({
     )
       return;
     const command = resolveShortcutCommand(event, keybindings, {
-      context: getShortcutContext(),
+      context: { ...getShortcutContext(), editableFocus: isEditableFocused(event.target) },
     });
-    if (command !== "pullRequest.copyNumber") return;
+    if (command === "pullRequest.copyNumber") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat)
+        copyReference(
+          `#${reference.number}`,
+          m(
+            msg`Failed to copy ${select(
+              { term: changeRequestTermKind(terminology) },
+              {
+                mr: "MR",
+                cr: "change request",
+                other: "PR",
+              },
+            )} number`,
+          ),
+        );
+      return;
+    }
+    const step = walkthroughStepForCommand(command);
+    const handle = walkthroughHandle.current;
+    if (step === null || tab !== "walkthrough" || handle === null) return;
     event.preventDefault();
     event.stopPropagation();
-    if (!event.repeat)
-      copyReference(
-        `#${reference.number}`,
-        m(
-          msg`Failed to copy ${select(
-            { term: changeRequestTermKind(terminology) },
-            {
-              mr: "MR",
-              cr: "change request",
-              other: "PR",
-            },
-          )} number`,
-        ),
-      );
+    // Held down, marking would sweep through every section the reader never saw.
+    if (!event.repeat || command !== "walkthrough.markReviewed") step(handle);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window keydown capture listener for the copy-number shortcut
   useEffect(() => {
     if (!shortcutsEnabled || backgroundThread) return;
-    const onKeyDown = (event: KeyboardEvent) => copyFromShortcut(event);
+    const onKeyDown = (event: KeyboardEvent) => runPanelShortcut(event);
     view.addEventListener("keydown", onKeyDown, true);
     return () => view.removeEventListener("keydown", onKeyDown, true);
   }, [backgroundThread, shortcutsEnabled, view]);
