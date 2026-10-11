@@ -26,7 +26,7 @@ import { useProjects, useQuietThreadShell } from "~/state/entities";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 
-import { useOpenPrLink } from "../../lib/openPullRequestLink";
+import { useOpenPrLink, useOpenPullRequestWalkthrough } from "../../lib/openPullRequestLink";
 import {
   useLinkedPullRequestStatus,
   prStatusIndicator,
@@ -43,6 +43,7 @@ function ThreadDetailsPrLinkRow({
   onActed,
   onStopWatching,
   composerTarget,
+  onOpenWalkthrough,
 }: {
   environmentId: EnvironmentId;
   projectId: ProjectId | null;
@@ -51,6 +52,7 @@ function ThreadDetailsPrLinkRow({
   onActed?: (() => void) | undefined;
   onStopWatching?: (() => void) | undefined;
   composerTarget?: ComposerThreadTarget | undefined;
+  onOpenWalkthrough: () => void;
 }) {
   const m = useMessages();
   const projects = useProjects();
@@ -76,6 +78,7 @@ function ThreadDetailsPrLinkRow({
       onOpen={onOpen}
       onStopWatching={onStopWatching}
       composerTarget={composerTarget}
+      onOpenWalkthrough={onOpenWalkthrough}
       {...(onActed ? { onActed } : {})}
     />
   );
@@ -96,6 +99,7 @@ function ThreadDetailsPrRows({
   onOpenLink: (event: ReactMouseEvent<HTMLElement>, url: string) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const openWalkthrough = useOpenPullRequestWalkthrough();
   const watch = useAtomCommand(threadEnvironment.watchPullRequest, { reportFailure: true });
   const stopWatching = (link: ThreadPullRequestLink | null) =>
     link?.watch === undefined
@@ -135,6 +139,7 @@ function ThreadDetailsPrRows({
               onActed={row.onActed}
               onStopWatching={stopWatching(link)}
               composerTarget={row.composerTarget}
+              onOpenWalkthrough={() => openWalkthrough(threadRef, link.url)}
             />
           ))}
         </div>
@@ -172,6 +177,7 @@ export function ThreadDetailsThreadPrRows({
     branchSourceControlProvider,
   );
   const openPrLink = useOpenPrLink(threadRef);
+  const openWalkthrough = useOpenPullRequestWalkthrough();
   const { currentLink, pr, number, url } = displayed;
   const projects = useProjects();
   const parsed =
@@ -202,6 +208,7 @@ export function ThreadDetailsThreadPrRows({
       project={rowProject}
       label={`#${number}${pr?.title.trim() ? `: ${pr.title}` : ""}`}
       onOpen={(event) => openPrLink(event, url)}
+      onOpenWalkthrough={() => openWalkthrough(threadRef, url)}
       composerTarget={composerTarget}
       {...(onActed ? { onActed } : {})}
     />
