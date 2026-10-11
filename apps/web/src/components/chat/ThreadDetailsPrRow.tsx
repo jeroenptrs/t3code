@@ -16,6 +16,7 @@ import {
   EyeOffIcon,
   FileDiffIcon,
   GitBranchIcon,
+  RouteIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 import { AsyncResult } from "effect/reactivity";
@@ -100,6 +101,7 @@ export function ThreadDetailsPrRow({
   onActed,
   onStopWatching,
   composerTarget,
+  onOpenWalkthrough,
 }: {
   environmentId: EnvironmentId;
   pr: ThreadPr;
@@ -113,6 +115,8 @@ export function ThreadDetailsPrRow({
   onStopWatching?: (() => void) | undefined;
   /** Fix and Resolve write here instead of checking the pull request out in a new thread. */
   composerTarget?: ComposerThreadTarget | undefined;
+  /** Opens this pull request's Walkthrough tab beside the thread. */
+  onOpenWalkthrough?: (() => void) | undefined;
 }) {
   const gt = useGT();
   const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
@@ -584,9 +588,32 @@ export function ThreadDetailsPrRow({
     </SharedTooltipTrigger>
   );
 
+  // Only opens the view: generating one is the view's own empty-state action.
+  const walkthroughControl =
+    onOpenWalkthrough !== undefined && detail?.capabilities.diff === true ? (
+      <SharedTooltipTrigger
+        render={
+          <ThreadDetailsControl
+            type="button"
+            variant="ghost"
+            size="sm"
+            part="icon"
+            tone="muted"
+            aria-label="Open walkthrough"
+            onClick={onOpenWalkthrough}
+          />
+        }
+        label="Open walkthrough"
+        side="top"
+      >
+        <RouteIcon aria-hidden className="size-3.5" />
+      </SharedTooltipTrigger>
+    ) : null;
+
   return (
     <>
-      {detail !== null && (showChecks || trailingAction !== null || watching) ? (
+      {detail !== null &&
+      (showChecks || trailingAction !== null || watching || walkthroughControl !== null) ? (
         <div className="flex min-h-9 min-w-0 flex-wrap items-center justify-end gap-x-2 pe-1">
           <div className="flex min-w-0 grow basis-36 flex-col">
             {openRow(detail.title, "heading")}
@@ -600,6 +627,7 @@ export function ThreadDetailsPrRow({
             ) : null}
           </div>
           {watchControl("icon")}
+          {walkthroughControl}
           {trailingAction ? (
             <SharedTooltipTrigger
               render={
