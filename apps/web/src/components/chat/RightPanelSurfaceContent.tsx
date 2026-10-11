@@ -322,6 +322,7 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
               });
             }}
             threadRef={threadRef}
+            requestedTab={surface.tabRequest ?? null}
             reference={{
               projectId: surface.projectId as ProjectId,
               ...(surface.host ? { host: surface.host } : {}),
