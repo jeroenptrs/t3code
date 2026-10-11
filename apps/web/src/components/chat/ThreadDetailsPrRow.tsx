@@ -576,27 +576,29 @@ export function ThreadDetailsPrRow({
   );
 
   const showChecks = detail !== null && checksRollup !== null && !conflicting && !detail.isDraft;
-  // Only opens the view: generating one is the view's own empty-state action.
+  // Only opens the view: generating one is the view's own empty-state action. A merged or closed
+  // pull request is past reviewing, so the row keeps its single line there.
   const walkthroughControl =
-    onOpenWalkthrough !== undefined && detail?.capabilities.diff === true ? (
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <ThreadDetailsControl
-              type="button"
-              variant="ghost"
-              size="sm"
-              part="icon"
-              tone="muted"
-              aria-label="Open walkthrough"
-              onClick={onOpenWalkthrough}
-            />
-          }
-        >
-          <RouteIcon aria-hidden className="size-3.5" />
-        </TooltipTrigger>
-        <TooltipPopup side="top">Open walkthrough</TooltipPopup>
-      </Tooltip>
+    onOpenWalkthrough !== undefined &&
+    detail?.capabilities.diff === true &&
+    detail.state === "open" ? (
+      <SharedTooltipTrigger
+        render={
+          <ThreadDetailsControl
+            type="button"
+            variant="ghost"
+            size="sm"
+            part="icon"
+            tone="muted"
+            aria-label="Open walkthrough"
+            onClick={onOpenWalkthrough}
+          />
+        }
+        label="Open walkthrough"
+        side="top"
+      >
+        <RouteIcon aria-hidden className="size-3.5" />
+      </SharedTooltipTrigger>
     ) : null;
 
   return (
