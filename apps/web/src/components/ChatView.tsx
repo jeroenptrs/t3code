@@ -283,6 +283,9 @@ import { useActiveCopyReferenceReader } from "../hooks/useActiveCopyReferenceTar
 import { isPreviewFocused } from "../lib/previewFocus";
 import { getTerminalFocusOwner } from "../lib/terminalFocus";
 import { draftModelSelectionApplies, threadHasStarted } from "../lib/chatThreadActions";
+import type { DiffWalkthroughViewHandle } from "./diffs/DiffWalkthroughView";
+import { walkthroughStepForCommand } from "./diffs/diffWalkthroughView.logic";
+import { focusTerminalOnThreadEnter, getTerminalFocusOwner } from "../lib/terminalFocus";
 import {
   deriveLogicalProjectKeyFromSettings,
   selectProjectGroupingSettings,
@@ -3326,6 +3329,7 @@ export default function ChatView(props: ChatViewProps) {
       openThreadFind(activeThreadKey);
     }
   });
+  const diffWalkthroughHandleRef = useRef<DiffWalkthroughViewHandle>(null);
 
   const rightPanelTabsRef = useRef<RightPanelTabsHandle>(null);
   const turnNavigationRef = useRef<TimelineTurnNavigation>(null);
@@ -3418,6 +3422,17 @@ export default function ChatView(props: ChatViewProps) {
       },
     },
     fallback: (command) => {
+      // A pull request panel's Walkthrough tab answers these keys itself, ahead of this handler.
+      const walkthroughStep = walkthroughStepForCommand(command);
+      if (walkthroughStep !== null) {
+        return ({ event }) => {
+          const handle = diffWalkthroughHandleRef.current;
+          if (!rightPanelOpen || activeRightPanelSurface?.kind !== "diff" || handle === null) {
+            return false;
+          }
+          if (!event.repeat || command !== "walkthrough.markReviewed") walkthroughStep(handle);
+        };
+      }
       const scriptId = projectScriptIdFromCommand(command);
       if (!scriptId || !activeProject || !canOperateTerminal) return undefined;
       const script = activeProjectScripts.find((entry) => entry.id === scriptId);
@@ -3984,6 +3999,7 @@ export default function ChatView(props: ChatViewProps) {
       previewScripts={activeProject ? activeProjectScripts : undefined}
       workspaceMutationId={filesMutationId}
       workspaceRevision={workspaceRevision.revision}
+      diffWalkthroughHandleRef={diffWalkthroughHandleRef}
       getShortcutContext={getShortcutContextStable}
       onSendAnnotation={sendPreviewAnnotationStable}
       onCloseSurface={closeRightPanelSurface}
