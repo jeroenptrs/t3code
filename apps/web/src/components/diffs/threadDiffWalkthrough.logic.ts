@@ -7,6 +7,8 @@ import type { ReviewDiffPreviewSource } from "@t3tools/contracts/review";
  * one checkpoint range. The thread is left implicit: both tools default to the thread they are
  * called from.
  */
+import { DIFF_WALKTHROUGH_GROUP_GUIDANCE } from "@t3tools/shared/pullRequestWalkthroughPrompt";
+
 export function buildThreadDiffWalkthroughPrompt(range: {
   readonly fromTurnCount: number;
   readonly toTurnCount: number;
@@ -20,6 +22,7 @@ export function buildThreadDiffWalkthroughPrompt(range: {
     `Write a walkthrough of ${scope} in this thread.`,
     `Read the diff with \`read_thread_diff\` (target kind \`thread-diff\`, fromTurnCount ${fromTurnCount}, toTurnCount ${toTurnCount}), and the surrounding code wherever it is needed to explain what a change does.`,
     `Then call \`write_diff_walkthrough\` with target kind \`thread-diff\`, fromTurnCount ${fromTurnCount} and toTurnCount ${toTurnCount}. Group every changed file by intent, in suggested reading order. Write one note per meaningful hunk with a one-line summary of what it does, and a markdown body only where the why or how is not obvious. Skip commentary on style and formatting.`,
+    DIFF_WALKTHROUGH_GROUP_GUIDANCE,
     "Do not change any code.",
   ].join("\n\n");
 }
@@ -33,6 +36,7 @@ export function buildBranchRangeWalkthroughPrompt(branch: string): string {
     `Write a walkthrough of the commits on branch \`${branch}\` in this thread's checkout.`,
     "Read the diff with `read_thread_diff` (target kind `branch-range`), and the surrounding code wherever it is needed to explain what a change does. The diff runs to the working tree, so it can include uncommitted changes; describe committed work only and leave those out.",
     "Then call `write_diff_walkthrough` with target kind `branch-range`. Group every committed changed file by intent, in suggested reading order. Write one note per meaningful hunk with a one-line summary of what it does, and a markdown body only where the why or how is not obvious. Skip commentary on style and formatting.",
+    DIFF_WALKTHROUGH_GROUP_GUIDANCE,
     "Do not change any code, and do not commit.",
   ].join("\n\n");
 }
