@@ -7,7 +7,8 @@ import {
 } from "@t3tools/contracts";
 import type { ReviewGuideGenerationResult } from "@t3tools/provider-core/server/textGeneration";
 
-import { normalizeReviewGuide, parseReviewGuideChange } from "./pullRequestReviewGuideNormalize.ts";
+import { parseDiffChange as parseReviewGuideChange } from "../review/diffChange.ts";
+import { normalizeReviewGuide } from "./pullRequestReviewGuideNormalize.ts";
 
 const patch = [
   "diff --git a/src/a.ts b/src/a.ts",
