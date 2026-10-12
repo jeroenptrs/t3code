@@ -75,6 +75,7 @@ import { useLocalStorage } from "../hooks/useLocalStorage";
 import { isTestChangedFile } from "@t3tools/shared/changedFileKind";
 import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { isWorkspaceImagePreviewPath } from "@t3tools/shared/mediaPreview";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { ChatMarkdownAssetImage } from "./chat/ChatMarkdownMedia";
 import { workspaceAssetResource } from "./files/filePreviewMode";
 import { useHideTestFiles } from "./diffs/useHideTestFiles";
@@ -1437,13 +1438,19 @@ export default function DiffPanel({
     walkthroughEnvironmentId,
     AuthOrchestrationOperateScope,
   );
+  // Guides and walkthroughs share one set of preferences, read for this thread's project.
+  const serverSettings = serverConfig?.settings ?? null;
+  const walkthroughInstructions =
+    serverSettings === null
+      ? ""
+      : resolveProjectSettings(serverSettings, activeProjectId).settings.reviewGuideInstructions;
   const generateWalkthrough = () => {
     if (walkthroughTarget === null) return;
     const task =
       walkthroughTarget.kind === "thread-diff"
-        ? buildThreadDiffWalkthroughPrompt(walkthroughTarget)
+        ? buildThreadDiffWalkthroughPrompt(walkthroughTarget, walkthroughInstructions)
         : walkthroughTarget.kind === "branch-range"
-          ? buildBranchRangeWalkthroughPrompt(walkthroughTarget.branch)
+          ? buildBranchRangeWalkthroughPrompt(walkthroughTarget.branch, walkthroughInstructions)
           : null;
     if (task === null) return;
     const store = useComposerDraftStore.getState();
