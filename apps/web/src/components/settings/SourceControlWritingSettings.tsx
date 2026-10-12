@@ -349,17 +349,16 @@ export function SourceControlWritingSettingsSection() {
         }
       />
 
-      {settings.reviewGuidesEnabled || mixedReviewGuidesEnabled ? (
-        <>
+      {/* Walkthroughs are always on, so the rows they share with guides show without the beta. */}
           <SettingsRow
             serverScoped
             settingKeys={["reviewGuideModelSelection"]}
             {...setting("review-guide-model")}
-            description={gt`Must be a coding agent: it reads the pull request over many steps. Off uses the writer model, or Codex or Claude if that model is a text generator.`}
+        description={gt`Model that writes review guides and walkthroughs. Must be a coding agent: it reads the change over many steps. Off uses the writer model, or Codex or Claude if that model is a text generator.`}
             control={
               !hasServerTargets ? (
                 <span className="text-sm text-muted-foreground">
-                  <T>Connect an environment to choose its review guide model.</T>
+              <T>Connect an environment to choose its guide and walkthrough model.</T>
                 </span>
               ) : (
                 <div className="flex flex-wrap items-center justify-end gap-2">
@@ -372,7 +371,7 @@ export function SourceControlWritingSettingsSection() {
                       instanceEntries={instanceEntries}
                       modelOptionsByInstance={reviewGuideModelOptionsByInstance}
                       triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                      triggerAriaLabel={gt`Review guide model`}
+                  triggerAriaLabel={gt`Guide and walkthrough model`}
                       {...(mixedReviewGuideModel ? { triggerLabel: gt`Mixed` } : {})}
                       getModelDisabledReason={reviewGuideModelDisabledReason}
                       onInstanceModelChange={(instanceId, model) => {
@@ -380,7 +379,7 @@ export function SourceControlWritingSettingsSection() {
                         if (reason) {
                           toastManager.add({
                             type: "error",
-                            title: gt`Review guide model not saved`,
+                        title: gt`Guide and walkthrough model not saved`,
                             description: reason,
                           });
                           return;
@@ -445,7 +444,7 @@ export function SourceControlWritingSettingsSection() {
                       if (reason) {
                         toastManager.add({
                           type: "error",
-                          title: gt`Review guide model not saved`,
+                      title: gt`Guide and walkthrough model not saved`,
                           description: reason,
                         });
                         return;
@@ -458,7 +457,7 @@ export function SourceControlWritingSettingsSection() {
                         ),
                       });
                     }}
-                    aria-label={gt`Use a separate review guide model`}
+                aria-label={gt`Use a separate guide and walkthrough model`}
                   />
                 </div>
               )
@@ -469,11 +468,11 @@ export function SourceControlWritingSettingsSection() {
             serverScoped
             settingKeys={["reviewGuideInstructions"]}
             {...setting("review-guide-instructions")}
-            description={gt`Your preferences for review guides: what to show first, dwell on, or skip. The guide's format and coverage stay the same.`}
+        description={gt`Your preferences for guides and walkthroughs: what to show first, dwell on, or skip. Their format and coverage stay the same.`}
             resetAction={
               mixedReviewGuideInstructions || settings.reviewGuideInstructions !== "" ? (
                 <SettingResetButton
-                  ariaLabel={gt`Reset review guide instructions to default`}
+              ariaLabel={gt`Reset guide and walkthrough instructions to default`}
                   onClick={() => updateSettings({ reviewGuideInstructions: "" })}
                 />
               ) : null
@@ -482,7 +481,7 @@ export function SourceControlWritingSettingsSection() {
             <div className="mt-3 max-w-2xl pb-3.5">
               <Textarea
                 key={`${scopeKey}:${mixedReviewGuideInstructions}:${settings.reviewGuideInstructions}`}
-                aria-label={gt`Review guide instructions`}
+            aria-label={gt`Guide and walkthrough instructions`}
                 onChange={() => {
                   reviewGuideInstructionsEdited.current = true;
                 }}
@@ -505,8 +504,6 @@ export function SourceControlWritingSettingsSection() {
               />
             </div>
           </SettingsRow>
-        </>
-      ) : null}
       <AdvancedSettings
         targetIds={[
           setting("follow-change-request-templates").id,
