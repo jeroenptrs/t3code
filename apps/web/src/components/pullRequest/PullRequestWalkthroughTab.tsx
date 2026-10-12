@@ -1,6 +1,7 @@
 import type {
   DiffWalkthroughBranchRangeIdentity,
   DiffWalkthroughPullRequestIdentity,
+  DiffWalkthroughTarget,
 } from "@t3tools/contracts/diffWalkthrough";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { PullRequestDetailView, PullRequestRef } from "@t3tools/contracts/pullRequest";
@@ -29,6 +30,7 @@ import {
 import { pullRequestReviewKey } from "./pullRequestReviewStore";
 import { usePullRequestDiffSlices } from "./usePullRequestDiffSlices";
 import type { PullRequestFilesViewedView } from "./usePullRequestFilesViewed";
+import { useDiffWalkthroughBackgroundRun } from "../diffs/useDiffWalkthroughBackgroundRun";
 
 /**
  * The pull request's walkthrough beside its whole diff, a section at a time. Opening it reads
@@ -39,6 +41,7 @@ function PullRequestWalkthroughTab({
   reference,
   detail,
   onGenerate,
+  generateThread,
   generatePending,
   handleRef,
   scrollerRef,
@@ -51,6 +54,8 @@ function PullRequestWalkthroughTab({
   detail: PullRequestDetailView;
   /** Hands the walkthrough request to an agent. Absent where this client cannot start one. */
   onGenerate?: (() => void) | undefined;
+  /** Whether Generate leaves the request in the thread beside the panel or opens a new one. */
+  generateThread: "this" | "new";
   generatePending: boolean;
   handleRef?: Ref<DiffWalkthroughViewHandle>;
   /** Bumped by the panel's refresh button: drop the accumulated pages and re-read the diff. */
@@ -79,6 +84,16 @@ function PullRequestWalkthroughTab({
     ),
   );
   const stored = pullRequestQuery.data?.walkthrough ?? null;
+  // Background runs are the pull request's own, read at its head now.
+  const liveTarget = useMemo<DiffWalkthroughTarget | null>(
+    () => (liveHeadSha === null ? null : { ...pullRequestTarget, headSha: liveHeadSha }),
+    [liveHeadSha, pullRequestTarget],
+  );
+  const background = useDiffWalkthroughBackgroundRun({
+    environmentId,
+    liveTarget,
+    result: pullRequestQuery.data,
+  });
   // The head branch's own walkthrough is read only once the pull request is known to have none,
   // and only with a head to match it against.
   const branchTarget = useMemo<DiffWalkthroughBranchRangeIdentity | null>(
@@ -113,8 +128,8 @@ function PullRequestWalkthroughTab({
     if (walkthrough === null) return { kind: "empty" };
     // A branch walkthrough is only shown at the head it was written for, so it is current.
     const staleNotice =
-      walkthrough.target.kind === "pull-request" && liveHeadSha !== null
-        ? diffWalkthroughStaleNotice(walkthrough, { ...pullRequestTarget, headSha: liveHeadSha })
+      walkthrough.target.kind === "pull-request" && liveTarget !== null
+        ? diffWalkthroughStaleNotice(walkthrough, liveTarget)
         : null;
     return { kind: "ready", walkthrough, staleNotice };
   }, [
@@ -122,9 +137,9 @@ function PullRequestWalkthroughTab({
     branchQuery.error,
     branchTarget,
     liveHeadSha,
+    liveTarget,
     pullRequestQuery.data,
     pullRequestQuery.error,
-    pullRequestTarget,
     stored,
   ]);
 
@@ -144,7 +159,6 @@ function PullRequestWalkthroughTab({
     reference,
     commit: null,
     ignoreWhitespace: settings.diffIgnoreWhitespace,
-    resolvedTheme,
   });
   // Sections are numbered against every changed file, so with a walkthrough to show the whole
   // diff is read, a slice after the other. Without one there is nothing to number.
@@ -221,7 +235,9 @@ function PullRequestWalkthroughTab({
       viewed={viewed}
       resetKey={scopeKey}
       onGenerate={onGenerate}
+      generateThread={generateThread}
       generatePending={generatePending}
+      background={background}
       emptyDescription="An agent can group this pull request's files by intent, in the order to read them, and say what each change is for."
       loadDiffFiles={loadDiffFiles}
       cwd={detail.workspaceRoot}
