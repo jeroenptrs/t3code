@@ -7,6 +7,7 @@ import type {
 import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -40,7 +41,7 @@ const project: OrchestrationProjectShell = {
       remoteName: "origin",
       remoteUrl: "git@github.com:T3Tools/T3Code.git",
     },
-    provider: "github",
+    provider: SourceControlProviderKind.make("github"),
     displayName: "T3Tools/T3Code",
     owner: "T3Tools",
     name: "T3Code",
@@ -108,16 +109,18 @@ const walkthroughFor = (
       id: "core",
       title: "Core change",
       summary: "The behavior the change is about.",
-      files: ["src/a.ts"],
+      attention: null,
+      files: [{ path: "src/a.ts" }],
+      questions: [],
     },
   ],
   notes: [
     {
       groupId: "core",
       path: "src/a.ts",
-      side: "additions",
-      startLine: 1,
-      endLine: 3,
+      side: "new",
+      start: 1,
+      end: 3,
       summary: "Adds the entry point",
     },
   ],
