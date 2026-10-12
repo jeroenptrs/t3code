@@ -113,6 +113,7 @@ import {
 import { diffFileTreeEntries } from "./diffs/diffFileTree.logic";
 import { getDiffHeaderClickAction } from "./diffs/diffHeaderClick";
 import { diffWalkthroughStaleNotice } from "./diffs/diffWalkthroughView.logic";
+import { useDiffWalkthroughBackgroundRun } from "./diffs/useDiffWalkthroughBackgroundRun";
 import {
   branchRangeWalkthroughTarget,
   buildBranchRangeWalkthroughPrompt,
@@ -297,7 +298,7 @@ export default function DiffPanel({
   const wordWrap = wordWrapOverride ?? settings.wordWrap;
   const diffIgnoreWhitespace =
     useDiffPanelSessionStore((state) => state.ignoreWhitespace) ?? settings.diffIgnoreWhitespace;
-  const [storedFileTreeOpen, setFileTreeOpen] = useLocalStorage(
+  const [fileTreeOpen, setFileTreeOpen] = useLocalStorage(
     DIFF_FILE_TREE_STORAGE_KEY,
     false,
     Schema.Boolean,
@@ -1154,6 +1155,11 @@ export default function DiffPanel({
     [showWalkthrough, walkthroughEnvironmentId, walkthroughTarget],
   );
   const walkthroughQuery = useEnvironmentQuery(walkthroughAtom);
+  const walkthroughBackground = useDiffWalkthroughBackgroundRun({
+    environmentId: walkthroughEnvironmentId,
+    liveTarget: walkthroughTarget,
+    result: walkthroughQuery.data,
+  });
   const walkthroughSource = useMemo<DiffWalkthroughViewSource>(() => {
     if (walkthroughTarget === null || walkthroughQuery.data === null) {
       return walkthroughQuery.error === null
@@ -1975,6 +1981,7 @@ export default function DiffPanel({
                   viewed={null}
                   resetKey={collapseScopeKey ?? reviewSectionId}
                   onGenerate={canGenerateWalkthrough ? generateWalkthrough : undefined}
+                  background={walkthroughBackground}
                   {...(walkthroughTarget?.kind === "branch-range"
                     ? {
                         emptyDescription:
