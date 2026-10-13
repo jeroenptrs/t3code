@@ -295,6 +295,7 @@ import { openUseInAnotherApp } from "./mcp/useInAnotherAppDialogStore";
 import { openJiraIssueDialog } from "./jira/LinkJiraIssueDialog";
 import { JiraIcon } from "./Icons";
 import { useJiraIssueLinking } from "../hooks/useJiraIssueLinking";
+import { useJiraCapabilities, useJiraEnvironmentId } from "../state/jira";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindings";
@@ -606,6 +607,7 @@ function OpenCommandPaletteDialog(props: {
     canShareWithGuestAtom(activeThread?.environmentId ?? ("" as EnvironmentId)),
   );
   const activeThreadJira = useJiraIssueLinking(activeThread?.environmentId ?? null);
+  const workspaceJiraConfigured = useJiraCapabilities(useJiraEnvironmentId())?.configured === true;
   const activeThreadReferenceCopyTarget = useActiveCopyReferenceTarget({
     panelRef: referencePanelRef,
     fallbackEnvironmentId: pathname === "/issues" ? issuesPanelEnvironmentId : null,
@@ -2038,6 +2040,19 @@ function OpenCommandPaletteDialog(props: {
       icon: <IssueGlyph.issue className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/issues", search: readIssueListPreferences() });
+      },
+    });
+  }
+
+  if (workspaceJiraConfigured) {
+    actionItems.push({
+      kind: "action",
+      value: "action:jira-issues",
+      searchTerms: ["issues", "jira", "tickets", "backlog", "sprint", "filter", "jql"],
+      title: "Open Jira issues",
+      icon: <JiraIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/jira" });
       },
     });
   }
