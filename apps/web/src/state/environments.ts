@@ -183,6 +183,10 @@ export function useEnvironmentCatalogReady() {
   return useAtomValue(environmentCatalog.catalogValueAtom, (catalog) => catalog.isReady);
 }
 
+export function useEnvironmentIds() {
+  return useAtomValue(environmentSummaries.environmentIdsAtom);
+}
+
 export function useEnvironmentIdentities() {
   return useAtomValue(environmentSummaries.identitiesAtom);
 }
