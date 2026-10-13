@@ -12,6 +12,7 @@ import type { OtlpEndpointSource } from "@t3tools/contracts/server";
 import { sweepStaleAtomicWriteDirectories } from "@t3tools/shared/atomicWrite";
 import { sweepStalePendingAttachments } from "./attachmentStore.ts";
 import { markNoCopyOnWrite } from "./noCopyOnWrite.ts";
+import type { JiraConfig } from "./jira/JiraConfig.ts";
 import {
   DEFAULT_SIGNAL_EXPORT,
   nodeProcessRuntimeAttributes,
@@ -141,6 +142,8 @@ export class ServerConfig extends Context.Service<
     /** Turned on by this command line, so for the tailnet active now, not a remembered one. */
     readonly tailscaleServeRequested?: boolean | undefined;
     readonly entraSignIn?: EntraSignInConfig | undefined;
+    /** Fork-only Jira identities; absent when Jira is not configured. */
+    readonly jira?: JiraConfig | undefined;
   }
 >()("t3/config/ServerConfig") {
   static readonly layerTest = (
