@@ -355,6 +355,7 @@ export function applyOrchestrationV2ProjectionEvent(
     case "thread.active-reordered":
     case "thread.pull-request-synced":
     case "thread.issue-synced":
+    case "thread.jira-issues-synced":
       return { ...base, thread: event.payload, updatedAt: event.payload.updatedAt };
     // Visited tracking, tags and tool overrides are not activity: skip the updatedAt bump.
     case "thread.visited":
