@@ -23,6 +23,7 @@ import { OpenInPicker } from "./OpenInPicker";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadCreatorSection } from "./ThreadCreatorSection";
+import { ThreadJiraIssuesSection } from "./ThreadJiraIssuesSection";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
 import { ThreadRepositorySections } from "./ThreadRepositorySections";
 import { ThreadServersPanel } from "./ThreadServersPanel";
@@ -295,6 +296,13 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           servers:
             density === "full" && !props.draftId && visible.servers ? (
               <ThreadServersPanel environmentId={props.environmentId} threadId={props.threadId} />
+            ) : null,
+          jiraIssues:
+            density === "full" && !props.draftId ? (
+              <ThreadJiraIssuesSection
+                environmentId={props.environmentId}
+                threadId={props.threadId}
+              />
             ) : null,
           automations:
             density === "full" && !props.draftId && visible.automations ? (
