@@ -33,6 +33,7 @@ const RIGHT_PANEL_KINDS = [
   "thread",
   "linked-thread",
   "workflow-run",
+  "jira-issue",
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
@@ -125,7 +126,9 @@ export type RightPanelSurface =
       environmentId: string;
       runId: string;
       title: string;
-    };
+    }
+  /** Fork-only. A Jira issue read through the thread environment's reader identity. */
+  | { id: `jira-issue:${string}`; kind: "jira-issue"; site: string; key: string };
 
 export type ThreadSurface = { id: `thread:${string}`; kind: "thread"; threadId: ThreadId };
 
@@ -211,7 +214,14 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
+      | "file"
+      | "terminal"
+      | "pull-request"
+      | "issue"
+      | "thread"
+      | "linked-thread"
+      | "workflow-run"
+      | "jira-issue"
     >,
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
@@ -264,6 +274,7 @@ interface RightPanelStoreState {
   ) => void;
   /** Clears the surface's pending link only while it is still `revealUrl`. */
   settlePullRequestReveal: (ref: ScopedThreadRef, surfaceId: string, revealUrl: string) => void;
+  openJiraIssue: (ref: ScopedThreadRef, issue: { site: string; key: string }) => void;
   openTerminal: (ref: ScopedThreadRef, terminalId: string) => void;
   splitTerminal: (
     ref: ScopedThreadRef,
@@ -297,7 +308,14 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "workflow-run"
+      | "file"
+      | "terminal"
+      | "pull-request"
+      | "issue"
+      | "thread"
+      | "linked-thread"
+      | "workflow-run"
+      | "jira-issue"
     >,
   ) => void;
   setThreadPanelOpen: (
@@ -331,6 +349,7 @@ const singletonSurface = (
     | "thread"
     | "linked-thread"
     | "workflow-run"
+    | "jira-issue"
   >,
 ): RightPanelSurface => {
   switch (kind) {
@@ -458,6 +477,15 @@ const withoutReveal = (surface: RightPanelSurface): RightPanelSurface => {
   const { revealUrl: _pending, ...rest } = surface;
   return rest;
 };
+
+export type JiraIssueSurface = Extract<RightPanelSurface, { kind: "jira-issue" }>;
+
+/** One tab per issue; the site leads so the same key on two sites stays two tabs. */
+export function jiraIssueSurface(issue: { site: string; key: string }): JiraIssueSurface {
+  const site = issue.site.toLowerCase();
+  const key = issue.key.toUpperCase();
+  return { id: `jira-issue:${site}/${key}`, kind: "jira-issue", site, key };
+}
 
 const upsertSurface = (
   current: ThreadRightPanelState,
@@ -722,6 +750,11 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                           ...(typeof environmentId === "string" ? { environmentId } : {}),
                         }),
                       ];
+                    }
+                    if (surface.kind === "jira-issue") {
+                      return typeof surface.site === "string" && typeof surface.key === "string"
+                        ? [jiraIssueSurface(surface)]
+                        : [];
                     }
                     if (surface.kind !== "terminal") return [surface];
                     if (
@@ -1085,6 +1118,12 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             ),
           }));
         }),
+      openJiraIssue: (ref, issue) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) =>
+            upsertSurface(current, jiraIssueSurface(issue)),
+          ),
+        ),
       openFile: (ref, requestedPath, line) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) => {
