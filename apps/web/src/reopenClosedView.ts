@@ -176,6 +176,9 @@ function reopenPanelTab(
       break;
     case "workflow-run":
       return false;
+    case "jira-issue":
+      panels.openJiraIssue(ref, surface);
+      break;
     default:
       panels.open(ref, surface.kind);
   }
