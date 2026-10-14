@@ -274,6 +274,7 @@ const STANDALONE_V2_ITEM_TYPES = new Set<OrchestrationV2ProjectedTurnItem["item"
   "feedback_request",
   "handoff_request",
   "link_request",
+  "jira_proposal",
   "subagent",
 ]);
 
@@ -285,6 +286,8 @@ const PERSISTENT_RESOURCE_V2_ITEM_TYPES = new Set<OrchestrationV2TurnItem["type"
   "feedback_request",
   "handoff_request",
   "link_request",
+  // Still approvable after a steer supersedes its attempt, or its run ends.
+  "jira_proposal",
 ]);
 
 export function timelineEntryIsPersistentResourceCard(entry: TimelineEntry): boolean {
