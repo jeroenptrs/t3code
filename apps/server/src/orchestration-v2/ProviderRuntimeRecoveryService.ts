@@ -848,6 +848,8 @@ export const make = Effect.gen(function* () {
             candidate.type !== "handoff_request" &&
             // The orchestrator queues a steer the provider never reported reading.
             !isUnreadSteer(candidate) &&
+            // A Jira proposal waits for its user, not for the run; it stays approvable.
+            candidate.type !== "jira_proposal" &&
             (candidate.status === "pending" ||
               candidate.status === "running" ||
               candidate.status === "waiting"),
