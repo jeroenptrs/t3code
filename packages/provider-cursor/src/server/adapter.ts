@@ -3588,6 +3588,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
           promptAccess: ToolAccess | undefined,
           captain: boolean,
           interrupted: string | undefined,
+          mcpCapabilities: ReadonlySet<string> | undefined,
         ) {
           const rawText = turnInput.message.text;
           if (isCompressCommand(turnInput.message)) {
@@ -3629,6 +3630,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
             ),
             runtimePolicy: turnInput.runtimePolicy,
             pullRequestLinking: !captain,
+            mcpCapabilities,
           });
           // Resend only on a new/compacted/rewound conversation or when the instructions change.
           // They name the turn's model, so they stay on the prompt: changing the durable rule
@@ -3852,6 +3854,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
                         durable ? undefined : access,
                         captain,
                         carried,
+                        mcpSession?.capabilities,
                       );
               const compacted = resume === undefined && prompt === undefined;
               // Every inline server goes only here, read again each turn: Cursor checks an agent's own

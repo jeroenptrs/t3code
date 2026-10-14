@@ -3215,6 +3215,8 @@ export function makeClaudeQueryOptions(input: {
   readonly captain?: boolean;
   /** `hasClaudeManagedMcpConfig`: it already keeps other servers out and forbids the strict flag. */
   readonly managedMcpConfig?: boolean;
+  /** The T3 MCP credential's capabilities; gates tool-specific runtime instructions. */
+  readonly mcpCapabilities?: ReadonlySet<string>;
   readonly tools?: ClaudeAgentSdkQueryTools;
   readonly allowedTools?: ReadonlyArray<string>;
   readonly disallowedTools?: ReadonlyArray<string>;
@@ -3400,6 +3402,7 @@ export function makeClaudeQueryOptions(input: {
           agentFeedback,
           runtimePolicy: { cwd: input.cwd, workspace: input.workspace },
           pullRequestLinking: input.captain !== true,
+          mcpCapabilities: input.mcpServers === undefined ? undefined : input.mcpCapabilities,
         }) +
           (input.captain ? "" : CLAUDE_BACKGROUND_MOVE_INSTRUCTIONS) +
           (input.captain || input.mcpServers?.[CLAUDE_T3_MCP_SERVER] === undefined
@@ -18118,6 +18121,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               yield* Effect.serviceOption(FeatureFlags.FeatureFlags),
               (flags) => flags.homeWidgets,
             ),
+            ...(mcpSession?.capabilities === undefined
+              ? {}
+              : { mcpCapabilities: mcpSession.capabilities }),
             permissionMode: queryPolicy.permissionMode,
             ...(queryPolicy.allowDangerouslySkipPermissions === undefined
               ? {}
