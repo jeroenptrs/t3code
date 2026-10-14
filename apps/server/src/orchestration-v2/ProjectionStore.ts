@@ -91,6 +91,7 @@ import {
   ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   orchestrationV2RunWorkStartedAt,
   ThreadJiraIssueSnapshot as ThreadJiraIssueSnapshotSchema,
+  ThreadJiraIssueWatch as ThreadJiraIssueWatchSchema,
   RunId,
   MessageId,
   RuntimeRequestId,
@@ -1721,6 +1722,7 @@ const encodeRunPayload = Schema.encodeEffect(Schema.fromJsonString(Orchestration
 const encodeJiraIssueSnapshot = Schema.encodeEffect(
   Schema.fromJsonString(ThreadJiraIssueSnapshotSchema),
 );
+const encodeJiraIssueWatch = Schema.encodeEffect(Schema.fromJsonString(ThreadJiraIssueWatchSchema));
 const encodeRestartCancelledBackgroundWork = Schema.encodeEffect(
   Schema.fromJsonString(OrchestrationV2RunJsonSchema.fields.restartCancelledBackgroundWork),
 );
@@ -2345,6 +2347,7 @@ export function threadShellFromProjection(
     activeProviderThreadId: projection.thread.activeProviderThreadId,
     runs,
     pullRequests: projection.thread.pullRequests,
+    jiraIssues: projection.thread.jiraIssues,
   });
   const runningSubagentCount = deriveRunningSubagentCount({
     latestRun,
@@ -3007,7 +3010,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               source,
               linked_at,
               linked_by_user_id,
-              snapshot_json
+              snapshot_json,
+              watch_json
             )
             VALUES (
               ${threadId},
@@ -3016,7 +3020,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               ${link.source},
               ${link.linkedAt},
               ${link.linkedByUserId ?? null},
-              ${link.snapshot === null ? null : yield* encodeJiraIssueSnapshot(link.snapshot)}
+              ${link.snapshot === null ? null : yield* encodeJiraIssueSnapshot(link.snapshot)},
+              ${link.watch === undefined ? null : yield* encodeJiraIssueWatch(link.watch)}
             )
           `;
         }
@@ -3221,13 +3226,17 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   WHERE thread_id = ${event.threadId} AND fork_run_ids_json IS NULL
                 `);
               }
-              // Only Jira events change the links; a fork starts with its source's links. Compaction
-              // can drop a superseded Jira event, so a rebuild repopulates the table from payloads.
+              // Only Jira events change the links, and archiving or settling ends their watches; a
+              // fork starts with its source's links. Compaction can drop a superseded Jira event, so
+              // a rebuild repopulates the table from payloads.
               const jiraIssues = event.payload.jiraIssues ?? [];
               if (
                 event.type === "thread.jira-issues-synced" ||
                 event.type === "thread.deleted" ||
-                (event.type === "thread.created" && jiraIssues.length > 0)
+                ((event.type === "thread.created" ||
+                  event.type === "thread.archived" ||
+                  event.type === "thread.settled") &&
+                  jiraIssues.length > 0)
               ) {
                 if (writes.length > 0) yield* sql.batch(writes.splice(0));
                 yield* replaceForkThreadJiraIssues(
@@ -12473,6 +12482,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                     activeProviderThreadId: thread.activeProviderThreadId,
                     hasActiveRun: false,
                     pullRequests: thread.pullRequests,
+                    jiraIssues: thread.jiraIssues,
                   }),
                 } satisfies ProjectionSettlementCandidate;
               }),
@@ -12729,6 +12739,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             activeProviderThreadId: thread.activeProviderThreadId,
             hasActiveRun: row.active_run_id !== null,
             pullRequests: thread.pullRequests,
+            jiraIssues: thread.jiraIssues,
           }),
         ];
         const runningSubagentCount = deriveRunningSubagentCount({
