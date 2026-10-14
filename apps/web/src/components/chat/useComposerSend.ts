@@ -23,6 +23,7 @@ import {
   snapshotComposerSend,
   withMessageContext,
   makeThreadErrorSetter,
+  resolveNewWorktreeBranchForSend,
 } from "../ChatView.logic";
 import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
 import { skillReloadRefresh } from "@t3tools/client-runtime/providerSkills";
@@ -1689,6 +1690,10 @@ export function useComposerSend(input: ComposerSendInput) {
 
     let backgroundDraftOpened = false;
     let turnStartSucceeded = false;
+    const newWorktreeBranchForSend = resolveNewWorktreeBranchForSend({
+      baseBranchForWorktree,
+      draftNewWorktreeBranch: isLocalDraftThread ? draftThread?.newWorktreeBranch : null,
+    });
     if (failure === null && turnAttachmentsResult._tag === "Success") {
       const sendGroup = draftSendGroup(draftThread?.group, environmentId);
       const bootstrap =
@@ -1721,6 +1726,7 @@ export function useComposerSend(input: ComposerSendInput) {
                       ...(baseBranchForWorktree === undefined
                         ? plainProjectBaseBranch && { plainProjectBaseBranch }
                         : { baseBranch: baseBranchForWorktree }),
+                      ...(newWorktreeBranchForSend ? { branch: newWorktreeBranchForSend } : {}),
                       ...(startFromOrigin ? { startFromOrigin: true } : {}),
                       ...(worktreeRepositories ? { repositories: worktreeRepositories } : {}),
                     },
