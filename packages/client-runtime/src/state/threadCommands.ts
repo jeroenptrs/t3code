@@ -83,6 +83,7 @@ import {
   updateThreadMetadata,
   visitThread,
   withCommandDispatch,
+  watchThreadJiraIssue,
   watchThreadPullRequest,
 } from "../operations/commands.ts";
 import { connectionProjectionPhase } from "../connection/model.ts";
@@ -349,6 +350,7 @@ export function createThreadEnvironmentAtoms<R, E>(
     unlinkPullRequest: threadCommand("unlink-pull-request", unlinkThreadPullRequest),
     linkJiraIssue: threadCommand("link-jira-issue", linkThreadJiraIssue),
     unlinkJiraIssue: threadCommand("unlink-jira-issue", unlinkThreadJiraIssue),
+    watchJiraIssue: threadCommand("watch-jira-issue", watchThreadJiraIssue),
     watchPullRequest: threadCommand("watch-pull-request", watchThreadPullRequest),
     setModelSelection: threadCommand(
       "set-model-selection",
