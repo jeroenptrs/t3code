@@ -1732,6 +1732,7 @@ export function deriveThreadPendingBackgroundTasks(
     hasActiveRun: false,
     runs: projection.runs,
     pullRequests: projection.thread.pullRequests,
+    jiraIssues: projection.thread.jiraIssues,
   });
 }
 
