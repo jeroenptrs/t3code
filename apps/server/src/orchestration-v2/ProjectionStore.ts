@@ -1507,6 +1507,7 @@ type ShellThreadRow = {
   readonly pending_request_payload_json: string | null;
   readonly pending_secret_request_payload_json: string | null;
   readonly pending_link_request_payload_json: string | null;
+  readonly pending_jira_proposal_payload_json: string | null;
   readonly latest_user_message_at: string | null;
   readonly latest_user_authored_message_at: string | null;
   readonly has_actionable_proposed_plan: number;
@@ -2061,10 +2062,15 @@ function pendingRuntimeRequestSummary(
   };
 }
 
-function secretRequestAsPendingInput(
+function userCardAsPendingInput(
   item: OrchestrationV2TurnItem | null,
 ): OrchestrationV2PendingRuntimeRequestSummary | null {
-  if ((item?.type !== "secret_request" && item?.type !== "link_request") || item.nodeId === null)
+  if (
+    (item?.type !== "secret_request" &&
+      item?.type !== "link_request" &&
+      item?.type !== "jira_proposal") ||
+    item.nodeId === null
+  )
     return null;
   return {
     id: RuntimeRequestId.make(item.id),
@@ -2080,6 +2086,7 @@ function secretRequestAsPendingInput(
  * agent asked without waiting, so the card waits on the user after its run,
  * until the user writes in the thread again or a later run completes, either of
  * which moves past it. The shell SQL checks the later run in its link queries.
+ * A Jira proposal likewise stays approvable after its run.
  */
 const waitsOnUser = (
   item: OrchestrationV2TurnItem,
@@ -2090,6 +2097,7 @@ const waitsOnUser = (
   (item.type === "link_request" &&
     linkCardStillAsks(item, latestUserAuthoredMessageAt) &&
     linkCardStillAsks(item, latestCompletedRunRequestedAt)) ||
+  item.type === "jira_proposal" ||
   (item.type === "secret_request" && item.runId !== null && liveRunIds.has(item.runId));
 
 const linkCardStillAsks = (item: OrchestrationV2TurnItem, movedOnAt: DateTime.Utc | null) =>
@@ -2165,7 +2173,7 @@ export function threadShellFromProjection(
           DateTime.toEpochMillis(right.requestedAt) - DateTime.toEpochMillis(left.requestedAt),
       )[0]?.requestedAt ?? null;
   if (pendingRuntimeRequest === null || pendingRuntimeRequest.kind === "user_input") {
-    const waitingCard = secretRequestAsPendingInput(
+    const waitingCard = userCardAsPendingInput(
       projection.turnItems
         .filter(
           (item) =>
@@ -10791,6 +10799,16 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 LIMIT 1
               ) AS pending_link_request_payload_json,
               (
+                SELECT proposal.payload_json
+                -- Proposals outlive their run, so any waiting one counts; a partial index keeps
+                -- this off the thread's history.
+                FROM orchestration_v2_projection_turn_items proposal
+                WHERE proposal.thread_id = t.thread_id
+                  AND proposal.type = 'jira_proposal' AND proposal.status = 'waiting'
+                ORDER BY proposal.updated_at DESC, proposal.turn_item_id DESC
+                LIMIT 1
+              ) AS pending_jira_proposal_payload_json,
+              (
                 SELECT message.updated_at
                 FROM orchestration_v2_projection_messages message
                 WHERE message.thread_id = t.thread_id
@@ -11258,6 +11276,11 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                       )
                   )
               )
+              AND NOT EXISTS (
+                SELECT 1 FROM orchestration_v2_projection_turn_items proposal
+                WHERE proposal.thread_id = t.thread_id
+                  AND proposal.type = 'jira_proposal' AND proposal.status = 'waiting'
+              )
             ORDER BY t.updated_at ASC, t.thread_id ASC
           `;
             if (rows.length === 0) return [];
@@ -11480,6 +11503,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           row.pending_link_request_payload_json === null
             ? null
             : yield* decodeTurnItemPayload(row.pending_link_request_payload_json),
+          row.pending_jira_proposal_payload_json === null
+            ? null
+            : yield* decodeTurnItemPayload(row.pending_jira_proposal_payload_json),
         ]
           .filter((item) => item !== null)
           .filter(
@@ -11496,7 +11522,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           (pendingRuntimeRequest === null || pendingRuntimeRequest.kind === "user_input") &&
           waitingCards.length > 0
         ) {
-          const waitingCard = secretRequestAsPendingInput(
+          const waitingCard = userCardAsPendingInput(
             waitingCards.toSorted(
               (left, right) =>
                 DateTime.toEpochMillis(right.updatedAt) - DateTime.toEpochMillis(left.updatedAt),
