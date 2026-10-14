@@ -38,6 +38,7 @@ import { useComposerDraftStore } from "../composerDraftStore";
 import { makeThreadFixture, makeThreadProjectionFixture } from "../test-fixtures";
 import {
   getAntigravitySendBlockReason,
+  resolveNewWorktreeBranchForSend,
   resolveComposerProviderSelection,
   peekRememberedThreadTimeline,
   rememberReadyThreadTimeline,
@@ -364,6 +365,29 @@ describe("resolveComposerProviderSelection", () => {
 
     expect(selection.selectedProviderEntry).toBeUndefined();
     expect(selection.unavailableProviderInstanceId).toBe(missingInstanceId);
+  });
+
+  describe("resolveNewWorktreeBranchForSend", () => {
+    it("names the worktree only when the send creates one", () => {
+      expect(
+        resolveNewWorktreeBranchForSend({
+          baseBranchForWorktree: "main",
+          draftNewWorktreeBranch: " abc-1-fix ",
+        }),
+      ).toBe("abc-1-fix");
+      expect(
+        resolveNewWorktreeBranchForSend({
+          baseBranchForWorktree: null,
+          draftNewWorktreeBranch: "abc-1-fix",
+        }),
+      ).toBeNull();
+      expect(
+        resolveNewWorktreeBranchForSend({
+          baseBranchForWorktree: "main",
+          draftNewWorktreeBranch: undefined,
+        }),
+      ).toBeNull();
+    });
   });
 });
 
