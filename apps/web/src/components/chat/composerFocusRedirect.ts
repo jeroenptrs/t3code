@@ -82,7 +82,8 @@ export function eventPathContainsSelector(event: Event, selector: string): boole
     : false;
 }
 
-const SECRET_REQUEST_SELECTOR = '[data-v2-item-type="secret_request"]';
+const ANSWER_CARD_SELECTOR =
+  '[data-v2-item-type="secret_request"], [data-v2-item-type="jira_proposal"]';
 const SURFACE_LAUNCHER_KEYS_ATTRIBUTE = "data-surface-launcher-keys";
 const PENDING_USER_INPUT_OPTIONS_ATTRIBUTE = "data-pending-user-input-options";
 
@@ -137,8 +138,8 @@ function isPasteIntoUnfocusedControl(event: Event): boolean {
 export function shouldRedirectInputToComposer(event: Event): boolean {
   if (event.defaultPrevented) return false;
   if (eventPathContainsSelector(event, TYPE_TO_FOCUS_EDITABLE_SELECTOR)) return false;
-  // Never persist or send secret-request typing through the composer.
-  if (eventPathContainsSelector(event, SECRET_REQUEST_SELECTOR)) return false;
+  // Never persist or send secret-request or Jira proposal typing through the composer.
+  if (eventPathContainsSelector(event, ANSWER_CARD_SELECTOR)) return false;
   if (
     eventPathContainsSelector(event, TYPE_TO_FOCUS_INTERACTIVE_SELECTOR) &&
     !isPasteIntoUnfocusedControl(event)
