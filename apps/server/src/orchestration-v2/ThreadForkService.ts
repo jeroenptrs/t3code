@@ -117,6 +117,7 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         ...inherited
       } = input.sourceProjection.thread;
       const contextThreadId = input.sideChat ? null : sideChatContextThreadId(sourceLineage);
+      const { jiraIssues } = inherited;
       const targetThread: OrchestrationV2AppThread = {
         ...inherited,
         ...(input.group === undefined ? {} : { group: input.group }),
@@ -125,10 +126,15 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
           ({ watch: _watch, endedWatch: _endedWatch, reviewTarget: _reviewTarget, ...link }) =>
             link,
         ),
+        // Fork-only. The fork keeps the source's Jira links but not its watches, which belong
+        // to the source's agent; a watch copied here would wake the fork too.
+        ...(jiraIssues === undefined
+          ? {}
+          : { jiraIssues: jiraIssues.map(({ watch: _watch, ...link }) => link) }),
         createdBy: input.createdBy,
         creationSource: input.creationSource,
-          // A fork is a new thread; whoever started the source did not start it.
-          createdByUserId: undefined,
+        // A fork is a new thread; whoever started the source did not start it.
+        createdByUserId: undefined,
         id: input.targetThreadId,
         title: input.title ?? `${input.sourceProjection.thread.title} fork`,
         // The source's title job and rename stay with the source thread.
