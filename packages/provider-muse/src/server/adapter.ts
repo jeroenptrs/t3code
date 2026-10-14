@@ -2154,6 +2154,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
               turnInput.runtimePolicy.workspace?.extraRoots ?? [],
               (root) => museCanonicalPath(root).pipe(Effect.flatMap(museWorkspaceRoot)),
             );
+            const mcpSession = yield* mcpSessions.read(turnInput.threadId);
             const result = yield* request(
               "turn/start",
               {
@@ -2167,6 +2168,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
                         model: session.model ?? undefined,
                         reasoningEffort: effort,
                         runtimePolicy: turnInput.runtimePolicy,
+                        mcpCapabilities: mcpSession?.capabilities,
                       }) +
                       (hasBrowserTools ? `\n${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()}\n` : ""),
                   },
