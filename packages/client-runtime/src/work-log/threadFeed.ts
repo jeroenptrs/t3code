@@ -647,6 +647,9 @@ function itemIcon(item: OrchestrationV2TurnItem): ThreadFeedActivity["icon"] {
       return "computer";
     case "link_request":
       return "globe";
+    // Fork-only; mobile shows Jira proposals as plain rows and cannot decide them.
+    case "jira_proposal":
+      return "wrench";
   }
 }
 
@@ -729,6 +732,8 @@ function itemSummary(
       return resolve(msg("Move this thread"));
     case "link_request":
       return resolve(msg`Link ${{ target: linkRequestTargetName(item, resolve) }}`);
+    case "jira_proposal":
+      return "Jira proposal";
     case "dynamic_tool": {
       const classified = classifyToolActivity({
         itemType: "dynamic_tool_call",
@@ -808,6 +813,8 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: M): string | null {
       return item.preview.subject;
     case "handoff_request":
       return item.acceptedLabel ?? item.label ?? null;
+    case "jira_proposal":
+      return null;
     case "subagent":
       return item.result ?? item.progress ?? item.prompt;
     case "dynamic_tool":
