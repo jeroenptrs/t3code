@@ -681,19 +681,18 @@ export function restartContinuationBlockReason(
           turn.id === request.providerTurnId)),
   );
   if (waitingRequest) return "runtime-request";
+  // A pending Jira proposal does not hold the run. The agent needs no answer to go on, its wait
+  // may have long ended, and the card stays open for the user; an agent that proposes the same
+  // change again after the restart finds the same card.
   const waitingSecret = projection.turnItems.some(
     (item) =>
-      // The agent may be waiting on a proposal's outcome; the card outlives the restart.
-      (item.type === "jira_proposal" &&
-        item.runId === source.id &&
-        item.proposalStatus === "pending") ||
-      (item.type === "secret_request" &&
-        item.runId === source.id &&
-        (item.secretStatus === "pending" ||
-          (item.secretStatus === "cancelled" &&
-            item.completedAt !== null &&
-            source.completedAt !== null &&
-            DateTime.Equivalence(item.completedAt, source.completedAt)))),
+      item.type === "secret_request" &&
+      item.runId === source.id &&
+      (item.secretStatus === "pending" ||
+        (item.secretStatus === "cancelled" &&
+          item.completedAt !== null &&
+          source.completedAt !== null &&
+          DateTime.Equivalence(item.completedAt, source.completedAt))),
   );
   if (waitingSecret) return "secret-request";
 }
