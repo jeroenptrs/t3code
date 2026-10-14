@@ -3075,6 +3075,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
             readonly runtime: string | undefined;
           },
           interrupted: string | undefined,
+          mcpCapabilities: ReadonlySet<string> | undefined,
         ) {
           const rawText = turnInput.message.text;
           if (rawText.trim() === "/compress" && turnInput.message.attachments.length === 0) {
@@ -3146,6 +3147,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
               cursorSdkModelSelection(turnInput.modelSelection, adapterOptions.getModels?.() ?? []),
             ),
             runtimePolicy: turnInput.runtimePolicy,
+            mcpCapabilities,
           });
           // Resend only on a new/compacted/rewound conversation or when the instructions change.
           const sendRuntimeInstructions = delivered.runtime !== runtimeInstructions;
@@ -3265,6 +3267,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
                         hasBrowserTools,
                         delivered,
                         dropped?.text,
+                      mcpSession?.capabilities,
                       );
               const compacted = resume === undefined && prompt === undefined;
               // Every inline server goes only here, read again each turn: Cursor checks an agent's own
