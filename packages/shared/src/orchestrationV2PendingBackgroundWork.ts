@@ -10,6 +10,7 @@ import {
   isOrchestrationV2WorkActive,
 } from "@t3tools/contracts/orchestrationV2";
 import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+import type { ThreadJiraIssueLink } from "@t3tools/contracts/jira";
 import * as Predicate from "effect/Predicate";
 
 import { resolveT3McpToolId } from "./t3McpToolPresentation.ts";
@@ -148,6 +149,11 @@ type PendingBackgroundWorkPullRequest = Pick<
 > & {
   readonly snapshot: Pick<NonNullable<ThreadPullRequestLink["snapshot"]>, "state"> | null;
 };
+
+type PendingBackgroundWorkJiraIssue = Pick<
+  ThreadJiraIssueLink,
+  "site" | "key" | "source" | "watch"
+>;
 
 type PendingBackgroundWorkProviderThread = Pick<
   OrchestrationV2ProviderThread,
@@ -293,6 +299,7 @@ export function derivePendingBackgroundWork(input: {
   /** Excludes rolled-back runs; optional only when the caller already filtered them, as SQL shell reads do. */
   readonly runs?: ReadonlyArray<PendingBackgroundWorkRun>;
   readonly pullRequests?: ReadonlyArray<PendingBackgroundWorkPullRequest> | undefined;
+  readonly jiraIssues?: ReadonlyArray<PendingBackgroundWorkJiraIssue> | undefined;
 }): ReadonlyArray<PendingBackgroundWorkTask> {
   const hasActiveRun =
     input.hasActiveRun ??
@@ -303,9 +310,9 @@ export function derivePendingBackgroundWork(input: {
   if (hasActiveRun) {
     return [];
   }
-  // A rewind leaves the thread's pull request watches in place.
+  // A rewind leaves the thread's pull request and Jira issue watches in place.
   if (input.latestRun == null || rollbackEndedBackgroundWork(input)) {
-    return pullRequestWatchTasks(input.pullRequests);
+    return [...pullRequestWatchTasks(input.pullRequests), ...jiraIssueWatchTasks(input.jiraIssues)];
   }
   if (!SETTLED_FOR_BACKGROUND_WAIT_RUN_STATUSES.has(input.latestRun.status)) {
     return [];
@@ -378,6 +385,7 @@ export function derivePendingBackgroundWork(input: {
   }
 
   for (const task of pullRequestWatchTasks(input.pullRequests)) byTaskId.set(task.taskId, task);
+  for (const task of jiraIssueWatchTasks(input.jiraIssues)) byTaskId.set(task.taskId, task);
 
   // Follow-up tasks can share a child thread; the pending list counts agents, not messages.
   const childKeys = new Set<string>();
@@ -507,6 +515,24 @@ function pullRequestWatchTasks(
             link.snapshot?.state !== "merged"
               ? {}
               : { awaited: true as const }),
+          },
+        ],
+  );
+}
+
+/** Fork-only. One monitor per watched Jira issue, like a pull request watch. */
+function jiraIssueWatchTasks(
+  jiraIssues: ReadonlyArray<PendingBackgroundWorkJiraIssue> | undefined,
+): Array<PendingBackgroundWorkTask> {
+  return (jiraIssues ?? []).flatMap((link) =>
+    link.watch === undefined || link.source === "branch-dismissed"
+      ? []
+      : [
+          {
+            taskId: `jira-issue-watch:${link.site}/${link.key}`,
+            description: `Watching Jira issue ${link.key}`,
+            kind: "monitor" as const,
+            awaited: true as const,
           },
         ],
   );
