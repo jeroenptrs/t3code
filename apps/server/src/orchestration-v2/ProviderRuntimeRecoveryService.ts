@@ -975,6 +975,8 @@ export const make = Effect.gen(function* () {
             // The orchestrator sends a steer or result the provider never reported reading again.
             !isUnreadSteer(candidate) &&
             !isDelegatedResultItem(candidate) &&
+            // A Jira proposal waits for its user, not for the run; it stays approvable.
+            candidate.type !== "jira_proposal" &&
             (candidate.status === "pending" ||
               candidate.status === "running" ||
               candidate.status === "waiting"),
