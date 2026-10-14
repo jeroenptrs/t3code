@@ -58,6 +58,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as JiraIdentities from "../jira/JiraIdentities.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
   codexViewedIdlePolicy,
@@ -752,6 +753,7 @@ function layerTest(input: {
   readonly commandOutputLayer?: Layer.Layer<CommandOutputHub.CommandOutputHub>;
   readonly toolCallSweepGate?: ToolCallSweepGate;
   readonly fileSystemLayer?: Layer.Layer<FileSystem.FileSystem>;
+  readonly jiraIdentitiesLayer?: Layer.Layer<JiraIdentities.JiraIdentities>;
 }) {
   const layerConfiguredEventSink =
     input.flakyReleaseWrites !== undefined
@@ -894,6 +896,7 @@ function layerTest(input: {
             ? []
             : [layerGatedToolCallSweepProjectionStore(input.toolCallSweepGate)]),
           ...(input.fileSystemLayer === undefined ? [] : [input.fileSystemLayer]),
+          ...(input.jiraIdentitiesLayer === undefined ? [] : [input.jiraIdentitiesLayer]),
         ),
       ),
     ),
@@ -1010,6 +1013,7 @@ function runBrowserAccessScenario(input: {
   readonly mcpServers?: ServerSettingsType["mcpServers"];
   readonly projectMcpServers?: McpServerProjectOverrides;
   readonly disabledAgentMcpServers?: ReadonlyArray<string>;
+  readonly jiraConfigured?: boolean;
 }) {
   return Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);
@@ -1054,6 +1058,13 @@ function runBrowserAccessScenario(input: {
           state,
           idleTimeoutMs: 1_000,
           mcpConfigs,
+          ...(input.jiraConfigured === undefined
+            ? {}
+            : {
+                jiraIdentitiesLayer: Layer.mock(JiraIdentities.JiraIdentities)({
+                  configured: input.jiraConfigured,
+                }),
+              }),
           serverSettingsLayer: (input.settingsUnreadable === true ||
             input.settingsReadsBeforeFailure !== undefined
             ? unreadableSettings(input.settingsReadsBeforeFailure ?? 0)
@@ -3379,6 +3390,18 @@ it.effect("rejects a workspace on a disconnected drive before opening a provider
       ),
     );
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+);
+
+it.effect("ProviderSessionManagerV2 grants the jira capability only when Jira is configured", () =>
+  Effect.gen(function* () {
+    const scenario = { enableAgentBrowserAccess: true, projectOverride: true };
+    const configured = yield* runBrowserAccessScenario({ ...scenario, jiraConfigured: true });
+    assert.isTrue(configured?.capabilities?.has("jira"));
+    const unconfigured = yield* runBrowserAccessScenario({ ...scenario, jiraConfigured: false });
+    assert.isFalse(unconfigured?.capabilities?.has("jira"));
+    const absent = yield* runBrowserAccessScenario(scenario);
+    assert.isFalse(absent?.capabilities?.has("jira"));
+  }),
 );
 
 it.effect("ProviderSessionManagerV2 withholds device tools while device support is off", () =>
