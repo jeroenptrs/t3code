@@ -540,7 +540,7 @@ export const layerWithOptions = (
       const jiraBreakdowns = yield* Effect.serviceOption(JiraBreakdownThreads.JiraBreakdownThreads);
       const isJiraBreakdownThread = (threadId: ThreadId) =>
         Option.match(jiraBreakdowns, {
-          onNone: () => Effect.succeed(false),
+          onNone: () => Effect.succeed<boolean | undefined>(false),
           onSome: (breakdowns) => breakdowns.isBreakdownThread(threadId),
         });
       const eventSink = yield* EventSink.EventSinkV2;
@@ -798,8 +798,10 @@ export const layerWithOptions = (
               capabilities.add("background-wait");
             }
                 if (jiraConfigured) capabilities.add("jira");
-                const jiraBreakdown = yield* isJiraBreakdownThread(threadId);
-                if (jiraBreakdown) capabilities.add("jira-breakdown");
+                const knownJiraBreakdown = yield* isJiraBreakdownThread(threadId);
+                // When the lookup fails, the existing credential's own answer stands, so a
+                // transient error neither revokes nor grants the breakdown instructions.
+                let jiraBreakdown = knownJiraBreakdown ?? false;
             const subagent = yield* projectionStore.getThread(threadId).pipe(
               Effect.map((thread) => thread.lineage.relationshipToParent === "subagent"),
               Effect.orElseSucceed(() => false),
@@ -819,6 +821,9 @@ export const layerWithOptions = (
                     ),
                   ),
                 );
+                  if (knownJiraBreakdown === undefined && resolved?.thread.threadId === threadId) {
+                    jiraBreakdown = resolved.capabilities.has("jira-breakdown");
+                  }
               if (
                 resolved !== undefined &&
                 resolved.thread.threadId === threadId &&
@@ -858,6 +863,13 @@ export const layerWithOptions = (
               }
               dropMcpCredentialReservation(threadId, existing.providerSessionId);
             }
+                if (jiraBreakdown) capabilities.add("jira-breakdown");
+                if (knownJiraBreakdown === undefined) {
+                  yield* Effect.logWarning(
+                    "Issuing an MCP credential without knowing whether the thread is a Jira breakdown",
+                    { threadId, jiraBreakdown },
+                  );
+                }
             // The old bearer's gateway routes end with it, before routing the new one can be
             // interrupted, so its open relays don't outlive the revocation.
             yield* mcpSessionRegistry
