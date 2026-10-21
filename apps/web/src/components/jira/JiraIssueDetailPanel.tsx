@@ -36,7 +36,7 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Textarea } from "../ui/textarea";
 import { jiraCommentToPost, jiraIssueWriteAccess } from "./jiraIssueWrite.logic";
 import { jiraProposalFailureMessage } from "./jiraProposal.logic";
-import { JiraBreakdownNeedsTokenNote, JiraIssueBreakdownAction } from "./JiraBreakdownControls";
+import { JiraIssueBreakdownAction } from "./JiraBreakdownControls";
 
 /** Opens Jira where the "Open links in" setting says, for anchors that point at it. */
 import { useAtomValue } from "@effect/atom-react";
@@ -233,6 +233,7 @@ function JiraIssueDetailContent(props: {
             environmentId={environmentId}
             threadRef={threadRef}
             issue={detail}
+            access={breakdownAccess}
           />
           <Button
             variant="ghost"
@@ -274,7 +275,6 @@ function JiraIssueDetailContent(props: {
             <MetaRow label="Updated">{formatRelativeTimeLabel(detail.updated)}</MetaRow>
           ) : null}
         </dl>
-        {breakdownAccess === "needs-token" ? <JiraBreakdownNeedsTokenNote /> : null}
       </header>
 
       <DetailSection title="Description">
@@ -368,8 +368,12 @@ function JiraIssueDetailContent(props: {
         {writeAccess === "enabled" ? (
           <JiraCommentComposer environmentId={environmentId} detail={detail} />
         ) : writeAccess === "needs-token" ? (
+          // The panel's one token note, covering the disabled "Break down" too.
           <p className="text-muted-foreground text-xs">
-            Commenting and moving issues as yourself needs your Jira token in{" "}
+            {breakdownAccess === "needs-token"
+              ? "Commenting, moving, and breaking down issues as yourself needs"
+              : "Commenting and moving issues as yourself needs"}{" "}
+            your Jira token in{" "}
             <Link to="/settings/account" className="underline">
               Settings → Account
             </Link>
