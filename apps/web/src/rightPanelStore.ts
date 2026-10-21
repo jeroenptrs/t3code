@@ -174,6 +174,13 @@ export const JIRA_ISSUES_PANEL_REF = scopeThreadRef(
   ThreadId.make("jira-issues-panel"),
 );
 
+let jiraIssuesPanelOnSprintPlanning = false;
+
+/** Fork-only. Sprint planning shows the `/jira` panel too, and its closed tabs reopen there. */
+export function setJiraIssuesPanelOnSprintPlanning(shown: boolean) {
+  jiraIssuesPanelOnSprintPlanning = shown;
+}
+
 /**
  * The pull-request, issues and workflows pages' shared panels are session
  * state: reopening the app should show the list, not last session's tabs and detail fetches.
@@ -1860,7 +1867,14 @@ useRightPanelStore.subscribe((next, previous) => {
         (surface.kind === "preview" && surface.resourceId !== null)
       )
         continue;
-      useClosedViewStore.getState().remember({ kind: "panel-tab", threadRef, surface });
+      useClosedViewStore.getState().remember({
+        kind: "panel-tab",
+        threadRef,
+        surface,
+        ...(jiraIssuesPanelOnSprintPlanning && threadKey === scopedThreadKey(JIRA_ISSUES_PANEL_REF)
+          ? { page: "sprint-planning" as const }
+          : {}),
+      });
     }
   }
 });
