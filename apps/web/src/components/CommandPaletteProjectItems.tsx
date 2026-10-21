@@ -7,6 +7,7 @@ import { Fragment } from "react";
 
 import type { MessageResolver } from "../i18n/messages";
 import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
+import type { Project } from "../types";
 import {
   buildCommandPaletteProjectMetadata,
   buildProjectActionItems,
@@ -33,8 +34,12 @@ interface ProjectItemsInput {
   readonly pin?: (project: CommandPaletteProject) => CommandPaletteItemPin | null;
 }
 
+export function projectFaviconIcon(project: Project) {
+  return <ProjectFavicon project={project} className={ITEM_ICON_CLASS} />;
+}
+
 /** A grouped project shows a nested checkout's icon when its own has none, as the sidebar does. */
-function projectFaviconIcon(input: ProjectItemsInput) {
+function groupedProjectFaviconIcon(input: ProjectItemsInput) {
   return (project: CommandPaletteProject) => (
     <ProjectFavicon
       project={project}
@@ -93,7 +98,7 @@ export function buildProjectSearchItems(
         />
       );
     },
-    icon: projectFaviconIcon(input),
+    icon: groupedProjectFaviconIcon(input),
     runProject: input.runProject,
     ...(input.pin ? { pin: input.pin } : {}),
   });
@@ -124,7 +129,7 @@ export function buildNewThreadInProjectItems(
         current={input.currentProjectKey === `${project.environmentId}:${project.id}`}
       />
     ),
-    icon: projectFaviconIcon(input),
+    icon: groupedProjectFaviconIcon(input),
     runProject: input.runProject,
     ...(input.pin ? { pin: input.pin } : {}),
   });
