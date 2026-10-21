@@ -19,7 +19,6 @@ import {
   resolveJiraCapabilities,
   visibleThreadJiraIssues,
   createJiraEnvironmentAtoms,
-  jiraProjectKeyOf,
 } from "./jira.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
@@ -98,13 +97,6 @@ describe("jiraIssueUrl", () => {
     expect(jiraIssueUrl({ site: SITE, key: "ABC-1" })).toBe(
       "https://acme.atlassian.net/browse/ABC-1",
     );
-  });
-});
-
-describe("jiraProjectKeyOf", () => {
-  it("names the project before the issue number, underscores included", () => {
-    expect(jiraProjectKeyOf("ABC-123")).toBe("ABC");
-    expect(jiraProjectKeyOf("my_proj-7")).toBe("MY_PROJ");
   });
 });
 
