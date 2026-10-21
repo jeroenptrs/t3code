@@ -6,6 +6,7 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
+import { jiraIssueKeyOf } from "@t3tools/client-runtime/state/jira";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
   JiraCapabilities,
@@ -64,6 +65,10 @@ import { jiraEnvironment, jiraFailureReason } from "../state/jira";
 import { useEnvironmentQuery } from "../state/query";
 import { JiraIssuesPageShell } from "../components/jira/JiraIssuesPageShell";
 import { sharedJiraProjectKey } from "../components/jira/jiraPlanning.logic";
+import { jiraIssueThreadProjects } from "../components/jira/jiraBreakdown.logic";
+import { jiraIssueWriteAccess } from "../components/jira/jiraIssueWrite.logic";
+import { useBreakDownJiraIssue } from "../components/jira/useBreakDownJiraIssue";
+import { useAtomValue } from "@effect/atom-react";
 
 export const Route = createFileRoute("/_chat/jira")({
   component: JiraIssuesRouteView,
@@ -161,14 +166,14 @@ function JiraIssuesList({
     done: true,
   });
 
-  const allProjects = useProjects();
-  // The thread runs where the reader is configured, so its branch detector can link the issue.
-  const projects = allProjects
-    .filter((project) => project.environmentId === environmentId)
-    .toSorted((left, right) => left.title.localeCompare(right.title));
+  const canBreakDown = useAtomValue(jiraEnvironment.startBreakdown.permissionAtom(environmentId));
+  const projects = jiraIssueThreadProjects(useProjects(), environmentId);
   const { start: startThreadFromIssue, startingKey } = useStartThreadFromJiraIssue(environmentId);
   const onStartThread = (issue: JiraIssueSummary, project: EnvironmentProject) =>
     void startThreadFromIssue(issue, scopeProjectRef(project.environmentId, project.id));
+  const { breakDown, pendingIssueId: breakingDownId } = useBreakDownJiraIssue();
+  const onBreakDown = (issue: JiraIssueSummary, project: EnvironmentProject) =>
+    void breakDown(issue, scopeProjectRef(project.environmentId, project.id));
 
   const changeView = (next: JiraIssuesView) => {
     setChosenView(next);
@@ -457,9 +462,17 @@ function JiraIssuesList({
                         issue={issue}
                         selected={selectedIssueId === jiraIssueSurface(issue).id}
                         projects={projects}
-                        starting={startingKey === issue.key}
+                        starting={
+                          startingKey === issue.key || breakingDownId === jiraIssueKeyOf(issue)
+                        }
+                        breakdown={jiraIssueWriteAccess({
+                          capabilities,
+                          canOperate: canBreakDown,
+                          site: issue.site,
+                        })}
                         onSelect={onSelectIssue}
                         onStartThread={onStartThread}
+                        onBreakDown={onBreakDown}
                       />
                     ))}
               </section>

@@ -36,6 +36,7 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Textarea } from "../ui/textarea";
 import { jiraCommentToPost, jiraIssueWriteAccess } from "./jiraIssueWrite.logic";
 import { jiraProposalFailureMessage } from "./jiraProposal.logic";
+import { JiraBreakdownNeedsTokenNote, JiraIssueBreakdownAction } from "./JiraBreakdownControls";
 
 /** Opens Jira where the "Open links in" setting says, for anchors that point at it. */
 import { useAtomValue } from "@effect/atom-react";
@@ -206,7 +207,13 @@ function JiraIssueDetailContent(props: {
   const openJira = useOpenJiraLink(threadRef);
   const capabilities = useJiraCapabilities(environmentId);
   const canOperate = useAtomValue(jiraEnvironment.addComment.permissionAtom(environmentId));
+  const canBreakDown = useAtomValue(jiraEnvironment.startBreakdown.permissionAtom(environmentId));
   const writeAccess = jiraIssueWriteAccess({ capabilities, canOperate, site: detail.site });
+  const breakdownAccess = jiraIssueWriteAccess({
+    capabilities,
+    canOperate: canBreakDown,
+    site: detail.site,
+  });
   const hiddenComments = detail.commentCount - detail.comments.length;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -222,6 +229,11 @@ function JiraIssueDetailContent(props: {
             <ExternalLinkIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
           </a>
           <span className="flex-1" />
+          <JiraIssueBreakdownAction
+            environmentId={environmentId}
+            threadRef={threadRef}
+            issue={detail}
+          />
           <Button
             variant="ghost"
             size="icon-xs"
@@ -262,6 +274,7 @@ function JiraIssueDetailContent(props: {
             <MetaRow label="Updated">{formatRelativeTimeLabel(detail.updated)}</MetaRow>
           ) : null}
         </dl>
+        {breakdownAccess === "needs-token" ? <JiraBreakdownNeedsTokenNote /> : null}
       </header>
 
       <DetailSection title="Description">
