@@ -47,6 +47,7 @@ import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as JiraBreakdownThreads from "../jira/JiraBreakdownThreads.ts";
 import * as JiraIdentities from "../jira/JiraIdentities.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
@@ -712,6 +713,7 @@ function layerTest(input: {
   readonly commandOutputLayer?: Layer.Layer<CommandOutputHub.CommandOutputHub>;
   readonly toolCallSweepGate?: ToolCallSweepGate;
   readonly jiraIdentitiesLayer?: Layer.Layer<JiraIdentities.JiraIdentities>;
+  readonly jiraBreakdownThreadsLayer?: Layer.Layer<JiraBreakdownThreads.JiraBreakdownThreads>;
 }) {
   const layerConfiguredEventSink =
     input.flakyReleaseWrites !== undefined
@@ -847,6 +849,9 @@ function layerTest(input: {
             ? []
             : [layerGatedToolCallSweepProjectionStore(input.toolCallSweepGate)]),
           ...(input.jiraIdentitiesLayer === undefined ? [] : [input.jiraIdentitiesLayer]),
+          ...(input.jiraBreakdownThreadsLayer === undefined
+            ? []
+            : [input.jiraBreakdownThreadsLayer]),
         ),
       ),
     ),
@@ -964,6 +969,7 @@ function runBrowserAccessScenario(input: {
   readonly projectMcpServers?: McpServerProjectOverrides;
   readonly disabledAgentMcpServers?: ReadonlyArray<string>;
   readonly jiraConfigured?: boolean;
+  readonly jiraBreakdown?: boolean;
 }) {
   return Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);
@@ -1008,6 +1014,14 @@ function runBrowserAccessScenario(input: {
           state,
           idleTimeoutMs: 1_000,
           mcpConfigs,
+          ...(input.jiraBreakdown === undefined
+            ? {}
+            : {
+                jiraBreakdownThreadsLayer: Layer.mock(JiraBreakdownThreads.JiraBreakdownThreads)({
+                  isBreakdownThread: (requested) =>
+                    Effect.succeed(input.jiraBreakdown === true && requested === threadId),
+                }),
+              }),
           ...(input.jiraConfigured === undefined
             ? {}
             : {
@@ -2504,6 +2518,25 @@ it.effect("ProviderSessionManagerV2 grants the jira capability only when Jira is
     const absent = yield* runBrowserAccessScenario(scenario);
     assert.isFalse(absent?.capabilities?.has("jira"));
   }),
+);
+
+it.effect(
+  "ProviderSessionManagerV2 grants the jira-breakdown capability only to breakdown threads",
+  () =>
+    Effect.gen(function* () {
+      const scenario = {
+        enableAgentBrowserAccess: true,
+        projectOverride: true,
+        jiraConfigured: true,
+      };
+      const breakdown = yield* runBrowserAccessScenario({ ...scenario, jiraBreakdown: true });
+      assert.isTrue(breakdown?.capabilities?.has("jira-breakdown"));
+      assert.isTrue(breakdown?.capabilities?.has("jira"));
+      const ordinary = yield* runBrowserAccessScenario({ ...scenario, jiraBreakdown: false });
+      assert.isFalse(ordinary?.capabilities?.has("jira-breakdown"));
+      const absent = yield* runBrowserAccessScenario(scenario);
+      assert.isFalse(absent?.capabilities?.has("jira-breakdown"));
+    }),
 );
 
 it.effect("ProviderSessionManagerV2 withholds device tools while device support is off", () =>
