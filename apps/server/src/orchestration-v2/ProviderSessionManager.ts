@@ -251,6 +251,16 @@ export class ProviderSessionActivityError extends Schema.TaggedError<ProviderSes
   }
 }
 
+/** Carried as the cause of the open or attach that refused to guess a thread's breakdown role. */
+class JiraBreakdownRoleUnknownError extends Schema.TaggedError<JiraBreakdownRoleUnknownError>()(
+  "JiraBreakdownRoleUnknownError",
+  { threadId: ThreadId },
+) {
+  override get message(): string {
+    return `Could not tell whether thread ${this.threadId} is a Jira breakdown, so its agent tools cannot be set up. Try again.`;
+  }
+}
+
 export const ProviderSessionManagerV2Error = Schema.Union([
   ProviderSessionOpenError,
   ProviderWorkspaceMissingError,
@@ -771,7 +781,7 @@ export const layerWithOptions = (
       const prepareMcpSession = (
         threadId: ThreadId,
         providerInstanceId: ProviderInstanceId,
-      ): Effect.Effect<PreparedMcpCredential> =>
+      ): Effect.Effect<PreparedMcpCredential, JiraBreakdownRoleUnknownError> =>
         mcpPrepareLock.withLock(
           threadId,
           Effect.gen(function* () {
@@ -797,11 +807,11 @@ export const layerWithOptions = (
             if (Option.getOrElse(backgroundWait, () => false)) {
               capabilities.add("background-wait");
             }
-                if (jiraConfigured) capabilities.add("jira");
-                const knownJiraBreakdown = yield* isJiraBreakdownThread(threadId);
-                // When the lookup fails, the existing credential's own answer stands, so a
-                // transient error neither revokes nor grants the breakdown instructions.
-                let jiraBreakdown = knownJiraBreakdown ?? false;
+            if (jiraConfigured) capabilities.add("jira");
+            const knownJiraBreakdown = yield* isJiraBreakdownThread(threadId);
+            // When the lookup fails, the existing credential's own answer stands, so a
+            // transient error neither revokes nor grants the breakdown instructions.
+            let jiraBreakdown = knownJiraBreakdown;
             const subagent = yield* projectionStore.getThread(threadId).pipe(
               Effect.map((thread) => thread.lineage.relationshipToParent === "subagent"),
               Effect.orElseSucceed(() => false),
@@ -821,9 +831,9 @@ export const layerWithOptions = (
                     ),
                   ),
                 );
-                  if (knownJiraBreakdown === undefined && resolved?.thread.threadId === threadId) {
-                    jiraBreakdown = resolved.capabilities.has("jira-breakdown");
-                  }
+              if (knownJiraBreakdown === undefined && resolved?.thread.threadId === threadId) {
+                jiraBreakdown = resolved.capabilities.has("jira-breakdown");
+              }
               if (
                 resolved !== undefined &&
                 resolved.thread.threadId === threadId &&
@@ -833,7 +843,7 @@ export const layerWithOptions = (
                 // A failed capability read cannot tell that the live credential is wrong.
                 (Option.isNone(backgroundWait) ||
                   resolved.capabilities.has("background-wait") === backgroundWait.value) &&
-                    resolved.capabilities.has("jira-breakdown") === jiraBreakdown &&
+                resolved.capabilities.has("jira-breakdown") === jiraBreakdown &&
                 // A credential issued while the lineage read failed is replaced once it works.
                 (resolved.thread.subagent === true) === subagent
               ) {
@@ -863,13 +873,16 @@ export const layerWithOptions = (
               }
               dropMcpCredentialReservation(threadId, existing.providerSessionId);
             }
-                if (jiraBreakdown) capabilities.add("jira-breakdown");
-                if (knownJiraBreakdown === undefined) {
-                  yield* Effect.logWarning(
-                    "Issuing an MCP credential without knowing whether the thread is a Jira breakdown",
-                    { threadId, jiraBreakdown },
-                  );
-                }
+            if (jiraBreakdown === undefined) {
+              // Guessing would issue capabilities the next successful lookup rotates
+              // under the running provider process, so the open fails and is retried.
+              yield* Effect.logWarning(
+                "Refusing an MCP credential without knowing whether the thread is a Jira breakdown",
+                { threadId },
+              );
+              return yield* new JiraBreakdownRoleUnknownError({ threadId });
+            }
+            if (jiraBreakdown) capabilities.add("jira-breakdown");
             // The old bearer's gateway routes end with it, before routing the new one can be
             // interrupted, so its open relays don't outlive the revocation.
             yield* mcpSessionRegistry
@@ -2192,7 +2205,18 @@ export const layerWithOptions = (
               Effect.uninterruptible,
             );
             if (attached !== undefined) {
-              const prepared = yield* prepareMcpSession(input.threadId, input.providerInstanceId);
+              const prepared = yield* prepareMcpSession(
+                input.threadId,
+                input.providerInstanceId,
+              ).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProviderSessionActivityError({
+                      providerSessionId: input.providerSessionId,
+                      cause,
+                    }),
+                ),
+              );
               preparedForCleanup = prepared;
               if (prepared.mcpCredentialId !== undefined) {
                 const mcpCredentialId = prepared.mcpCredentialId;
@@ -3572,6 +3596,15 @@ export const layerWithOptions = (
               const prepared = yield* prepareMcpSession(
                 input.threadId,
                 input.modelSelection.instanceId,
+              ).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProviderSessionOpenError({
+                      instanceId: input.modelSelection.instanceId,
+                      providerSessionId: input.providerSessionId,
+                      cause,
+                    }),
+                ),
               );
               const mcpCredentialId = prepared.mcpCredentialId;
               let reservationDropped = mcpCredentialId === undefined;
