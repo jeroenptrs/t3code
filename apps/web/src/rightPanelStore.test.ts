@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { useClosedViewStore } from "./closedViewStore";
 import {
   hostRightPanel,
+  JIRA_ISSUES_PANEL_REF,
   migratePersistedRightPanelState,
   pullRequestSurface,
   pullRequestSurfaceId,
@@ -12,6 +13,7 @@ import {
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
   selectThreadRightPanelState,
+  setJiraIssuesPanelOnSprintPlanning,
   useRightPanelStore,
 } from "./rightPanelStore";
 
@@ -78,6 +80,30 @@ describe("rightPanelStore", () => {
     ).toEqual(["device", "diff", pr.id]);
   });
 
+  it("records which page a shared Jira issue tab was closed on", () => {
+    const store = useRightPanelStore.getState();
+    const site = "acme.atlassian.net";
+    store.openJiraIssue(JIRA_ISSUES_PANEL_REF, { site, key: "ABC-1" });
+    store.openJiraIssue(JIRA_ISSUES_PANEL_REF, { site, key: "ABC-2" });
+    store.openJiraIssue(refA, { site, key: "ABC-3" });
+    setJiraIssuesPanelOnSprintPlanning(true);
+    const [first, second] = selectThreadRightPanelState(
+      useRightPanelStore.getState().byThreadKey,
+      JIRA_ISSUES_PANEL_REF,
+    ).surfaces;
+    store.closeSurface(JIRA_ISSUES_PANEL_REF, first!.id);
+    store.closeSurface(
+      refA,
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA).surfaces[0]!.id,
+    );
+    setJiraIssuesPanelOnSprintPlanning(false);
+    store.closeSurface(JIRA_ISSUES_PANEL_REF, second!.id);
+    expect(
+      useClosedViewStore
+        .getState()
+        .entries.map((entry) => (entry.kind === "panel-tab" ? entry.page : null)),
+    ).toEqual([undefined, undefined, "sprint-planning"]);
+  });
   it("gives each host/device its own tab and preserves renamed tabs", () => {
     const store = useRightPanelStore.getState();
     const android = {
