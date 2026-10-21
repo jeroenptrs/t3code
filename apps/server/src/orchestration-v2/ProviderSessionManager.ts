@@ -290,6 +290,16 @@ export class ProviderSessionActivityError extends Schema.TaggedError<ProviderSes
   }
 }
 
+/** Carried as the cause of the open or attach that refused to guess a thread's breakdown role. */
+class JiraBreakdownRoleUnknownError extends Schema.TaggedError<JiraBreakdownRoleUnknownError>()(
+  "JiraBreakdownRoleUnknownError",
+  { threadId: ThreadId },
+) {
+  override get message(): string {
+    return `Could not tell whether thread ${this.threadId} is a Jira breakdown, so its agent tools cannot be set up. Try again.`;
+  }
+}
+
 export const ProviderSessionManagerV2Error = Schema.Union([
   ProviderSessionOpenError,
   ProviderWorkspaceMissingError,
@@ -1072,7 +1082,7 @@ export const layerWithOptions = (
             const knownJiraBreakdown = yield* isJiraBreakdownThread(threadId);
             // When the lookup fails, the existing credential's own answer stands, so a
             // transient error neither revokes nor grants the breakdown instructions.
-            let jiraBreakdown = knownJiraBreakdown ?? false;
+            let jiraBreakdown = knownJiraBreakdown;
             const existing = yield* mcpSessions.read(threadId);
             if (existing !== undefined) {
               // Reserve before async validation so release cannot revoke between validation and reservation.
@@ -1127,13 +1137,20 @@ export const layerWithOptions = (
               }
               dropMcpCredentialReservation(threadId, existing.providerSessionId);
             }
-            if (jiraBreakdown) capabilities.add("jira-breakdown");
-            if (knownJiraBreakdown === undefined) {
+            if (jiraBreakdown === undefined) {
+              // Guessing would issue capabilities the next successful lookup rotates
+              // under the running provider process, so the open fails and is retried.
               yield* Effect.logWarning(
-                "Issuing an MCP credential without knowing whether the thread is a Jira breakdown",
-                { threadId, jiraBreakdown },
+                "Refusing an MCP credential without knowing whether the thread is a Jira breakdown",
+                { threadId },
               );
+              return yield* new ProviderSessionOpenError({
+                instanceId: providerInstanceId,
+                providerSessionId,
+                cause: new JiraBreakdownRoleUnknownError({ threadId }),
+              });
             }
+            if (jiraBreakdown) capabilities.add("jira-breakdown");
             // The old bearer's gateway routes end with it, before routing the new one can be
             // interrupted, so its open relays don't outlive the revocation.
             yield* mcpSessionRegistry
