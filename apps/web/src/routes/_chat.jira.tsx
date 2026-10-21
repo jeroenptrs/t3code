@@ -171,7 +171,7 @@ function JiraIssuesList({
   const { start: startThreadFromIssue, startingKey } = useStartThreadFromJiraIssue(environmentId);
   const onStartThread = (issue: JiraIssueSummary, project: EnvironmentProject) =>
     void startThreadFromIssue(issue, scopeProjectRef(project.environmentId, project.id));
-  const { breakDown, pendingIssueId: breakingDownId } = useBreakDownJiraIssue();
+  const { breakDown, isPending: isBreakingDown } = useBreakDownJiraIssue();
   const onBreakDown = (issue: JiraIssueSummary, project: EnvironmentProject) =>
     void breakDown(issue, scopeProjectRef(project.environmentId, project.id));
 
@@ -462,9 +462,7 @@ function JiraIssuesList({
                         issue={issue}
                         selected={selectedIssueId === jiraIssueSurface(issue).id}
                         projects={projects}
-                        starting={
-                          startingKey === issue.key || breakingDownId === jiraIssueKeyOf(issue)
-                        }
+                        starting={startingKey === issue.key || isBreakingDown(issue)}
                         breakdown={jiraIssueWriteAccess({
                           capabilities,
                           canOperate: canBreakDown,
