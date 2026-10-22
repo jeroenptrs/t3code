@@ -64,6 +64,7 @@ import {
   ArrowLeftIcon,
   BotIcon,
   BugIcon,
+  ChartLineIcon,
   ChartNoAxesColumnIcon,
   GiftIcon,
   CheckIcon,
@@ -310,6 +311,7 @@ import { jiraIssueWriteAccess } from "./jira/jiraIssueWrite.logic";
 import { useBreakDownJiraIssue } from "./jira/useBreakDownJiraIssue";
 import { JiraIcon } from "./Icons";
 import { useJiraIssueLinking } from "../hooks/useJiraIssueLinking";
+import { useCanReadInsights } from "../state/insights";
 import { jiraEnvironment, useJiraCapabilities, useJiraEnvironmentId } from "../state/jira";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
 import { primaryServerKeybindingsAtom } from "../state/server";
@@ -590,6 +592,8 @@ function OpenCommandPaletteDialog(props: {
   const workspaceJiraEnvironmentId = useJiraEnvironmentId();
   const workspaceJiraCapabilities = useJiraCapabilities(workspaceJiraEnvironmentId);
   const workspaceJiraConfigured = workspaceJiraCapabilities?.configured === true;
+  // Fork-only. Administrators only, like the sidebar entry.
+  const canReadInsights = useCanReadInsights();
   // The Jira pages open issues in their own panel and read through the workspace environment;
   // elsewhere an issue is open beside the active thread, in its environment.
   const onJiraPage = pathname === "/issues" || pathname === "/sprint-planning";
@@ -2269,6 +2273,19 @@ function OpenCommandPaletteDialog(props: {
       shortcutCommand: direction === 1 ? "workspace.focusNext" : "workspace.focusPrevious",
       run: async () => {
         queueWorkspaceFocusFromPalette(direction);
+      },
+    });
+  }
+
+  if (canReadInsights) {
+    actionItems.push({
+      kind: "action",
+      value: "action:insights",
+      searchTerms: ["insights", "velocity", "coding time", "landed", "pushed", "contributors"],
+      title: "Open insights",
+      icon: <ChartLineIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/insights" });
       },
     });
   }
