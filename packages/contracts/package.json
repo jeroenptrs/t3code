@@ -40,6 +40,7 @@
     "./guestShare": "./src/guestShare.ts",
     "./guestStream": "./src/guestStream.ts",
     "./homeWidget": "./src/homeWidget.ts",
+    "./insights": "./src/insights.ts",
     "./ipc": "./src/ipc.ts",
     "./issue": "./src/issue.ts",
     "./jira": "./src/jira.ts",
