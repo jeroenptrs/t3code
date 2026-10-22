@@ -3,11 +3,13 @@ import {
   type AuthSessionState,
   type AuthSessionUser,
   type AuthUser,
+  AuthUserRoleScopes,
 } from "@t3tools/contracts/authUser";
 import {
   EnvironmentOperationForbiddenError,
   EnvironmentUserAccessConflictError,
 } from "@t3tools/contracts/environmentHttp";
+import type { AuthEnvironmentScope } from "@t3tools/contracts/auth";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 
@@ -25,6 +27,8 @@ import {
   resolvePortalAccess,
   sortPortalUsers,
   stripEntraSignInFailure,
+  canManageInsights,
+  canReadInsights,
 } from "./portalUser.ts";
 
 const AUTH: AuthSessionState["auth"] = {
@@ -97,6 +101,24 @@ describe("user administration access", () => {
     expect(
       canReadPortalUsers({ ...session(["access:read"]), auth: { ...AUTH, entraSignIn: false } }),
     ).toBe(false);
+  });
+});
+
+describe("insights access", () => {
+  const session = (
+    permissions: ReadonlyArray<AuthEnvironmentScope>,
+    entraSignIn = true,
+  ): AuthSessionState => ({ authenticated: true, auth: { ...AUTH, entraSignIn }, permissions });
+
+  it("is for administrators only, signed in through Entra or paired", () => {
+    expect(canReadInsights(session(AuthUserRoleScopes.reader))).toBe(false);
+    expect(canReadInsights(session(AuthUserRoleScopes.operator))).toBe(false);
+    expect(canManageInsights(session(AuthUserRoleScopes.operator))).toBe(false);
+    expect(canReadInsights(session(AuthUserRoleScopes.administrator))).toBe(true);
+    expect(canManageInsights(session(AuthUserRoleScopes.administrator))).toBe(true);
+    expect(canManageInsights(session(AuthUserRoleScopes.administrator, false))).toBe(true);
+    expect(canManageInsights(session(["insights:read"]))).toBe(false);
+    expect(canReadInsights(null)).toBe(false);
   });
 });
 
