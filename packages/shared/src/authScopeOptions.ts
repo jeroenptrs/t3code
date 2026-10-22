@@ -17,6 +17,8 @@ import {
   AuthTerminalOperateScope,
   AuthTerminalReadScope,
   type AuthGrantScope,
+  AuthInsightsReadScope,
+  AuthInsightsWriteScope,
 } from "@t3tools/contracts/auth";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -112,6 +114,16 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
     description: msg(
       "Set up or replace T3 Connect, including its trusted pairing credential issuer.",
     ),
+  },
+  {
+    scope: AuthInsightsReadScope,
+    title: "View insights",
+    description: "Read estimated coding output per contributor.",
+  },
+  {
+    scope: AuthInsightsWriteScope,
+    title: "Manage insights",
+    description: "Choose the projects and people Insights covers.",
   },
 ];
 
