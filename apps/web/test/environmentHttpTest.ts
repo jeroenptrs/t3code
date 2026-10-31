@@ -5,7 +5,6 @@ import type {
   AuthCreatePairingCredentialInput,
   AuthEnvironmentScope,
   AuthPairingCredentialResult,
-  AuthSessionState,
 } from "@t3tools/contracts/auth";
 import { AuthSessionId } from "@t3tools/contracts/baseSchemas";
 import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
@@ -16,6 +15,7 @@ import {
   EnvironmentVoiceBodyLimit,
   type EnvironmentAuthInvalidError,
 } from "@t3tools/contracts/environmentHttp";
+import type { AuthSessionState } from "@t3tools/contracts/authUser";
 import * as DateTime from "effect/DateTime";
 import type * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -123,6 +123,7 @@ export async function installEnvironmentHttpTest(scenario: EnvironmentHttpTestSc
             .handle("approveConnectDevice", () => unexpectedEndpoint("auth.approveConnectDevice"))
             .handle("revokeConnectDevice", () => unexpectedEndpoint("auth.revokeConnectDevice"))
             .handle("signOut", () => unexpectedEndpoint("auth.signOut"))
+            .handle("entraStepUp", () => unexpectedEndpoint("auth.entraStepUp"))
             .handle("users", () => unexpectedEndpoint("auth.users"))
             .handle("userAccessChanges", () => unexpectedEndpoint("auth.userAccessChanges"))
             .handle("approveUser", () => unexpectedEndpoint("auth.approveUser"))
