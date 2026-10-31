@@ -31,7 +31,11 @@ import {
   EnvironmentAuthCredentialFailureReason,
   type EnvironmentAuthCredentialFailureReason as EnvironmentAuthCredentialFailureReasonType,
 } from "@t3tools/contracts/environmentHttp";
-import type { AuthSessionUser, AuthUserId } from "@t3tools/contracts/authUser";
+import {
+  type AuthSessionUser,
+  type AuthUserId,
+  AuthUserRoleScopes,
+} from "@t3tools/contracts/authUser";
 import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
 import * as Context from "effect/Context";
@@ -1481,7 +1485,8 @@ export const make = Effect.gen(function* () {
       }
     }
     const issued = yield* createPairingLinkLocked({
-      scopes: AuthStandardClientScopes,
+      // A linked cloud account has no Entra identity, so it never gets management scopes.
+      scopes: entraSignIn ? AuthUserRoleScopes.operator : AuthStandardClientScopes,
       subject: CLOUD_CONNECT_SUBJECT,
       // Long enough for someone to notice the request and approve it.
       ttl: mustWait ? Duration.minutes(10) : Duration.minutes(2),

@@ -3,7 +3,9 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   AuthAdministrativeClientScopes,
   connectDeviceVerificationCode,
+  AuthStandardClientScopes,
 } from "@t3tools/contracts/auth";
+import { AuthUserRoleScopes } from "@t3tools/contracts/authUser";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -530,6 +532,29 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer))(
           .pipe(Effect.flip);
         expect(reused._tag).toBe("ServerAuthInvalidCredentialError");
       }).pipe(Effect.provide(layerEnvironmentAuth())),
+    );
+
+    it.effect.each([
+      { entraSignIn: false, expected: AuthStandardClientScopes },
+      { entraSignIn: true, expected: AuthUserRoleScopes.operator },
+    ])(
+      "a T3 Connect credential with Entra sign-in $entraSignIn grants the matching scopes",
+      (case_) =>
+        Effect.gen(function* () {
+          const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+          yield* serverAuth.issueConnectCredential({
+            proofKeyThumbprint: "Kq3vZ8sYbTn0eW1pLr5uXc7dHf9gJm2aQs4tVw6yBzE",
+            requireApproval: false,
+          });
+          const links = yield* serverAuth.listPairingLinks();
+          expect(links.map((link) => link.permissions)).toEqual([case_.expected]);
+        }).pipe(
+          Effect.provide(
+            layerEnvironmentAuth(
+              case_.entraSignIn ? { entraSignIn: {} as ServerConfig.EntraSignInConfig } : {},
+            ),
+          ),
+        ),
     );
 
     it.effect.each([
