@@ -28,6 +28,7 @@ import {
 } from "@t3tools/contracts/environmentHttp";
 import { EnvironmentScopeRequiredError } from "@t3tools/contracts/environmentConnectHttp";
 import type { ScheduledTaskWebhookEndpoint } from "@t3tools/contracts/scheduledTask";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 
 /**
@@ -57,6 +58,21 @@ export function resolvePortalAccess(session: AuthSessionState): PortalAccess {
     return { kind: "signed-out" };
   }
   return { kind: "not-portal" };
+}
+
+/**
+ * The portal every portal surface reads from: the first environment, primary first, whose
+ * session says Entra sign-in is on. Upstream servers never send that flag.
+ */
+export function selectPortalEnvironmentId(
+  candidates: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly session: AuthSessionState | null;
+  }>,
+): EnvironmentId | null {
+  return (
+    candidates.find(({ session }) => session?.auth.entraSignIn === true)?.environmentId ?? null
+  );
 }
 
 /**
