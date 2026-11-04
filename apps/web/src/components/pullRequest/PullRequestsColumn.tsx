@@ -16,6 +16,7 @@ import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "../chat/composerFocusRedirect";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
+import { InsightsLink } from "../insights/InsightsLink";
 import { PullRequestCompactFilterMenu } from "./PullRequestCompactFilterMenu";
 import type { PullRequestFilterOption } from "./PullRequestListFilters";
 import { isPullRequestSearchShortcut } from "./pullRequestList.logic";
@@ -231,6 +232,7 @@ export function PullRequestsColumn({
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
         )}
+        <InsightsLink />
         <div className="min-w-0 flex-1" />
         {condensed ? (
           <div ref={topbarSearchRef} className="flex shrink items-center gap-1.5">
