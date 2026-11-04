@@ -1,10 +1,4 @@
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  ChartLineIcon,
-  ChartNoAxesColumnIcon,
-  SettingsIcon,
-} from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
@@ -24,7 +18,6 @@ import { hasMcpFailuresAtom } from "../../state/presentation";
 import { primaryServerKeybindingsAtom } from "../../state/server";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
-import { useCanReadInsights } from "../../state/insights";
 import { useJiraCapabilities, useJiraEnvironmentId } from "../../state/jira";
 import { JiraIcon } from "../Icons";
 import { T3Wordmark } from "../T3Wordmark";
@@ -259,8 +252,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const [hiddenEntries] = useHiddenNavigationEntries();
   // Fork-only. Gated like Pull Requests: hidden until the server says Jira is set up.
   const jiraConfigured = useJiraCapabilities(useJiraEnvironmentId())?.configured === true;
-  // Fork-only. Administrators only; Readers and Operators never see the entry.
-  const canReadInsights = useCanReadInsights();
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -291,11 +282,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       setOpenMobile(false);
     }
     void navigate({ to: "/usage" });
-  };
-
-  const handleInsightsClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/insights" });
   };
 
   const handleBackClick = () => {
@@ -354,13 +340,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               icon={<ChartNoAxesColumnIcon />}
               label={gt`Usage`}
               onClick={handleUsageClick}
-            />
-          ) : null}
-          {canReadInsights ? (
-            <SidebarUtilityItem
-              icon={<ChartLineIcon />}
-              label="Insights"
-              onClick={handleInsightsClick}
             />
           ) : null}
         </>
