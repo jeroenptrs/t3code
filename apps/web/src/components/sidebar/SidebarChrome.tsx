@@ -1,7 +1,6 @@
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
-  ChartLineIcon,
   ChartNoAxesColumnIcon,
   SettingsIcon,
   GiftIcon,
@@ -26,7 +25,6 @@ import { primaryServerKeybindingsAtom } from "../../state/server";
 import { useWrappedUnopened } from "../../state/wrappedNotice";
 import { cn } from "../../lib/utils";
 import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
-import { useCanReadInsights } from "../../state/insights";
 import { useJiraCapabilities, useJiraEnvironmentId } from "../../state/jira";
 import { JiraIcon } from "../Icons";
 import { T3Wordmark } from "../T3Wordmark";
@@ -263,8 +261,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const [hiddenEntries] = useHiddenNavigationEntries();
   // Fork-only. Gated like Pull Requests: hidden until the server says Jira is set up.
   const jiraConfigured = useJiraCapabilities(useJiraEnvironmentId())?.configured === true;
-  // Fork-only. Administrators only; Readers and Operators never see the entry.
-  const canReadInsights = useCanReadInsights();
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -300,11 +296,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const handleWrappedClick = () => {
     closeMobileSidebar();
     void navigate({ to: "/wrapped" });
-  };
-
-  const handleInsightsClick = () => {
-    closeMobileSidebar();
-    void navigate({ to: "/insights" });
   };
 
   const handleBackClick = () => {
@@ -380,13 +371,6 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             label={gt`Wrapped 2026`}
             onClick={handleWrappedClick}
           />
-          {canReadInsights ? (
-            <SidebarUtilityItem
-              icon={<ChartLineIcon />}
-              label="Insights"
-              onClick={handleInsightsClick}
-            />
-          ) : null}
         </>
       )}
       <SidebarThreadUndoNotice />
