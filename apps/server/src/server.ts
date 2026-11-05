@@ -169,6 +169,7 @@ import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
 import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as FactoryService from "./factories/FactoryService.ts";
+import * as FactorySkills from "./factories/FactorySkills.ts";
 import * as FactoryThreads from "./factories/FactoryThreads.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
@@ -825,13 +826,18 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
   Layer.provide(layerScheduledTaskWebhookOrigin),
   // Fork-only: provider sessions get the "jira" MCP capability when Jira is configured,
   // "jira-breakdown" in threads the server started as breakdowns, and a factory thread's role
-  // instructions.
+  // instructions and skills.
   Layer.provide(
     Layer.mergeAll(
       JiraIdentities.layer,
       JiraBreakdownThreads.layer,
+      FactorySkills.layer.pipe(
+        Layer.provideMerge(
       FactoryThreads.layer.pipe(
         Layer.provide(Layer.merge(ProjectStore.layer, ProjectionStoreV2.layer)),
+      ),
+    ),
+        Layer.provide(GitVcsDriver.layer),
       ),
     ),
   ),
