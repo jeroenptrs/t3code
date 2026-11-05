@@ -1,5 +1,7 @@
 import {
   CommandId,
+  type EnvironmentId,
+  HOME_LAUNCHED_THREAD_ID_PREFIX,
   linkOriginIsFenced,
   MessageId,
   type ModelSelection,
@@ -19,6 +21,8 @@ import * as Hex from "effect/encoding/Hex";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { refuseHomeFolder } from "../../../home/FleetService.ts";
+import * as HomeService from "../../../home/HomeService.ts";
 import { OrchestratorRuntimeModeAboveCeilingError } from "../../../orchestration-v2/Orchestrator.ts";
 import { outputRequestProblem } from "../../../orchestration-v2/runOutput.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
@@ -45,8 +49,10 @@ import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
 import {
   providerOptionDescriptors,
   refuseAgentModePick,
+  resolveInteractionMode,
   resolveRuntimeMode,
 } from "../../delegatedTaskModes.ts";
+import { callerIsHome, readHomeChangeCaller, routeHome, runAsHome } from "../../homeRouting.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as OrchestrationMcp from "../../OrchestratorMcpService.ts";
@@ -209,6 +215,102 @@ const launchCommandId = Effect.fn("mcp.launchCommandId")(function* (
   return CommandId.make(`mcp:launch:${Hex.encode(digest)}`);
 });
 
+/**
+ * Saves Home's watch before the launch, so a launch whose watch cannot be
+ * saved does not run. A failed launch keeps its watch, since a relay timeout
+ * does not prove the thread was not created. A watch whose thread never
+ * appears ends at the next start.
+ */
+const watchLaunched = (homeThreadId: ThreadId, environmentId: EnvironmentId, threadId: ThreadId) =>
+  HomeService.HomeService.pipe(
+    Effect.flatMap((home) =>
+      home.updateWatches(homeThreadId, (current) =>
+        HomeService.addWatch(current, { environmentId, threadId, reason: "launched" }),
+      ),
+    ),
+    Effect.mapError(
+      () =>
+        new OrchestratorMcpFailure({
+          code: "orchestration_error",
+          message: "Home could not watch the new thread, so it was not launched.",
+        }),
+    ),
+  );
+
+/**
+ * Home's launches: a project or Scratch always, an id Home picks so its watch
+ * exists first, and the launch itself in the environment it names. One with
+ * attachments, which are uploads pending here, takes the regular path.
+ */
+const launchAsHome = Effect.fn("mcp.launchAsHome")(function* (
+  input: Tool.Parameters<typeof ProjectToolkit.tools.t3_thread_launch>,
+) {
+  if (!(yield* callerIsHome())) return Option.none();
+  const { caller, scope, limits } = yield* readHomeChangeCaller();
+  if (caller === undefined) return Option.none();
+  const remote = PeerForwarding.remoteTarget(scope, input.environmentId) !== undefined;
+  const attachments = input.attachments ?? [];
+  // Home's folder carries Home's own instructions, so nothing launches there.
+  if (input.projectId === undefined && input.scratch !== true)
+    return yield* new OrchestratorMcpFailure({
+      code: "invalid_request",
+      message: "Home must pass projectId or scratch:true. Threads never launch in Home's folder.",
+    });
+  if (remote && attachments.length > 0)
+    return yield* new OrchestratorMcpFailure({
+      code: "invalid_request",
+      message: "Attachments cannot be sent to another environment.",
+    });
+  if (
+    input.scratch === true &&
+    (input.projectId !== undefined || input.workspaceStrategy !== undefined)
+  )
+    return yield* new OrchestratorMcpFailure({
+      code: "invalid_request",
+      message:
+        "scratch:true picks its own project and folder; omit projectId and workspaceStrategy.",
+    });
+  // Checked before the watch is saved, so a refused launch leaves no watch.
+  // Another environment checks its own Home folder in FleetService.
+  if (!remote && input.projectId !== undefined)
+    yield* refuseHomeFolder(
+      {
+        projects: yield* Project.ProjectService,
+        folders: yield* ManagedProjectFolders.ManagedProjectFolders,
+      },
+      { projectId: input.projectId, workspaceStrategy: input.workspaceStrategy },
+    );
+  if (attachments.length > 0) return Option.none();
+  const commandId =
+    input.clientRequestId === undefined
+      ? yield* newCommandId()
+      : yield* launchCommandId(scope.requestNamespace, input.clientRequestId);
+  const threadId = ThreadId.make(`${HOME_LAUNCHED_THREAD_ID_PREFIX}${commandId}`);
+  const runtimeMode = yield* resolveRuntimeMode(limits.runtimeMode, input.runtimeMode);
+  const interactionMode = yield* resolveInteractionMode(
+    limits.interactionMode,
+    input.interactionMode,
+  );
+  // Provider instances differ per machine, so another machine uses its own default.
+  const modelSelection = input.modelSelection ?? (remote ? undefined : caller.modelSelection);
+  yield* watchLaunched(caller.id, input.environmentId ?? scope.environmentId, threadId);
+  return Option.some(
+    yield* runAsHome(input.environmentId, "threads.launch", {
+      threadId,
+      ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
+      ...(input.scratch === undefined ? {} : { scratch: input.scratch }),
+      title: input.title,
+      ...(modelSelection === undefined ? {} : { modelSelection }),
+      runtimeMode,
+      interactionMode,
+      ...(input.workspaceStrategy === undefined
+        ? {}
+        : { workspaceStrategy: input.workspaceStrategy }),
+      ...(input.message === undefined ? {} : { message: input.message }),
+    }),
+  );
+});
+
 const access = Effect.gen(function* () {
   yield* readCaller();
   return yield* Project.ProjectService;
@@ -253,7 +355,11 @@ const launchesThread = McpToolAccess.startsThreads(
         input.clientRequestId === undefined
           ? yield* newCommandId()
           : yield* launchCommandId(scope.requestNamespace, input.clientRequestId);
-      const threadId = ThreadId.make(commandId);
+      // Home's launch with attachments: a Home launch id, watched before it runs.
+      const homeThreadId = (yield* callerIsHome()) ? caller?.id : undefined;
+      const threadId = ThreadId.make(
+        homeThreadId === undefined ? commandId : `${HOME_LAUNCHED_THREAD_ID_PREFIX}${commandId}`,
+      );
       const messageId = MessageId.make(commandId);
       const attachments = input.attachments ?? [];
       if (input.generateTitle === true && !input.message?.trim() && attachments.length === 0)
@@ -494,6 +600,8 @@ const launchesThread = McpToolAccess.startsThreads(
           )?.supportedRuntimeModes,
         });
       }
+      if (homeThreadId !== undefined)
+        yield* watchLaunched(homeThreadId, scope.environmentId, threadId);
       const result = yield* ThreadMessageIntake.launchThread({
         commandId,
         threadId,
@@ -574,9 +682,9 @@ const launchesThread = McpToolAccess.startsThreads(
 );
 
 export const layer = McpToolAccess.toLayer(ProjectToolkit, {
-  t3_thread_launch: McpToolAccess.afterForwarding(
-    launchesThread,
-    (input, environmentId, launched) =>
+  t3_thread_launch: McpToolAccess.routesHome(
+    launchAsHome,
+    McpToolAccess.afterForwarding(launchesThread, (input, environmentId, launched) =>
       Effect.gen(function* () {
         const { scope, threads, caller } = yield* loadCaller();
         const forwarding = yield* Effect.serviceOption(PeerForwarding.PeerForwarding);
@@ -603,6 +711,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         );
         return launched;
       }).pipe(Effect.orElseSucceed(() => launched)),
+    ),
   ),
   t3_thread_import: McpToolAccess.startsThreads(
     (input) => input,
@@ -713,15 +822,18 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
     // A moved thread carries the link that moved it, like a launch.
     "stamped",
   ),
-  t3_project_list: McpToolAccess.reads((input) =>
-    Effect.gen(function* () {
-      const projects = yield* access;
-      // Identities are resolved: linked environments find this side's project by repository.
-      const page = yield* projects
-        .listPage({ cursor: input.cursor ?? 0, limit: input.limit ?? 20 })
-        .pipe(Effect.mapError(unavailable));
-      return { ...page, projects: page.projects.map(yield* withSavedProjectSettings) };
-    }),
+  t3_project_list: McpToolAccess.routesHome(
+    (input) => routeHome(input.environmentId, "projects.list", input),
+    McpToolAccess.reads((input) =>
+      Effect.gen(function* () {
+        const projects = yield* access;
+        // Identities are resolved: linked environments find this side's project by repository.
+        const page = yield* projects
+          .listPage({ cursor: input.cursor ?? 0, limit: input.limit ?? 20 })
+          .pipe(Effect.mapError(unavailable));
+        return { ...page, projects: page.projects.map(yield* withSavedProjectSettings) };
+      }),
+    ),
   ),
   t3_project_read: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
@@ -805,23 +917,34 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
       return (yield* withSavedProjectSettings)(updated);
     }),
   ),
-  t3_project_delete: McpToolAccess.writesEnvironment((input) =>
-    Effect.gen(function* () {
-      const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
-      if (yield* folders.isScratchProject(input.projectId))
+  t3_project_delete: McpToolAccess.routesHome(
+    // Home archives and settles; it never deletes, here or anywhere else.
+    () =>
+      Effect.gen(function* () {
+        if (!(yield* callerIsHome())) return Option.none();
         return yield* new OrchestratorMcpFailure({
-          code: "invalid_request",
-          message:
-            '"No project" is the built-in scratch project and cannot be deleted through MCP. The user can remove it in Settings.',
+          code: "capability_denied",
+          message: "Home cannot delete projects. Archive or settle their threads instead.",
         });
-      const projects = yield* Project.ProjectService;
-      const clones = yield* ProjectCloneTracker.ProjectCloneTracker;
-      return yield* mutateProjectWithClone(projects, clones, {
-        ...input,
-        type: "project.delete",
-        commandId: yield* newCommandId(),
-      }).pipe(Effect.mapError(projectFailure));
-    }),
+      }),
+    McpToolAccess.writesEnvironment((input) =>
+      Effect.gen(function* () {
+        const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
+        if (yield* folders.isScratchProject(input.projectId))
+          return yield* new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message:
+              '"No project" is the built-in scratch project and cannot be deleted through MCP. The user can remove it in Settings.',
+          });
+        const projects = yield* Project.ProjectService;
+        const clones = yield* ProjectCloneTracker.ProjectCloneTracker;
+        return yield* mutateProjectWithClone(projects, clones, {
+          ...input,
+          type: "project.delete",
+          commandId: yield* newCommandId(),
+        }).pipe(Effect.mapError(projectFailure));
+      }),
+    ),
   ),
   t3_project_clone: McpToolAccess.writesEnvironment(
     (input) =>

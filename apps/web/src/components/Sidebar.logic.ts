@@ -833,6 +833,20 @@ export async function deleteSelectedThreadEntries<
   return { deletedThreadKeys, firstFailure };
 }
 
+/** The current Home thread has its own fixed row, so the thread list leaves it out. */
+export function withoutHomeThread<
+  T extends { readonly environmentId: string; readonly id: string },
+>(
+  threads: readonly T[],
+  homeThread: { readonly environmentId: string; readonly threadId: string } | null,
+): readonly T[] {
+  if (homeThread === null) return threads;
+  return threads.filter(
+    (thread) =>
+      thread.environmentId !== homeThread.environmentId || thread.id !== homeThread.threadId,
+  );
+}
+
 export function buildBulkTitleRegenerationContextMenuItem(input: {
   supportedCount: number;
   actionableCount: number;

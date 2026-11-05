@@ -7,6 +7,7 @@ import { findRevealRef } from "./markdownFindContext";
 import {
   type EnvironmentId,
   isThreadMoveMessage,
+  isHomeThreadId,
   type MessageId,
   type ScheduledTaskId,
   type ServerProviderSkill,
@@ -606,7 +607,11 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
   const senderShell = useQuietThreadShell(folded ? senderRef : null);
   const senderTitle = senderShell?.title.trim() || row.message.linkedSender?.title.trim();
   const senderLabel =
-    senderTitle || gt({ context: "sender of a message from another agent" })`Agent`;
+    senderTitle ||
+    // Home's messages into another machine's threads come from a thread this machine lacks.
+    (senderRef !== null && isHomeThreadId(senderRef.threadId)
+      ? "Home"
+      : gt({ context: "sender of a message from another agent" })`Agent`);
   // Only an environment this client is connected to can open the sender's thread there.
   const linkedSenderEnvironment = useEnvironment(row.message.linkedSender?.environmentId ?? null);
   const canOpenSender =
