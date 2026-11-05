@@ -19,6 +19,8 @@ import {
   type AuthGrantScope,
   AuthInsightsReadScope,
   AuthInsightsWriteScope,
+  AuthFactoriesManageScope,
+  AuthFactoriesReadScope,
 } from "@t3tools/contracts/auth";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -124,6 +126,16 @@ export const AUTH_SCOPE_OPTIONS: ReadonlyArray<{
     scope: AuthInsightsWriteScope,
     title: "Manage insights",
     description: "Choose the projects and people Insights covers.",
+  },
+  {
+    scope: AuthFactoriesReadScope,
+    title: "View factories",
+    description: "Read factory definitions and the threads and tasks they own.",
+  },
+  {
+    scope: AuthFactoriesManageScope,
+    title: "Manage factories",
+    description: "Change factory definitions, roles, and triggers.",
   },
 ];
 

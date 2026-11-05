@@ -176,6 +176,7 @@
     "./state/preview": "./src/state/preview.ts",
     "./state/projects": "./src/state/projects.ts",
     "./state/provider-instance-display": "./src/state/providerInstanceDisplay.ts",
+    "./state/factories": "./src/state/factories.ts",
     "./state/insights": "./src/state/insights.ts",
     "./state/issues": "./src/state/issues.ts",
     "./state/jira": "./src/state/jira.ts",
