@@ -114,6 +114,7 @@ import { pullRequestWatchWillWake } from "./pullRequestWatch.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as ThreadViewers from "./ThreadViewers.ts";
 import * as FactoryThreads from "../factories/FactoryThreads.ts";
+import * as FactorySkills from "../factories/FactorySkills.ts";
 
 const DEFAULT_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
 // A runtime that cannot restore its session comes back as a summary of the thread, so it stays longer.
@@ -670,6 +671,13 @@ export const layerWithOptions = (
           onNone: () => Effect.succeed(null),
           onSome: (threads) => threads.roleOf(threadId),
         });
+      // Fork-only and optional like the above. Runs before a thread's provider session starts or
+      // the thread joins one, so the provider finds the role's skills in the thread's directory.
+      const factorySkills = yield* Effect.serviceOption(FactorySkills.FactorySkills);
+      const materializeFactorySkills = (threadId: ThreadId, cwd: string | null) =>
+        cwd === null || Option.isNone(factorySkills)
+          ? Effect.void
+          : factorySkills.value.materialize(threadId, cwd);
       const withFactoryRole = (
         config: McpProviderSession.McpProviderSessionConfig,
         factoryRole: McpProviderSession.FactoryRoleInstructions | null,
@@ -4366,7 +4374,10 @@ export const layerWithOptions = (
                     cause: `Provider ${existing.runtime.driver} does not support attaching multiple app threads to one session.`,
                   });
                 }
-                if (!attached) yield* agentScope.clear(input.threadId);
+                if (!attached) {
+                  yield* agentScope.clear(input.threadId);
+                  yield* materializeFactorySkills(input.threadId, cwd);
+                }
                 yield* ensureThreadAttached({
                   providerSessionId: input.providerSessionId,
                   threadId: input.threadId,
@@ -4383,6 +4394,7 @@ export const layerWithOptions = (
 
               const adapter = yield* lookupAdapter(target);
               yield* checkDriver(target, adapter.driver);
+              yield* materializeFactorySkills(input.threadId, cwd);
               const prepared = yield* prepareMcpSession(
                 input.threadId,
                 input.modelSelection.instanceId,
