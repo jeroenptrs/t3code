@@ -2477,8 +2477,14 @@ export const layerWithOptions = (
               ),
               Effect.uninterruptible,
             );
-            if (attached !== undefined) {
-              yield* cancelIdleFiber(attached.idleFiber);
+            // A retained session's thread may return after another instance re-scoped its credential.
+            const slot =
+              attached === undefined ? yield* mcpSessions.read(input.threadId) : undefined;
+            if (
+              attached !== undefined ||
+              (slot !== undefined && slot.providerInstanceId !== input.providerInstanceId)
+            ) {
+              if (attached !== undefined) yield* cancelIdleFiber(attached.idleFiber);
               const prepared = yield* prepareMcpSession(
                 input.threadId,
                 input.providerInstanceId,
@@ -2512,7 +2518,7 @@ export const layerWithOptions = (
                 }
               }
               const entry = (yield* Ref.get(sessions)).get(sessionKey(input.providerSessionId));
-              if (entry !== undefined) {
+              if (attached !== undefined && entry !== undefined) {
                 yield* withActivityError(
                   input.providerSessionId,
                   writeProviderSessionEvents({
