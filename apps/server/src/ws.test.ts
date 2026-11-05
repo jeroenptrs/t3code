@@ -242,6 +242,7 @@ import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ProjectEnrichment from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
+import { notHomeLayer } from "./home/HomeTestkit.ts";
 import {
   layerWsRpc,
   sameProvidersIgnoringCheckedAt,
@@ -391,9 +392,10 @@ it("sameProvidersIgnoringCheckedAt ignores volatile check stamps but catches rea
     ),
   );
 });
+const decodeScheduledTaskList = Schema.decodeSync(ScheduledTaskListResult);
 
 it("shows a webhook's URL and audit trail only to sessions that may operate", () => {
-  const result = Schema.decodeUnknownSync(ScheduledTaskListResult)({
+  const result = decodeScheduledTaskList({
     tasks: [
       {
         id: "scheduled-task:hook",
@@ -1812,6 +1814,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(WorkspaceFileSystem.WorkspaceFileSystem)({}),
   Layer.mock(WorktreeSetupTracker.WorktreeSetupTracker)({}),
   FeatureFlags.layerTest(),
+  notHomeLayer,
 );
 
 const layerConfigSources = Layer.mergeAll(
