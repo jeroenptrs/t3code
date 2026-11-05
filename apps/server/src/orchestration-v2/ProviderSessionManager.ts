@@ -62,9 +62,11 @@ import * as DocumentText from "../provider/DocumentText.ts";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
+import * as FactoryThreads from "../factories/FactoryThreads.ts";
 import * as JiraBreakdownThreads from "../jira/JiraBreakdownThreads.ts";
 import * as JiraIdentities from "../jira/JiraIdentities.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import type * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
   EMPTY_MCP_PROVIDER_SESSION_TOOLS,
@@ -622,6 +624,21 @@ export const layerWithOptions = (
           onNone: () => Effect.succeed<boolean | undefined>(false),
           onSome: (breakdowns) => breakdowns.isBreakdownThread(threadId),
         });
+      // Fork-only and optional like the above. Read on every prepare, so the next session of a
+      // factory thread gets its role file as it is then.
+      const factoryThreads = yield* Effect.serviceOption(FactoryThreads.FactoryThreads);
+      const factoryRoleOf = (threadId: ThreadId) =>
+        Option.match(factoryThreads, {
+          onNone: () => Effect.succeed(null),
+          onSome: (threads) => threads.roleOf(threadId),
+        });
+      const withFactoryRole = (
+        config: McpProviderSession.McpProviderSessionConfig,
+        factoryRole: McpProviderSession.FactoryRoleInstructions | null,
+      ): McpProviderSession.McpProviderSessionConfig => {
+        const { factoryRole: _previous, ...rest } = config;
+        return factoryRole === null ? rest : { ...rest, factoryRole };
+      };
       const eventSink = yield* EventSink.EventSinkV2;
       const commandOutput = yield* CommandOutputHub.CommandOutputHub;
       const promptSuggestionStore = yield* SubscriptionRef.make<
@@ -956,15 +973,16 @@ export const layerWithOptions = (
             if (Option.getOrElse(backgroundWait, () => false)) {
               capabilities.add("background-wait");
             }
-                if (jiraConfigured) capabilities.add("jira");
-                const knownJiraBreakdown = yield* isJiraBreakdownThread(threadId);
-                // When the lookup fails, the existing credential's own answer stands, so a
-                // transient error neither revokes nor grants the breakdown instructions.
+            if (jiraConfigured) capabilities.add("jira");
+            const knownJiraBreakdown = yield* isJiraBreakdownThread(threadId);
+            // When the lookup fails, the existing credential's own answer stands, so a
+            // transient error neither revokes nor grants the breakdown instructions.
             let jiraBreakdown = knownJiraBreakdown;
             const subagent = yield* projectionStore.getThread(threadId).pipe(
               Effect.map((thread) => thread.lineage.relationshipToParent === "subagent"),
               Effect.orElseSucceed(() => false),
             );
+            const factoryRole = yield* factoryRoleOf(threadId);
             const existing = yield* mcpSessions.read(threadId);
             if (existing !== undefined) {
               // Reserve before async validation so release cannot revoke between validation and reservation.
@@ -980,9 +998,9 @@ export const layerWithOptions = (
                     ),
                   ),
                 );
-                  if (knownJiraBreakdown === undefined && resolved?.thread.threadId === threadId) {
-                    jiraBreakdown = resolved.capabilities.has("jira-breakdown");
-                  }
+              if (knownJiraBreakdown === undefined && resolved?.thread.threadId === threadId) {
+                jiraBreakdown = resolved.capabilities.has("jira-breakdown");
+              }
               if (
                 resolved !== undefined &&
                 resolved.thread.threadId === threadId &&
@@ -992,7 +1010,7 @@ export const layerWithOptions = (
                 // A failed capability read cannot tell that the live credential is wrong.
                 (Option.isNone(backgroundWait) ||
                   resolved.capabilities.has("background-wait") === backgroundWait.value) &&
-                    resolved.capabilities.has("jira-breakdown") === jiraBreakdown &&
+                resolved.capabilities.has("jira-breakdown") === jiraBreakdown &&
                 // A credential issued while the lineage read failed is replaced once it works.
                 (resolved.thread.subagent === true) === subagent
               ) {
@@ -1001,12 +1019,17 @@ export const layerWithOptions = (
                 // secret store, so an interruption before the caller gets the credential
                 // releases the reservation, as during resolution.
                 yield* Effect.gen(function* () {
-                  yield* mcpSessions.set({
-                    ...existing,
-                    mcpProject,
-                    ...gatewayHooks(threadId, routedFingerprint),
-                    tools: yield* routeThroughGateway(existing, tools),
-                  });
+                  yield* mcpSessions.set(
+                    withFactoryRole(
+                      {
+                        ...existing,
+                        mcpProject,
+                        ...gatewayHooks(threadId, routedFingerprint),
+                        tools: yield* routeThroughGateway(existing, tools),
+                      },
+                      factoryRole,
+                    ),
+                  );
                 }).pipe(
                   Effect.onInterrupt(() =>
                     Effect.sync(() =>
@@ -1021,12 +1044,12 @@ export const layerWithOptions = (
             if (jiraBreakdown === undefined) {
               // Guessing would issue capabilities the next successful lookup rotates
               // under the running provider process, so the open fails and is retried.
-                  yield* Effect.logWarning(
+              yield* Effect.logWarning(
                 "Refusing an MCP credential without knowing whether the thread is a Jira breakdown",
                 { threadId },
-                  );
+              );
               return yield* new JiraBreakdownRoleUnknownError({ threadId });
-                }
+            }
             if (jiraBreakdown) capabilities.add("jira-breakdown");
             // The old bearer's gateway routes end with it, before routing the new one can be
             // interrupted, so its open relays don't outlive the revocation.
@@ -1045,63 +1068,73 @@ export const layerWithOptions = (
               capabilities,
               subagent,
             });
-            yield* mcpSessions.set({
-              ...credential.config,
-              subagent,
-              mcpProject,
-              ...gatewayHooks(threadId, routedFingerprint),
-              tools: yield* routeThroughGateway(credential.config, tools),
-              hasPendingWake: Effect.gen(function* () {
-                // Before the watches: a command gone from here has already ended its watch.
-                const agentEnds = [
-                  ...(agentPullRequestEnds.byThread.get(threadId)?.values() ?? []),
-                ];
-                const { thread, subagents } = yield* projectionStore.getThreadRecords(
-                  threadId,
-                  ["subagents"],
-                  { subagentStatuses: ACTIVE_SUBAGENT_STATUSES },
-                );
-                const runIds = subagents.flatMap((task) =>
-                  task.origin === "app_owned" && task.runId !== null ? [task.runId] : [],
-                );
-                if (runIds.length > 0) {
-                  const { runs } = yield* projectionStore.getThreadRecords(threadId, ["runs"], {
-                    runIds,
-                  });
-                  if (delegatedTaskWillWake({ thread, runs, subagents })) return true;
-                }
-                if (thread.archivedAt !== null || thread.deletedAt !== null) return false;
-                const watches = threadPullRequestsOf(thread).flatMap((link) =>
-                  link.watch !== undefined &&
-                  pullRequestWatchWillWake(link) &&
-                  !agentEnds.some((end) => AgentPullRequestEnds.endsPullRequest(end, link.number))
-                    ? [link.watch]
-                    : [],
-                );
-                if (watches.length === 0) return false;
-                const { runs, providerThreads } = yield* projectionStore.getThreadRecords(
-                  threadId,
-                  ["runs", "providerThreads"],
-                  {
-                    latestStartedRunOnly: true,
-                    providerThreadIds:
-                      thread.activeProviderThreadId === null ? [] : [thread.activeProviderThreadId],
-                  },
-                );
-                // A goal can span several runs, so its own start decides when the provider reports it.
-                const goalStartedAt = providerThreads[0]?.goal?.startedAt;
-                const runStartedAt = runs[0]?.startedAt;
-                const since =
-                  goalStartedAt !== undefined
-                    ? Date.parse(goalStartedAt)
-                    : runStartedAt == null
-                      ? undefined
-                      : DateTime.toEpochMillis(runStartedAt);
-                return (
-                  since !== undefined && watches.some((watch) => watchRequestedSince(watch, since))
-                );
-              }).pipe(Effect.orElseSucceed(() => false)),
-            });
+            yield* mcpSessions.set(
+              withFactoryRole(
+                {
+                  ...credential.config,
+                  subagent,
+                  mcpProject,
+                  ...gatewayHooks(threadId, routedFingerprint),
+                  tools: yield* routeThroughGateway(credential.config, tools),
+                  hasPendingWake: Effect.gen(function* () {
+                    // Before the watches: a command gone from here has already ended its watch.
+                    const agentEnds = [
+                      ...(agentPullRequestEnds.byThread.get(threadId)?.values() ?? []),
+                    ];
+                    const { thread, subagents } = yield* projectionStore.getThreadRecords(
+                      threadId,
+                      ["subagents"],
+                      { subagentStatuses: ACTIVE_SUBAGENT_STATUSES },
+                    );
+                    const runIds = subagents.flatMap((task) =>
+                      task.origin === "app_owned" && task.runId !== null ? [task.runId] : [],
+                    );
+                    if (runIds.length > 0) {
+                      const { runs } = yield* projectionStore.getThreadRecords(threadId, ["runs"], {
+                        runIds,
+                      });
+                      if (delegatedTaskWillWake({ thread, runs, subagents })) return true;
+                    }
+                    if (thread.archivedAt !== null || thread.deletedAt !== null) return false;
+                    const watches = threadPullRequestsOf(thread).flatMap((link) =>
+                      link.watch !== undefined &&
+                      pullRequestWatchWillWake(link) &&
+                      !agentEnds.some((end) =>
+                        AgentPullRequestEnds.endsPullRequest(end, link.number),
+                      )
+                        ? [link.watch]
+                        : [],
+                    );
+                    if (watches.length === 0) return false;
+                    const { runs, providerThreads } = yield* projectionStore.getThreadRecords(
+                      threadId,
+                      ["runs", "providerThreads"],
+                      {
+                        latestStartedRunOnly: true,
+                        providerThreadIds:
+                          thread.activeProviderThreadId === null
+                            ? []
+                            : [thread.activeProviderThreadId],
+                      },
+                    );
+                    // A goal can span several runs, so its own start decides when the provider reports it.
+                    const goalStartedAt = providerThreads[0]?.goal?.startedAt;
+                    const runStartedAt = runs[0]?.startedAt;
+                    const since =
+                      goalStartedAt !== undefined
+                        ? Date.parse(goalStartedAt)
+                        : runStartedAt == null
+                          ? undefined
+                          : DateTime.toEpochMillis(runStartedAt);
+                    return (
+                      since !== undefined &&
+                      watches.some((watch) => watchRequestedSince(watch, since))
+                    );
+                  }).pipe(Effect.orElseSucceed(() => false)),
+                },
+                factoryRole,
+              ),
+            );
             reserveMcpCredential(threadId, credential.config.providerSessionId);
             return { mcpCredentialId: credential.config.providerSessionId, issued: true };
           }),
