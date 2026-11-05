@@ -5,11 +5,13 @@ import {
   type OrchestratorMcpDelegateTaskInput,
   type OrchestratorMcpInteractionMode,
   type OrchestratorMcpRuntimeMode,
+  OrchestratorMcpTaskRole,
 } from "@t3tools/contracts/orchestratorMcp";
 import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { ACP_SESSION_MODE_OPTION_ID } from "@t3tools/provider-acp/server/sessionConfig";
 import { SLASH_COMMAND_PATTERN } from "@t3tools/shared/model";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
 /** How much a runtime mode allows, narrowest first. */
 export function runtimeModeRank(mode: RuntimeMode): number {
@@ -155,4 +157,12 @@ export function taskPrompt(input: OrchestratorMcpDelegateTaskInput): string {
     SLASH_COMMAND_PATTERN.test(input.task.trimStart())
     ? input.task
     : `Act as the ${input.role} sub-agent for this task.\n\n${input.task}`;
+}
+
+const isTaskRole = Schema.is(OrchestratorMcpTaskRole);
+
+/** The role `taskPrompt` wrote into a stored task prompt; undefined for none or `general`. */
+export function taskRoleOfPrompt(prompt: string): OrchestratorMcpTaskRole | undefined {
+  const role = /^Act as the (\w+) sub-agent for this task\.\n\n/.exec(prompt)?.[1];
+  return isTaskRole(role) ? role : undefined;
 }
