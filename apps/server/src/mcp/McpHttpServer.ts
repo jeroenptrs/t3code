@@ -124,6 +124,8 @@ import { IssuesToolkit } from "./toolkits/issues/tools.ts";
 import * as DiffWalkthroughHandlers from "./toolkits/diffWalkthrough/handlers.ts";
 import * as JiraIssuesHandlers from "./toolkits/jiraIssues/handlers.ts";
 import { JiraIssuesToolkit } from "./toolkits/jiraIssues/tools.ts";
+import * as FactoriesHandlers from "./toolkits/factories/handlers.ts";
+import { FactoriesToolkit } from "./toolkits/factories/tools.ts";
 import { DiffWalkthroughToolkit } from "./toolkits/diffWalkthrough/tools.ts";
 import * as DeviceHandlers from "./toolkits/device/handlers.ts";
 import {
@@ -1709,6 +1711,9 @@ const layerJiraIssuesToolkit = servedToolkitRegistration(
   JiraIssuesHandlers.layer,
 );
 
+// Fork-only: software factory definitions under each project's .t3/factories.
+const layerFactoriesToolkit = servedToolkitRegistration(FactoriesToolkit, FactoriesHandlers.layer);
+
 const layerDeviceStandardToolkitRegistration = servedToolkitRegistration(
   DeviceStandardToolkit,
   DeviceHandlers.layerStandard,
@@ -1772,6 +1777,7 @@ export const layerTools = Layer.mergeAll(
   layerIssuesToolkit,
   layerDiffWalkthroughToolkit,
   layerJiraIssuesToolkit,
+  layerFactoriesToolkit,
   layerDeviceToolkit,
   layerHtmlToolkit,
   layerMessageToolkit,
