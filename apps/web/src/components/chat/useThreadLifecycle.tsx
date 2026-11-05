@@ -31,6 +31,7 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { isHomeThreadId } from "@t3tools/contracts/home";
 import { effectiveSnoozed, threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
 import {
   BACKGROUND_WORK_STOP_RETRY_AFTER_MS,
@@ -98,6 +99,7 @@ import { environmentThreadDetails } from "../../state/threads";
 import { type SideThreadOpenIntent, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { openSideThread, resolveThreadOpenRoute } from "../../lib/sideChatPane";
 import type { useLocalDispatchState } from "./useLocalDispatchState";
+import { readPrimaryEnvironmentId } from "../../state/environments";
 const RELATED_THREAD_SHELL_WAIT_MS = 1_000;
 
 function actionErrorMessage(error: unknown, m: M): string {
@@ -502,14 +504,23 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   const handleStopBackgroundWorkStable = useStableCallback(handleStopBackgroundWork);
   const openRelatedThreadGenerationRef = useRef(0);
   const readThreadTitles = useAtomCommand(threadTitlesRead, { reportFailure: false });
-  // A task delegated to a linked environment opens there; the default is this thread's own.
+  // A task delegated to a linked environment opens there; the default is this thread's own,
+  // except a Home thread missing here: this desktop's Home sent that message from its hub.
   // `intent` comes from the rows that open a subagent, and says the thread is one. Without it the
   // link leads to any thread, such as where a message came from, which may be out of reach or gone.
   const onOpenRelatedThread = async (
     threadId: ThreadId,
-    threadEnvironmentId: EnvironmentId = environmentId,
+    linkedEnvironmentId?: EnvironmentId,
     intent?: SideThreadOpenIntent,
   ) => {
+    const primaryEnvironmentId = readPrimaryEnvironmentId();
+    const threadEnvironmentId =
+      linkedEnvironmentId ??
+      (isHomeThreadId(threadId) &&
+      primaryEnvironmentId !== null &&
+      readThreadShell(scopeThreadRef(environmentId, threadId)) === null
+        ? primaryEnvironmentId
+        : environmentId);
     const generation = ++openRelatedThreadGenerationRef.current;
     const threadRef = scopeThreadRef(threadEnvironmentId, threadId);
     const location = router.latestLocation;
