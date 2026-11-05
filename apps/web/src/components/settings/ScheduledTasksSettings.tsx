@@ -36,7 +36,11 @@ import type {
   TriggerFilterSourceKind,
 } from "@t3tools/contracts";
 import { parseWebhookFilterDrafts } from "@t3tools/client-runtime/scheduled-task-webhook";
-import { parseTriggerFilterDrafts } from "@t3tools/client-runtime/scheduled-task-trigger";
+import {
+  parseTriageDraft,
+  parseTriggerFilterDrafts,
+  triageDraft,
+} from "@t3tools/client-runtime/scheduled-task-trigger";
 import {
   nextLocalHour,
   scheduleTimeZoneLabel,
@@ -103,6 +107,7 @@ import { SettingsGroup } from "./SettingsGroup";
 import { settingsScopeEnvironmentLabel, settingsScopeEnvironmentLabels } from "./settingsScopeAxis";
 import {
   Field,
+  TriageField,
   TriggerFiltersField,
   TriggerPromptHint,
   WebhookFiltersField,
@@ -246,6 +251,7 @@ const EMPTY_DRAFT: DraftState = {
   savedFilters: [],
   triggerFilters: [],
   savedTriggerFilters: [],
+  triage: triageDraft(undefined),
 };
 
 /** Starting points offered while an environment has no tasks; each opens the editor prefilled. */
@@ -897,8 +903,8 @@ function ScheduledTaskRow({
               task.nextRunAt,
               messages,
               locale,
-            )}{" "}
-            ·{" "}
+            )}
+            {task.triage === undefined ? "" : ` · Triage: ${task.triage.fallback}`} ·{" "}
             {task.blockedByPolicy !== undefined ? (
               task.blockedByPolicy
             ) : !task.enabled ? (
@@ -1688,6 +1694,11 @@ function ScheduledTaskEditorForm({
       for (const error of scheduleDraftErrors(draft)) reportFailure(error.title, error.description);
       return;
     }
+    const triage = parseTriageDraft(draft.triage);
+    if ("error" in triage) {
+      reportFailure("Triage label is required", triage.error);
+      return;
+    }
     if (
       schedule.type === "webhook" &&
       schedule.signature &&
@@ -1745,6 +1756,7 @@ function ScheduledTaskEditorForm({
       interactionMode: draft.interactionMode,
       ...(offersGateScripts ? { gateScript: draft.gateScript.trim() || null } : {}),
       creationSource: "web",
+      ...triage,
     };
     // Lock before React renders, and keep successful creates locked until the form closes.
     submissionPending.current = true;
@@ -2423,6 +2435,10 @@ function ScheduledTaskEditorForm({
               </p>
             </div>
           ) : null}
+          <TriageField
+            triage={draft.triage}
+            onChange={(triage) => setDraft((current) => ({ ...current, triage }))}
+          />
 
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0 space-y-1">

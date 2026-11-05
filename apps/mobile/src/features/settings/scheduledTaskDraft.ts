@@ -24,8 +24,10 @@ import {
 import {
   DEFAULT_TRIGGER_PROMPT,
   parseTriggerFilterDrafts,
+  triageDraft,
   triggerFilterDrafts,
   triggerFilterDraftsChanged,
+  type TriageDraft,
   type TriggerFilterDraft,
 } from "@t3tools/client-runtime/scheduled-task-trigger";
 import { nextLocalHour } from "@t3tools/client-runtime/scheduled-task-time-zone";
@@ -271,6 +273,7 @@ export type ScheduledTaskDraft = {
   readonly startFromOrigin: boolean;
   readonly runtimeMode: RuntimeMode;
   readonly gateScript: string;
+  readonly triage: TriageDraft;
 };
 
 function draftSignature(draft: ScheduledTaskDraft): string {
@@ -304,6 +307,8 @@ function draftSignature(draft: ScheduledTaskDraft): string {
     draft.startFromOrigin,
     draft.runtimeMode,
     draft.gateScript,
+    draft.triage.fallback,
+    draft.triage.label,
   ]);
 }
 
@@ -410,6 +415,7 @@ export function createDraft(
     startFromOrigin: true,
     runtimeMode: "full-access",
     gateScript: "",
+    triage: triageDraft(undefined),
   };
 }
 
@@ -428,5 +434,6 @@ export function editDraft(task: ScheduledTask): ScheduledTaskDraft {
     enabled: task.enabled,
     runtimeMode: task.runtimeMode,
     gateScript: task.gateScript ?? "",
+    triage: triageDraft(task.triage),
   };
 }
