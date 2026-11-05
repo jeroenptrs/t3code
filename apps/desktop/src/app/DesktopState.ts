@@ -28,6 +28,11 @@ export class DesktopState extends Context.Service<
     readonly restoreTrayIcon: Ref.Ref<Effect.Effect<void>>;
     readonly primaryBackendStartup: SubscriptionRef.SubscriptionRef<PrimaryBackendStartup>;
     readonly databaseMigrationProgress: Ref.Ref<DatabaseMigrationProgress | null>;
+    /**
+     * While Home is on, the renderer relays its calls to other environments.
+     * On macOS, closing the window then hides it so the relay keeps running.
+     */
+    readonly keepAliveOnClose: Ref.Ref<boolean>;
   }
 >()("@t3tools/desktop/app/DesktopState") {}
 
@@ -40,6 +45,7 @@ const make = Effect.all({
   restoreTrayIcon: Ref.make<Effect.Effect<void>>(Effect.void),
   primaryBackendStartup: SubscriptionRef.make<PrimaryBackendStartup>({ _tag: "Starting" }),
   databaseMigrationProgress: Ref.make<DatabaseMigrationProgress | null>(null),
+  keepAliveOnClose: Ref.make(false),
 });
 
 export const layer = Layer.effect(DesktopState, make);

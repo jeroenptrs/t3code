@@ -111,6 +111,8 @@ import { HomeWidgetToolkit } from "./toolkits/homeWidgets/tools.ts";
 import * as HomeWidgetHandlers from "./toolkits/homeWidgets/handlers.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import * as ProjectHandlers from "./toolkits/project/handlers.ts";
+import { HomeToolkit } from "./toolkits/home/tools.ts";
+import * as HomeHandlers from "./toolkits/home/handlers.ts";
 import { AttachmentToolkit } from "./toolkits/attachment/tools.ts";
 import * as AttachmentHandlers from "./toolkits/attachment/handlers.ts";
 import { ThreadToolkit } from "./toolkits/thread/tools.ts";
@@ -1887,6 +1889,7 @@ const layerFeedbackToolkit = servedToolkitRegistration(
     ),
   ),
 );
+const layerHomeToolkit = toolkitRegistration(HomeToolkit, HomeHandlers.layer);
 
 export const layerAttachmentToolkit = servedToolkitRegistration(
   AttachmentToolkit,
@@ -1991,6 +1994,7 @@ export const layerTools = Layer.mergeAll(
   layerAttachmentToolkit,
   layerProjectRegistration,
   layerFeedbackToolkit,
+  layerHomeToolkit,
   layerEnvironmentToolkit,
   layerThemeToolkit,
   layerHomeWidgetToolkit,
