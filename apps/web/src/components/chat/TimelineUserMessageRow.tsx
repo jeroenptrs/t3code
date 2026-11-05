@@ -10,6 +10,7 @@ import {
   type EnvironmentId,
   type EnvironmentMachineKind,
   isThreadMoveMessage,
+  isHomeThreadId,
   type MessageId,
   type OrchestrationV2LinkedSender,
   type ScheduledTaskId,
@@ -715,7 +716,11 @@ function UserTimelineRow({
     useThreadTitle(folded && canOpenThreads ? senderRef : null, ctx.activeThreadEnvironmentId) ||
     sender?.title?.trim();
   const senderLabel =
-    senderTitle || gt({ context: "sender of a message from another agent" })`Agent`;
+    senderTitle ||
+    // Home's messages into another machine's threads come from a thread this machine lacks.
+    (senderRef !== null && isHomeThreadId(senderRef.threadId)
+      ? "Home"
+      : gt({ context: "sender of a message from another agent" })`Agent`);
   const resolvedContext = resolveUserMessageContext({ ...row.message, text: userMessage.text });
   const body = splitUserMessageFileQuotes(resolvedContext.text, resolvedContext.records);
   const annotationImages = new Map(
