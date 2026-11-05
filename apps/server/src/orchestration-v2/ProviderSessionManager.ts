@@ -109,11 +109,13 @@ import {
   endOrphanedNativeSubagent,
   endRunlessRootTurns,
 } from "@t3tools/provider-core/server/subagentProjection";
+import type * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { pullRequestWatchWillWake } from "./pullRequestWatch.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as ThreadViewers from "./ThreadViewers.ts";
+import * as FactoryThreads from "../factories/FactoryThreads.ts";
 
 const DEFAULT_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
 // A runtime that cannot restore its session comes back as a summary of the thread, so it stays longer.
@@ -679,6 +681,21 @@ export const layerWithOptions = (
           onNone: () => Effect.succeed<boolean | undefined>(false),
           onSome: (breakdowns) => breakdowns.isBreakdownThread(threadId),
         });
+      // Fork-only and optional like the above. Read on every prepare, so the next session of a
+      // factory thread gets its role file as it is then.
+      const factoryThreads = yield* Effect.serviceOption(FactoryThreads.FactoryThreads);
+      const factoryRoleOf = (threadId: ThreadId) =>
+        Option.match(factoryThreads, {
+          onNone: () => Effect.succeed(null),
+          onSome: (threads) => threads.roleOf(threadId),
+        });
+      const withFactoryRole = (
+        config: McpProviderSession.McpProviderSessionConfig,
+        factoryRole: McpProviderSession.FactoryRoleInstructions | null,
+      ): McpProviderSession.McpProviderSessionConfig => {
+        const { factoryRole: _previous, ...rest } = config;
+        return factoryRole === null ? rest : { ...rest, factoryRole };
+      };
       const eventSink = yield* EventSink.EventSinkV2;
       const commandOutput = yield* CommandOutputHub.CommandOutputHub;
       const promptSuggestionStore = yield* SubscriptionRef.make<
@@ -1083,6 +1100,7 @@ export const layerWithOptions = (
             // When the lookup fails, the existing credential's own answer stands, so a
             // transient error neither revokes nor grants the breakdown instructions.
             let jiraBreakdown = knownJiraBreakdown;
+            const factoryRole = yield* factoryRoleOf(threadId);
             const existing = yield* mcpSessions.read(threadId);
             if (existing !== undefined) {
               // Reserve before async validation so release cannot revoke between validation and reservation.
@@ -1120,12 +1138,17 @@ export const layerWithOptions = (
                 // secret store, so an interruption before the caller gets the credential
                 // releases the reservation, as during resolution.
                 yield* Effect.gen(function* () {
-                  yield* mcpSessions.set({
-                    ...existing,
-                    mcpProject,
-                    ...gatewayHooks(threadId, routedFingerprint),
-                    tools: yield* routeThroughGateway(existing, tools),
-                  });
+                  yield* mcpSessions.set(
+                    withFactoryRole(
+                      {
+                        ...existing,
+                        mcpProject,
+                        ...gatewayHooks(threadId, routedFingerprint),
+                        tools: yield* routeThroughGateway(existing, tools),
+                      },
+                      factoryRole,
+                    ),
+                  );
                 }).pipe(
                   Effect.onInterrupt(() =>
                     Effect.sync(() =>
@@ -1168,51 +1191,59 @@ export const layerWithOptions = (
               capabilities,
               subagent,
             });
-            yield* mcpSessions.set({
-              ...credential.config,
-              subagent,
-              mcpProject,
-              ...gatewayHooks(threadId, routedFingerprint),
-              tools: yield* routeThroughGateway(credential.config, tools),
-              hasPendingWake: Effect.gen(function* () {
-                // Before the watches: a command gone from here has already ended its watch.
-                const agentEnds = [
-                  ...(agentPullRequestEnds.byThread.get(threadId)?.values() ?? []),
-                ];
-                const { thread, waiting } = yield* readDelegatedTaskWait(threadId);
-                if (waiting) return true;
-                if (thread.archivedAt !== null || thread.deletedAt !== null) return false;
-                const watches = threadPullRequestsOf(thread).flatMap((link) =>
-                  link.watch !== undefined &&
-                  pullRequestWatchWillWake(link) &&
-                  !agentEnds.some((end) => AgentPullRequestEnds.endsPullRequest(end, link))
-                    ? [link.watch]
-                    : [],
-                );
-                if (watches.length === 0) return false;
-                const { runs, providerThreads } = yield* projectionStore.getThreadRecords(
-                  threadId,
-                  ["runs", "providerThreads"],
-                  {
-                    latestStartedRunOnly: true,
-                    providerThreadIds:
-                      thread.activeProviderThreadId === null ? [] : [thread.activeProviderThreadId],
-                  },
-                );
-                // A goal can span several runs, so its own start decides when the provider reports it.
-                const goalStartedAt = providerThreads[0]?.goal?.startedAt;
-                const runStartedAt = runs[0]?.startedAt;
-                const since =
-                  goalStartedAt !== undefined
-                    ? Date.parse(goalStartedAt)
-                    : runStartedAt == null
-                      ? undefined
-                      : DateTime.toEpochMillis(runStartedAt);
-                return (
-                  since !== undefined && watches.some((watch) => watchRequestedSince(watch, since))
-                );
-              }).pipe(Effect.orElseSucceed(() => false)),
-            });
+            yield* mcpSessions.set(
+              withFactoryRole(
+                {
+                  ...credential.config,
+                  subagent,
+                  mcpProject,
+                  ...gatewayHooks(threadId, routedFingerprint),
+                  tools: yield* routeThroughGateway(credential.config, tools),
+                  hasPendingWake: Effect.gen(function* () {
+                    // Before the watches: a command gone from here has already ended its watch.
+                    const agentEnds = [
+                      ...(agentPullRequestEnds.byThread.get(threadId)?.values() ?? []),
+                    ];
+                    const { thread, waiting } = yield* readDelegatedTaskWait(threadId);
+                    if (waiting) return true;
+                    if (thread.archivedAt !== null || thread.deletedAt !== null) return false;
+                    const watches = threadPullRequestsOf(thread).flatMap((link) =>
+                      link.watch !== undefined &&
+                      pullRequestWatchWillWake(link) &&
+                      !agentEnds.some((end) => AgentPullRequestEnds.endsPullRequest(end, link))
+                        ? [link.watch]
+                        : [],
+                    );
+                    if (watches.length === 0) return false;
+                    const { runs, providerThreads } = yield* projectionStore.getThreadRecords(
+                      threadId,
+                      ["runs", "providerThreads"],
+                      {
+                        latestStartedRunOnly: true,
+                        providerThreadIds:
+                          thread.activeProviderThreadId === null
+                            ? []
+                            : [thread.activeProviderThreadId],
+                      },
+                    );
+                    // A goal can span several runs, so its own start decides when the provider reports it.
+                    const goalStartedAt = providerThreads[0]?.goal?.startedAt;
+                    const runStartedAt = runs[0]?.startedAt;
+                    const since =
+                      goalStartedAt !== undefined
+                        ? Date.parse(goalStartedAt)
+                        : runStartedAt == null
+                          ? undefined
+                          : DateTime.toEpochMillis(runStartedAt);
+                    return (
+                      since !== undefined &&
+                      watches.some((watch) => watchRequestedSince(watch, since))
+                    );
+                  }).pipe(Effect.orElseSucceed(() => false)),
+                },
+                factoryRole,
+              ),
+            );
             reserveMcpCredential(threadId, credential.config.providerSessionId);
             return { mcpCredentialId: credential.config.providerSessionId, issued: true };
           }),

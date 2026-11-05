@@ -2217,6 +2217,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
                         runtimePolicy: turnInput.runtimePolicy,
                         pullRequestLinking: turnInput.appThread.captain == null,
                         mcpCapabilities: mcpSession?.capabilities,
+                        factoryRole: mcpSession?.factoryRole,
                       }) +
                       (hasBrowserTools ? `\n${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()}\n` : ""),
                   },
