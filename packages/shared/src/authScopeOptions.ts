@@ -3,7 +3,6 @@ import {
   AuthAccessWriteScope,
   AuthDiagnosticsReadScope,
   AuthFactoriesReadScope,
-  AuthFactoriesWriteScope,
   AuthEnvironmentMaintainScope,
   AuthFilesystemReadScope,
   AuthFilesystemWriteScope,
@@ -22,7 +21,6 @@ import {
   AuthInsightsReadScope,
   AuthInsightsWriteScope,
   AuthFactoriesManageScope,
-  AuthFactoriesReadScope,
 } from "@t3tools/contracts/auth";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
