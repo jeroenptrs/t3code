@@ -102,6 +102,10 @@ const SETTINGS_SEARCH_TERMS = {
     "cron",
     msg({ context: "settings search keyword" })`recurring`,
     msg({ context: "settings search keyword" })`webhook`,
+    msg({ context: "settings search keyword" })`trigger`,
+    "jira",
+    "gitlab",
+    "slack",
   ],
   SettingsProjectOverview: [
     msg({ context: "settings search keyword" })`project`,
