@@ -23,6 +23,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
   type EnvironmentId,
+  isHomeThreadId,
   type ProviderDriverKind,
   type ScopedThreadRef,
   type ThreadId,
@@ -62,6 +63,7 @@ import { popOutThread, useReturnToMainWindow } from "../../threadPopoutActions";
 import { threadPopoutsSupported } from "../../threadPopoutStore";
 import { composerDraftHasUserContent, useComposerDraftStore } from "../../composerDraftStore";
 import { useEnvironmentScope, useEnvironmentScopeDenied } from "~/state/session";
+import { readPrimaryEnvironmentId } from "../../state/environments";
 import { readLinkedThreadOpen } from "../../state/linkedThreadView";
 import { threadTitlesRead } from "../../state/orchestration";
 import { linkedThreadRouteParams } from "../../linkedThreadSurface";
@@ -496,14 +498,23 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   const handleStopBackgroundWorkStable = useStableCallback(handleStopBackgroundWork);
   const openRelatedThreadGenerationRef = useRef(0);
   const readThreadTitles = useAtomCommand(threadTitlesRead, { reportFailure: false });
-  // A task delegated to a linked environment opens there; the default is this thread's own.
+  // A task delegated to a linked environment opens there; the default is this thread's own,
+  // except a Home thread missing here: this desktop's Home sent that message from its hub.
   // `intent` comes from the rows that open a subagent, and says the thread is one. Without it the
   // link leads to any thread, such as where a message came from, which may be out of reach or gone.
   const onOpenRelatedThread = async (
     threadId: ThreadId,
-    threadEnvironmentId: EnvironmentId = environmentId,
+    linkedEnvironmentId?: EnvironmentId,
     intent?: SideThreadOpenIntent,
   ) => {
+    const primaryEnvironmentId = readPrimaryEnvironmentId();
+    const threadEnvironmentId =
+      linkedEnvironmentId ??
+      (isHomeThreadId(threadId) &&
+      primaryEnvironmentId !== null &&
+      readThreadShell(scopeThreadRef(environmentId, threadId)) === null
+        ? primaryEnvironmentId
+        : environmentId);
     const generation = ++openRelatedThreadGenerationRef.current;
     const threadRef = scopeThreadRef(threadEnvironmentId, threadId);
     const location = router.latestLocation;
