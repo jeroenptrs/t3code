@@ -315,6 +315,9 @@ import * as RelayClient from "@t3tools/shared/relayClient";
 import { manageTailscaleServe } from "@t3tools/tailscale";
 import * as ServerActivation from "./serverActivation.ts";
 import * as PullRequestAutoWalkthrough from "./orchestration-v2/PullRequestAutoWalkthrough.ts";
+import * as TriggerService from "./triggers/TriggerService.ts";
+import * as TriggerSources from "./triggers/TriggerSources.ts";
+import * as TriggerTemplateService from "./triggers/TriggerTemplateService.ts";
 
 // Escaped MCP handoff provenance can exceed find-my-way's 100-character segment default.
 const HTTP_ROUTER_CONFIG = {
@@ -905,6 +908,14 @@ const layerServerRestart = Layer.effect(
   }),
 );
 
+// Fork-only: one TriggerSources for the Jira and pull request reactors merged below; the trigger
+// service runs the scheduled tasks their events match. WebSocket `triggers.raise` uses it too.
+const layerTriggers = Layer.effectDiscard(
+  Effect.gen(function* () {
+    yield* (yield* TriggerService.TriggerService).start();
+  }),
+).pipe(Layer.provideMerge(TriggerService.layer), Layer.provideMerge(TriggerSources.layer));
+
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   AgentAwarenessRelay.layer,
   ProviderHostPathWatcher.layer.pipe(Layer.provide(layerDesktopTelemetryReceiver)),
@@ -997,6 +1008,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     }),
   ),
 ).pipe(
+  Layer.provideMerge(layerTriggers),
   Layer.provideMerge(layerOrchestrationApplication),
   // One hub, which the feeders above and the workflow store inside the runtime publish to.
   Layer.provideMerge(MilestoneHub.layer),
@@ -1197,92 +1209,93 @@ const layerMakeRoutes = Layer.mergeAll(
   ProviderAutoUpdate.layer,
 )
   .pipe(
-  Layer.provide(
-    PullRequestReviewGuideService.layer.pipe(Layer.provide(PullRequestReviewGuides.layer)),
-  ),
-  // delegate_task to a linked environment, from /mcp and the follower above.
-  Layer.provide(RemoteDelegation.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),
-  // Links agents ask for: shown in a thread from /mcp, answered over WebSocket.
-  Layer.provide(PeerLinkRequests.layer),
-  // Moving a thread to a linked environment, from Settings, menus and agents,
-  // and applying one moved here (t3_thread_import).
-  Layer.provide(
-    Layer.merge(
-      ThreadHandoff.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
-      HandoffImport.layer,
-    ).pipe(Layer.provideMerge(HandoffGit.layer)),
-  ),
-  // Background walkthrough runs, shared with automatic walkthroughs.
-  Layer.provide(layerDiffWalkthroughRuns),
-  // Both transports and the background run write walkthroughs through it; it reads changes
-  // through the shared pull request service and stores through the shared walkthrough service,
-  // both provided below.
-  Layer.provide(layerDiffWalkthroughWriter),
-  // Share the service so HTTP/WS clients single-flight reads and invalidate each other's cached patches.
-  Layer.provide(layerPullRequestService),
-  Layer.provide(layerThreadIssueService),
-  Layer.provide(layerIssueService),
-  // One instance for both transports, so a walkthrough an agent writes over MCP reaches every
-  // WebSocket subscriber.
-  Layer.provide(layerDiffWalkthroughService),
-  // Started over the WebSocket; shares the Jira services below.
-  Layer.provide(layerJiraBreakdowns),
-  // The same instance the ingestion worker uses.
-  Layer.provide(layerInsights),
+    Layer.provide(
+      PullRequestReviewGuideService.layer.pipe(Layer.provide(PullRequestReviewGuides.layer)),
+    ),
+    // delegate_task to a linked environment, from /mcp and the follower above.
+    Layer.provide(RemoteDelegation.layer.pipe(Layer.provide(ProjectionStoreV2.layer))),
+    // Links agents ask for: shown in a thread from /mcp, answered over WebSocket.
+    Layer.provide(PeerLinkRequests.layer),
+    // Moving a thread to a linked environment, from Settings, menus and agents,
+    // and applying one moved here (t3_thread_import).
+    Layer.provide(
+      Layer.merge(
+        ThreadHandoff.layer.pipe(Layer.provide(ProjectionStoreV2.layer)),
+        HandoffImport.layer,
+      ).pipe(Layer.provideMerge(HandoffGit.layer)),
+    ),
+    // Background walkthrough runs, shared with automatic walkthroughs.
+    Layer.provide(layerDiffWalkthroughRuns),
+    // Both transports and the background run write walkthroughs through it; it reads changes
+    // through the shared pull request service and stores through the shared walkthrough service,
+    // both provided below.
+    Layer.provide(layerDiffWalkthroughWriter),
+    // Share the service so HTTP/WS clients single-flight reads and invalidate each other's cached patches.
+    Layer.provide(layerPullRequestService),
+    Layer.provide(layerThreadIssueService),
+    Layer.provide(layerIssueService),
+    // One instance for both transports, so a walkthrough an agent writes over MCP reaches every
+    // WebSocket subscriber.
+    Layer.provide(layerDiffWalkthroughService),
+    // Started over the WebSocket; shares the Jira services below.
+    Layer.provide(layerJiraBreakdowns),
+    Layer.provide(TriggerTemplateService.layer),
+    // The same instance the ingestion worker uses.
+    Layer.provide(layerInsights),
     // Factories, shared by the WebSocket and /mcp.
     Layer.provide(FactoryService.layer),
-  // One instance, so every client reads through the same Jira caches.
-  Layer.provide(layerJiraService),
+    // One instance, so every client reads through the same Jira caches.
+    Layer.provide(layerJiraService),
   )
   .pipe(
-  // The same activity instance RunExecutionService reports to, by layer memoization.
-  Layer.provide(
-    ServerBrowser.layer.pipe(
-      Layer.provide(Layer.merge(DesktopBrowserChannel.layer, PreviewAgentActivity.layer)),
-    ),
-  ),
-  Layer.provide(PreviewBrowser.layer),
-  // Links to other environments, shared by clients (WebSocket) and agents (/mcp).
-  Layer.provide(
-    Layer.mergeAll(PeerForwarding.layer, PeerThreadRelay.layer, PeerClientPairing.layer).pipe(
-      Layer.provideMerge(PeerMcpClient.layer),
-      Layer.provideMerge(PeerLinks.layer),
-    ),
-  ),
-  // Grouped because `.pipe` is only typed up to 20 steps.
-  Layer.provide(
-    SpeechSynthesisStreams.layer.pipe(
-      Layer.provideMerge(
-        Layer.mergeAll(
-          SpeechService.layer.pipe(
-            Layer.provide(layerServerSettings),
-            Layer.provide(SpeechCleanupTagger.layer),
-          ),
-          SpeechAligner.layer.pipe(Layer.provideMerge(LocalSpeechSynthesis.layer)),
-          MathSpeech.layer,
-        ).pipe(Layer.provide(SpeechModelStore.layer)),
+    // The same activity instance RunExecutionService reports to, by layer memoization.
+    Layer.provide(
+      ServerBrowser.layer.pipe(
+        Layer.provide(Layer.merge(DesktopBrowserChannel.layer, PreviewAgentActivity.layer)),
       ),
     ),
-  ),
-  Layer.provide(
-    OpenRouterSignIn.layer.pipe(
-      Layer.provideMerge(CloudSpeech.layer.pipe(Layer.provide(SecretResolver.layer))),
+    Layer.provide(PreviewBrowser.layer),
+    // Links to other environments, shared by clients (WebSocket) and agents (/mcp).
+    Layer.provide(
+      Layer.mergeAll(PeerForwarding.layer, PeerThreadRelay.layer, PeerClientPairing.layer).pipe(
+        Layer.provideMerge(PeerMcpClient.layer),
+        Layer.provideMerge(PeerLinks.layer),
+      ),
     ),
-  ),
-  Layer.provide(layerServerSettings),
-  Layer.provide(PreviewAutomationBroker.layer),
+    // Grouped because `.pipe` is only typed up to 20 steps.
+    Layer.provide(
+      SpeechSynthesisStreams.layer.pipe(
+        Layer.provideMerge(
+          Layer.mergeAll(
+            SpeechService.layer.pipe(
+              Layer.provide(layerServerSettings),
+              Layer.provide(SpeechCleanupTagger.layer),
+            ),
+            SpeechAligner.layer.pipe(Layer.provideMerge(LocalSpeechSynthesis.layer)),
+            MathSpeech.layer,
+          ).pipe(Layer.provide(SpeechModelStore.layer)),
+        ),
+      ),
+    ),
+    Layer.provide(
+      OpenRouterSignIn.layer.pipe(
+        Layer.provideMerge(CloudSpeech.layer.pipe(Layer.provide(SecretResolver.layer))),
+      ),
+    ),
+    Layer.provide(layerServerSettings),
+    Layer.provide(PreviewAutomationBroker.layer),
     // Home and its fleet relay, shared by the WebSocket and /mcp.
     Layer.provide(HomeLayer),
-  Layer.provide(
-    ServerSelfUpdate.layer.pipe(
-      Layer.provide(layerDesktopAppUpdate),
-      Layer.provide(ServerSecretStore.layer),
+    Layer.provide(
+      ServerSelfUpdate.layer.pipe(
+        Layer.provide(layerDesktopAppUpdate),
+        Layer.provide(ServerSecretStore.layer),
+      ),
     ),
-  ),
-  Layer.provide(ProviderMaintenanceRunner.layer),
-  Layer.provide(layerCommandReadiness),
-  Layer.provide(ServerHttp.layerBrowserApiCors),
-  Layer.provide(ServerHttp.layerHttpCompression),
+    Layer.provide(ProviderMaintenanceRunner.layer),
+    Layer.provide(layerCommandReadiness),
+    Layer.provide(ServerHttp.layerBrowserApiCors),
+    Layer.provide(ServerHttp.layerHttpCompression),
   );
 
 /** `serverStartup.ts` provides the ownership and prepares the environment these services copy. */
