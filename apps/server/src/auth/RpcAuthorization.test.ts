@@ -13,6 +13,8 @@ import {
   mcpClientScopes,
   AuthInsightsReadScope,
   AuthInsightsWriteScope,
+  AuthFactoriesManageScope,
+  AuthFactoriesReadScope,
 } from "@t3tools/contracts/auth";
 import {
   EnvironmentId,
@@ -26,12 +28,18 @@ import {
 import { IssueTrackerKind } from "@t3tools/contracts/issue";
 import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { WS_METHODS, WsRpcGroup, WsInsightsRpcGroup } from "@t3tools/contracts/rpc";
+import {
+  WS_METHODS,
+  WsRpcGroup,
+  WsInsightsRpcGroup,
+  WsFactoriesRpcGroup,
+} from "@t3tools/contracts/rpc";
 import { SecretProviderId } from "@t3tools/contracts/secretReference";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { clientRpcRequiredScopes } from "@t3tools/contracts/clientRpcPermissions";
 import { AuthUserRoleScopes } from "@t3tools/contracts/authUser";
 import { InsightsContributorId } from "@t3tools/contracts/insights";
+import { FactoryId } from "@t3tools/contracts/factories";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -570,6 +578,74 @@ describe("Insights authorization", () => {
         status: "included",
       });
       expect(handled).toEqual(["config", "update"]);
+    }).pipe(Effect.scoped),
+  );
+});
+
+describe("Factories authorization", () => {
+  const factory = {
+    id: FactoryId.make("factory:project-1:triage"),
+    projectId: ProjectId.make("project-1"),
+    name: "triage",
+    definition: { name: "triage", projects: [], triggers: [], roles: {} },
+    projects: [],
+    roles: [],
+    issues: [],
+    scheduledTaskIds: [],
+    threads: [],
+    attention: { gatesWaiting: 0, failedRuns: 0, questions: 0, total: 0 },
+  };
+  const clientWith = (
+    scopes: ReadonlyArray<(typeof AuthUserRoleScopes)["administrator"][number]>,
+    handled: Array<string>,
+  ) =>
+    RpcTest.makeClient(WsFactoriesRpcGroup).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          WsFactoriesRpcGroup.toLayer({
+            [WS_METHODS.factoriesList]: () =>
+              Effect.sync(() => handled.push("list")).pipe(Effect.as({ factories: [] })),
+            [WS_METHODS.factoriesRead]: () => Effect.die("unused"),
+            [WS_METHODS.factoriesSave]: () =>
+              Effect.sync(() => handled.push("save")).pipe(Effect.as(factory)),
+          }),
+          RpcAuthorization.layer(scopes),
+        ),
+      ),
+    );
+  const save = { projectId: factory.projectId, definition: factory.definition };
+
+  it.effect("refuses a reader before any factory handler runs", () =>
+    Effect.gen(function* () {
+      const handled: Array<string> = [];
+      const client = yield* clientWith(AuthUserRoleScopes.reader, handled);
+      expect(yield* client[WS_METHODS.factoriesList]({}).pipe(Effect.flip)).toMatchObject({
+        _tag: "EnvironmentAuthorizationError",
+        requiredPermission: AuthFactoriesReadScope,
+      });
+      expect(handled).toEqual([]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("lets an operator view factories but not save one", () =>
+    Effect.gen(function* () {
+      const handled: Array<string> = [];
+      const client = yield* clientWith(AuthUserRoleScopes.operator, handled);
+      yield* client[WS_METHODS.factoriesList]({});
+      expect(yield* client[WS_METHODS.factoriesSave](save).pipe(Effect.flip)).toMatchObject({
+        _tag: "EnvironmentAuthorizationError",
+        requiredPermission: AuthFactoriesManageScope,
+      });
+      expect(handled).toEqual(["list"]);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("lets an administrator save a factory", () =>
+    Effect.gen(function* () {
+      const handled: Array<string> = [];
+      const client = yield* clientWith(AuthUserRoleScopes.administrator, handled);
+      yield* client[WS_METHODS.factoriesSave](save);
+      expect(handled).toEqual(["save"]);
     }).pipe(Effect.scoped),
   );
 });
