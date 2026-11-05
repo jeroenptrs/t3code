@@ -302,8 +302,10 @@ import {
 } from "./sidebar/SidebarSearchResults";
 import {
   SortableThreadRow,
+  StaticThreadRow,
   type SidebarProviderEntry,
   type SidebarSweepAction,
+  type SidebarThreadRowProps,
 } from "./sidebar/SidebarThreadRow";
 import {
   draftTerminalLabel,
@@ -311,6 +313,9 @@ import {
   useDraftTerminalLabels,
   useSidebarDrafts,
 } from "./sidebar/SidebarDraftBlock";
+import { SidebarFactoriesList } from "./factories/SidebarFactoriesList";
+import { SidebarTabs } from "./factories/SidebarTabs";
+import { useSidebarFactories } from "./factories/useSidebarFactories";
 import { SidebarHomeRow } from "./sidebar/SidebarHomeRow";
 import {
   SidebarProjectFolderHeader,
@@ -1281,10 +1286,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
   const showThreadList = !isSearchingThreads && !showRecentSearches;
   const allThreads = useQuietThreadShells(isSearchingThreads);
-  const threads =
+  const sidebarFactories = useSidebarFactories(
     excludedEnvironmentIds.size === 0
       ? allThreads
-      : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId));
+      : allThreads.filter((thread) => !excludedEnvironmentIds.has(thread.environmentId)),
+  );
+  // Threads a factory owns live in the Factories tab, so Home sorts and groups the rest.
+  const threads = sidebarFactories.homeThreads;
+  const showingFactories = sidebarFactories.tab === "factories";
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -2279,13 +2288,39 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   };
   const dndSensors = useSensors(useSensor(SidebarPointerSensor, pointerSensorOptions));
   const sectionByThreadKeyRef = useRef(sectionByThreadKey);
+  const factoryThreadSection = (thread: EnvironmentThreadShell): SidebarSection => {
+    const configLoaded = serverConfigs.has(thread.environmentId);
+    return resolveSidebarThreadSection({
+      snoozed: configLoaded && effectiveSnoozed(thread, { now: snoozeNow }),
+      settled: configLoaded && thread.settledOverride === "settled",
+      pinned: thread.pinnedAt != null,
+    });
+  };
+  // Factory rows act through the same ref-read lookups as Home rows, so those cover them too.
+  const rowLookups = (() => {
+    if (!showingFactories || sidebarFactories.ownedThreads.size === 0) {
+      return { threadByKey, settledThreadKeys, snoozedThreadKeys };
+    }
+    const settled = new Set(settledThreadKeys);
+    const snoozed = new Set(snoozedThreadKeys);
+    for (const [key, thread] of sidebarFactories.ownedThreads) {
+      const section = factoryThreadSection(thread);
+      if (section === "settled") settled.add(key);
+      if (section === "snoozed") snoozed.add(key);
+    }
+    return {
+      threadByKey: new Map([...threadByKey, ...sidebarFactories.ownedThreads]),
+      settledThreadKeys: settled,
+      snoozedThreadKeys: snoozed,
+    };
+  })();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes committed list data to refs read by stable drag and sweep callbacks
   useLayoutEffect(() => {
     projectGroupsRef.current = projectGroups;
     orderedThreadKeysRef.current = orderedThreadKeys;
-    threadByKeyRef.current = threadByKey;
-    settledThreadKeysRef.current = settledThreadKeys;
-    snoozedThreadKeysRef.current = snoozedThreadKeys;
+    threadByKeyRef.current = rowLookups.threadByKey;
+    settledThreadKeysRef.current = rowLookups.settledThreadKeys;
+    snoozedThreadKeysRef.current = rowLookups.snoozedThreadKeys;
     sectionByThreadKeyRef.current = sectionByThreadKey;
   });
   const startActionSweep = useStableCallback(
@@ -3801,6 +3836,98 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     openCommandPalette({ open: "new-thread-in" });
   };
 
+  // Shared by the Home list's sortable rows and the Factories tab's rows.
+  const threadRowProps = (
+    thread: EnvironmentThreadShell,
+    section: SidebarSection,
+    // The tree row of the project folder or factory this row sits in.
+    folderRow?: string,
+  ): SidebarThreadRowProps => {
+    const threadKey = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+    const isCard = section === "active" || section === "pinned" || section === "working";
+    const outline = outlines.get(threadKey);
+    const draggedOutline =
+      dragState === null || isContextDrag ? undefined : groupOutlines.get(dragState.activeKey);
+    const rowVariant = outline
+      ? "outline"
+      : folderRow
+        ? folderRowsMultiline
+          ? "folder-multiline"
+          : "folder"
+        : isCard
+          ? "card"
+          : "slim";
+    return {
+      thread,
+      variant: rowVariant,
+      showsModelName: outline?.differences.model,
+      lastInGroup: outline?.members.at(-1) === thread,
+      followsGroupDrag: outline !== undefined && outline === draggedOutline,
+      dragInGroup:
+        dragState?.activeKey === threadKey && !isContextDrag
+          ? dragState.targetSection !== "settled" && dragState.targetGroup !== null
+          : null,
+      activeGroup: outline?.active,
+      layout: outline?.differences.layout ?? rowLayout,
+      navigationParent:
+        outline?.id ??
+        folderRow ??
+        (section === "working" || section === "snoozed" || section === "settled"
+          ? `shelf:${section}`
+          : undefined),
+      variantAction:
+        section === "snoozed" ? "unsnooze" : section === "settled" ? "unsettle" : "settle",
+      settlementSupported: serverConfigs.has(thread.environmentId),
+      snoozeSupported: serverConfigs.has(thread.environmentId),
+      pinningSupported: serverConfigs.has(thread.environmentId),
+      multiplePullRequestsSupported: serverConfigs.has(thread.environmentId),
+      isPinned: thread.pinnedAt != null,
+      dropVerb:
+        dragState?.activeKey === threadKey
+          ? resolveSidebarDropVerb(dragState.activeSection, dragTargetSection)
+          : null,
+      dragOverPinned: dragState?.activeKey === threadKey && dragTargetSection === "pinned",
+      sweepAction: actionSweep?.keys.has(threadKey) ? actionSweep.action : null,
+      snoozeWakeLabelText:
+        section === "snoozed" && !outline?.sharedWakeAt && thread.snoozedUntil != null
+          ? snoozeWakeLabel(thread.snoozedUntil, { now: new Date().toISOString() }, messages)
+          : null,
+      wokeAt: threadWokeAt(thread, { now: snoozeNow }),
+      isActive: routeRowThreadKey === threadKey,
+      revealRef: routeRowThreadKey === threadKey ? revealActiveRow : undefined,
+      isRouteThread: routeThreadKey === threadKey,
+      readOpensPullRequestsInRightPanel,
+      jumpLabel: showJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null,
+      environmentLabel: environmentLabelById.get(thread.environmentId) ?? null,
+      environmentMachine: environmentMachineById.get(thread.environmentId) ?? "server",
+      project: projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null,
+      projectIconFallbacks: projectIconFallbacksByKey.get(
+        `${thread.environmentId}:${thread.projectId}`,
+      ),
+      projectDisplayName:
+        projectDisplayNameByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null,
+      providerEntryByInstanceId:
+        providerEntriesByEnvironment.get(thread.environmentId) ?? EMPTY_PROVIDER_ENTRIES,
+      timestampFormat,
+      onThreadClick: handleThreadClickStable,
+      onThreadActivate: navigateToThread,
+      onStartRename: startThreadRename,
+      onRenameTitleChange: setRenamingTitle,
+      onCommitRename: commitThreadRename,
+      onCancelRename: cancelThreadRename,
+      isRenaming: renamingThreadKey === threadKey,
+      renamingTitle: renamingThreadKey === threadKey ? renamingTitle : "",
+      onContextMenu: handleThreadContextMenu,
+      onSettle: attemptSettleStable,
+      onActionSweepStart: startActionSweep,
+      onUnsettle: attemptUnsettle,
+      onSnooze: attemptSnooze,
+      onUnsnooze: attemptUnsnooze,
+      onUnpin: attemptUnpin,
+      onAcknowledgeWoke: acknowledgeWoke,
+      onFileDropThreads: handleThreadFileDrop,
+    };
+  };
   const newThreadShortcutLabel =
     shortcutLabelForCommand(keybindings, "chat.new") ??
     (canReuseCurrentProject ? shortcutLabelForCommand(keybindings, "chat.newLocal") : undefined);
@@ -3835,6 +3962,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               if (showRecentSearches) clearSearchHighlight();
             }}
           >
+            {sidebarFactories.showTabs ? (
+              <SidebarTabs
+                tab={sidebarFactories.tab}
+                homeAttention={sidebarFactories.homeAttention}
+                factoriesAttention={sidebarFactories.factoriesAttention}
+                onTabChange={sidebarFactories.selectTab}
+              />
+            ) : null}
+            {showingFactories ? null : (
             <SidebarThreadHeader
               hasProjects={projects.length > 0 || excludedIds.length > 0}
               projectScope={
@@ -3870,11 +4006,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               searchHighlight={searchHighlight}
               onClearSearch={clearThreadSearch}
             />
+            )}
           </SidebarGroup>
         }
       >
         <SidebarGroup className="flex-1" role="presentation">
-          {showRecentSearches ? (
+          {!showingFactories && showRecentSearches ? (
             <>
               <SidebarRecentSearches
                 queries={recentSearches}
@@ -3906,7 +4043,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               </div>
             </>
           ) : null}
-          {isSearchingThreads ? (
+          {showingFactories ? (
+            <SidebarFactoriesList
+              environments={sidebarFactories.environments}
+              ownedThreads={sidebarFactories.ownedThreads}
+              environmentLabelById={environmentLabelById}
+              projectByKey={projectByKey}
+              renderThread={(thread, factoryRow) => (
+                <StaticThreadRow
+                  key={threadShellKey(thread)}
+                  {...threadRowProps(thread, factoryThreadSection(thread), factoryRow)}
+                />
+              )}
+            />
+          ) : null}
+          {!showingFactories && isSearchingThreads ? (
             threadSearchResults.length > 0 ? (
               <DndContext
                 sensors={dndSensors}
@@ -3952,7 +4103,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             )
           ) : null}
           {/* A scope can hide every active thread; say so even when its project still has settled ones. */}
-          {showEmptyState ? (
+          {!showingFactories && showEmptyState ? (
             <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
               {projects.length === 0 ? (
                 <>
@@ -4005,7 +4156,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               )}
             </div>
           ) : null}
-          {showThreadList ? (
+          {!showingFactories && showThreadList ? (
             <DndContext
               sensors={dndSensors}
               autoScroll={isContextDrag ? false : SIDEBAR_AUTO_SCROLL}
@@ -4056,24 +4207,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     const renderThreadRow = (
                       thread: EnvironmentThreadShell,
                       section: SidebarSection,
-                      // The tree row of the project folder this row sits in.
                       folderRow?: string,
                     ) => {
                       const threadKey = scopedThreadKey(
                         scopeThreadRef(thread.environmentId, thread.id),
                       );
-                      const isCard =
-                        section === "active" || section === "pinned" || section === "working";
-                      const outline = outlines.get(threadKey);
-                      const rowVariant = outline
-                        ? "outline"
-                        : folderRow
-                          ? folderRowsMultiline
-                            ? "folder-multiline"
-                            : "folder"
-                          : isCard
-                            ? "card"
-                            : "slim";
                       return (
                         <MemoSortableThreadRow
                           key={threadKey}
