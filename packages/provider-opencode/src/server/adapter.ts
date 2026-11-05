@@ -1232,6 +1232,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
           mcpSession?.capabilities?.has("preview") === true,
         );
         const t3McpCapabilities = hasT3Mcp ? mcpSession.capabilities : undefined;
+        const factoryRole = hasT3Mcp ? mcpSession.factoryRole : undefined;
         if (hasT3Mcp) {
           yield* OpenCodeRuntime.runOpenCodeSdk("mcp.add", () =>
             client.mcp.add({
@@ -3769,6 +3770,7 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
                 agentFeedback: hasT3Mcp ? turn.agentFeedback : "off",
                 runtimePolicy: turn.runtimePolicy,
                 mcpCapabilities: t3McpCapabilities,
+                factoryRole,
               }),
             ]
               .filter(Boolean)
