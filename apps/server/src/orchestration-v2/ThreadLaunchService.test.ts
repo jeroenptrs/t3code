@@ -193,6 +193,8 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
       generateThreadTitle: () => Effect.succeed({ title: "Generated title" }),
       generateBranchName:
         options.generateBranchName ?? (() => Effect.succeed({ branch: "generated-branch" })),
+      generateDiffWalkthrough: () => Effect.die("unused"),
+      investigationRefusal: () => Effect.succeed(null),
     }),
     options.taskFolders ??
       layerTaskFoldersWithGit({
@@ -208,6 +210,9 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
       folderForThread: () => Effect.succeedNone,
       namedProjectsRoot: "/projects",
       createNamedProject: () => Effect.die("unused"),
+      homeRoot: Effect.succeed("/home"),
+      isInHomeFolder: () => Effect.succeed(false),
+      ensureHomeProject: Effect.die("unused"),
     }),
   );
   const layerLaunch = ThreadLaunch.layer.pipe(
