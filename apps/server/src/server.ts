@@ -323,6 +323,9 @@ import * as RelayClient from "@t3tools/shared/relayClient";
 import { makeTailscaleServeTailnetStore, manageTailscaleServe } from "@t3tools/tailscale";
 import * as ServerActivation from "./serverActivation.ts";
 import * as PullRequestAutoWalkthrough from "./orchestration-v2/PullRequestAutoWalkthrough.ts";
+import * as TriggerService from "./triggers/TriggerService.ts";
+import * as TriggerSources from "./triggers/TriggerSources.ts";
+import * as TriggerTemplateService from "./triggers/TriggerTemplateService.ts";
 
 // Escaped MCP handoff provenance can exceed find-my-way's 100-character segment default.
 const HTTP_ROUTER_CONFIG = {
@@ -912,6 +915,14 @@ const layerServerRestart = Layer.effect(
   }),
 );
 
+// Fork-only: one TriggerSources for the Jira and pull request reactors merged below; the trigger
+// service runs the scheduled tasks their events match. WebSocket `triggers.raise` uses it too.
+const layerTriggers = Layer.effectDiscard(
+  Effect.gen(function* () {
+    yield* (yield* TriggerService.TriggerService).start();
+  }),
+).pipe(Layer.provideMerge(TriggerService.layer), Layer.provideMerge(TriggerSources.layer));
+
 const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   AgentAwarenessRelay.layer,
   ProviderHostPathWatcher.layer.pipe(Layer.provide(layerDesktopTelemetryReceiver)),
@@ -1005,6 +1016,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     }),
   ),
 ).pipe(
+  Layer.provideMerge(layerTriggers),
   Layer.provideMerge(layerOrchestrationApplication),
   // One hub, which the feeders above and the workflow store inside the runtime publish to.
   Layer.provideMerge(MilestoneHub.layer),
@@ -1252,6 +1264,7 @@ const layerMakeRoutes = Layer.mergeAll(
   Layer.provide(layerDiffWalkthroughService),
   // Started over the WebSocket; shares the Jira services below.
   Layer.provide(layerJiraBreakdowns),
+    Layer.provide(TriggerTemplateService.layer),
   // The same instance the ingestion worker uses.
   Layer.provide(layerInsights),
     // Factories, shared by the WebSocket and /mcp.
