@@ -170,6 +170,8 @@ import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
+import * as TriggerTemplates from "./triggers/TriggerTemplateService.ts";
+import * as TriggerService from "./triggers/TriggerService.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
 import * as FeedbackStore from "./feedback/FeedbackStore.ts";
 import * as GuestShareService from "./guest/GuestShareService.ts";
@@ -2109,6 +2111,8 @@ export const layerWsRpc = (
       // The service's messages are built from its own attributes, so they are safe to send.
       const toWorkflowRequestError = (error: Workflows.WorkflowError) =>
         new WorkflowRequestError({ message: error.message });
+      const triggerTemplates = yield* TriggerTemplates.TriggerTemplateService;
+      const triggers = yield* TriggerService.TriggerService;
       const secretRequests = yield* SecretRequests.SecretRequests;
       const feedbackStore = yield* FeedbackStore.FeedbackStore;
       const guestShares = yield* GuestShareService.GuestShareService;
@@ -3276,6 +3280,10 @@ export const layerWsRpc = (
           Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
             Effect.andThen(scheduledTasks.getWebhookDelivery(input)),
           ),
+        [WS_METHODS.triggerTemplatesList]: (input) => triggerTemplates.list(input),
+        [WS_METHODS.triggerTemplatesSave]: (input) => triggerTemplates.save(input),
+        [WS_METHODS.triggerTemplatesDelete]: (input) => triggerTemplates.delete(input),
+        [WS_METHODS.triggersRaise]: (input) => triggers.raise(input.event),
         [WS_METHODS.serverProbe]: (_input) =>
           Effect.map(DateTime.now, (now) => ({ serverTime: DateTime.formatIso(now) })),
         [WS_METHODS.serverGetConfig]: (_input) =>
@@ -4963,6 +4971,7 @@ export const layer = Layer.unwrap(
     const home = yield* HomeService.HomeService;
     const fleet = yield* FleetService.FleetService;
     const fleetBroker = yield* FleetBroker.FleetBroker;
+    const triggerTemplates = yield* TriggerTemplates.TriggerTemplateService;
     const sql = yield* SqlClient.SqlClient;
     return HttpRouter.add(
       "GET",
@@ -5107,6 +5116,10 @@ export const layer = Layer.unwrap(
                 // Shared, so two clients pressing at once start one breakdown between them.
                 Layer.provide(
                   Layer.succeed(JiraBreakdownService.JiraBreakdownService, jiraBreakdowns),
+                ),
+                // Reads and writes one project's `.t3/triggers/` files, shared across clients.
+                Layer.provide(
+                  Layer.succeed(TriggerTemplates.TriggerTemplateService, triggerTemplates),
                 ),
                 // Shared with the ingestion worker, so a reset cursor drops its walk in progress.
                 Layer.provide(Layer.succeed(InsightsService.InsightsService, insights)),
