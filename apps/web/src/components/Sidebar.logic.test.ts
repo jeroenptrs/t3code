@@ -16,6 +16,7 @@ import {
   shouldCreateNewThreadInCurrentProject,
   resolveScopedNewThreadProjectRef,
   deleteSelectedThreadEntries,
+  withoutHomeThread,
   getFallbackThreadIdAfterDelete,
   pinOrderKeyBetween,
   resolveSidebarSweepKeys,
@@ -77,6 +78,27 @@ describe("deleteSelectedThreadEntries", () => {
       deletedThreadKeys: new Set(["one", "two", "three"]),
       firstFailure: null,
     });
+  });
+});
+
+describe("sidebar Home thread row", () => {
+  it("hides only the current Home thread, which has its own row", () => {
+    const environmentId = EnvironmentId.make("environment-primary");
+    const otherEnvironmentId = EnvironmentId.make("environment-remote");
+    const homeThreadId = ThreadId.make("home:current");
+    const current = makeThreadFixture({ id: homeThreadId, environmentId });
+    const older = makeThreadFixture({ id: ThreadId.make("home:older"), environmentId });
+    const sameIdElsewhere = makeThreadFixture({
+      id: homeThreadId,
+      environmentId: otherEnvironmentId,
+    });
+
+    expect(
+      withoutHomeThread([current, older, sameIdElsewhere], {
+        environmentId,
+        threadId: homeThreadId,
+      }).map((thread) => `${thread.environmentId}:${thread.id}`),
+    ).toEqual([`${environmentId}:home:older`, `${otherEnvironmentId}:${homeThreadId}`]);
   });
 });
 
