@@ -1014,6 +1014,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
     readonly deviceToolsAvailable?: boolean;
     readonly homeWidgetsAvailable?: boolean;
     readonly mcpCapabilities?: ReadonlySet<string> | undefined;
+    readonly factoryRole?: McpProviderSession.FactoryRoleInstructions | undefined;
     readonly subscriptionSharing?: boolean;
     readonly appContext?: ProviderAdapter.ProviderAdapterTurnInput["appContext"];
     /** Set only for a model that offers Cyber Access; custom models never do. */
@@ -1055,6 +1056,7 @@ export const buildCodexTurnStartParams = Effect.fn("CodexAdapter.buildCodexTurnS
               reasoningEffort: effort ?? undefined,
               agentFeedback: input.agentFeedback ?? "off",
               mcpCapabilities: input.mcpCapabilities,
+              factoryRole: input.factoryRole,
             },
             {
               browser: input.browserToolsAvailable ?? true,
@@ -9614,6 +9616,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 (flags) => flags.homeWidgets,
               ),
               mcpCapabilities: mcpSession?.capabilities,
+              factoryRole: mcpSession?.factoryRole,
               subscriptionSharing: adapterOptions.resolveRuntime !== undefined,
               ...(turnInput.appContext === undefined ? {} : { appContext: turnInput.appContext }),
               ...(configuredReasoningSummary === undefined ? {} : { configuredReasoningSummary }),
