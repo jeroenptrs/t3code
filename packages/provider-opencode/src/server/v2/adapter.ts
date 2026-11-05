@@ -6121,6 +6121,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         harness: "OpenCode",
         runtimePolicy: turnInput.runtimePolicy,
         mcpCapabilities: mcpAvailable ? mcpSession?.capabilities : undefined,
+        factoryRole: mcpAvailable ? mcpSession?.factoryRole : undefined,
       };
       const guidance = [
         t3OrchestrationSystemPrompt(
