@@ -3,7 +3,9 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { isHomeThreadId } from "@t3tools/contracts/home";
 import type { ComposerThreadDraftState, DraftThreadEnvMode } from "../composerDraftStore";
+import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 
 type ComposerModelSelectionState = Pick<
   ComposerThreadDraftState,
@@ -11,6 +13,10 @@ type ComposerModelSelectionState = Pick<
 >;
 
 interface ThreadContextLike {
+  /** A thread shell's id. */
+  id?: string;
+  /** A draft's thread id, set while its thread shell is not loaded yet. */
+  threadId?: string;
   environmentId: EnvironmentId;
   projectId: ProjectId;
 }
@@ -83,9 +89,45 @@ export function draftModelSelectionApplies(
   return !threadStarted || draft?.modelSelectionExplicit === true;
 }
 
+/**
+ * The project a new thread starts in when nothing else picks one: the first in
+ * order that is not Home's folder, which belongs to Home alone.
+ */
+export function defaultNewThreadProjectRef(
+  projects: ReadonlyArray<{
+    readonly environmentId: EnvironmentId;
+    readonly id: ProjectId;
+    readonly workspaceRoot: string;
+  }>,
+  home: {
+    readonly primaryEnvironmentId: EnvironmentId | null;
+    readonly homeWorkspaceRoot: string | null;
+  },
+): ScopedProjectRef | null {
+  const homeRoot =
+    home.homeWorkspaceRoot === null
+      ? ""
+      : normalizeProjectPathForComparison(home.homeWorkspaceRoot);
+  const project = projects.find(
+    (candidate) =>
+      homeRoot.length === 0 ||
+      candidate.environmentId !== home.primaryEnvironmentId ||
+      normalizeProjectPathForComparison(candidate.workspaceRoot) !== homeRoot,
+  );
+  return project ? scopeProjectRef(project.environmentId, project.id) : null;
+}
+
 export function resolveThreadActionProjectRef(
   context: ChatThreadActionContext,
 ): ScopedProjectRef | null {
+  // Home's folder belongs to Home alone, so a new thread from Home, or from a
+  // draft in Home's composer, uses the default project.
+  if (
+    isHomeThreadId(context.activeThread?.id ?? "") ||
+    isHomeThreadId(context.activeDraftThread?.threadId ?? "")
+  ) {
+    return context.defaultProjectRef;
+  }
   if (context.activeThread) {
     return scopeProjectRef(context.activeThread.environmentId, context.activeThread.projectId);
   }
