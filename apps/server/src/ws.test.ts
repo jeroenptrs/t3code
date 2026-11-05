@@ -46,7 +46,7 @@ import {
   RunId,
   type OrchestrationV2Command,
   WS_METHODS,
-  WsRpcGroup,
+  WsCoreRpcGroup,
   WsServerRefreshProvidersRpc,
   WsSubscribeServerConfigRpc,
   isListedThreadLineage,
@@ -145,6 +145,14 @@ import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as ManagedProjectFolders from "./project/ManagedProjectFolders.ts";
 import * as ThreadWorkspaceService from "./project/ThreadWorkspaceService.ts";
+import * as DiffWalkthroughService from "./diffWalkthrough/DiffWalkthroughService.ts";
+import * as FactoryService from "./factories/FactoryService.ts";
+import * as FactorySkillStore from "./factories/FactorySkillStore.ts";
+import * as InsightsService from "./insights/InsightsService.ts";
+import * as JiraBreakdownService from "./jira/JiraBreakdownService.ts";
+import * as JiraProposals from "./jira/JiraProposals.ts";
+import * as JiraService from "./jira/JiraService.ts";
+import * as JiraUserCredentials from "./jira/JiraUserCredentials.ts";
 import * as WorkspaceReadAccess from "./workspace/WorkspaceReadAccess.ts";
 import * as DiffWalkthroughRunService from "./diffWalkthrough/DiffWalkthroughRunService.ts";
 import * as DiffWalkthroughWriter from "./diffWalkthrough/DiffWalkthroughWriter.ts";
@@ -189,6 +197,8 @@ import * as ReviewService from "./review/ReviewService.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
+import * as TriggerService from "./triggers/TriggerService.ts";
+import * as TriggerTemplates from "./triggers/TriggerTemplateService.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
 import * as FeedbackStore from "./feedback/FeedbackStore.ts";
 import * as GuestShareService from "./guest/GuestShareService.ts";
@@ -1788,6 +1798,8 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
   Workflows.layerDisabled,
   Layer.mock(WorkflowRuntime.WorkflowDefinitions)({}),
+  Layer.mock(TriggerService.TriggerService)({}),
+  Layer.mock(TriggerTemplates.TriggerTemplateService)({}),
   Layer.mock(SecretRequests.SecretRequests)({}),
   Layer.mock(FeedbackStore.FeedbackStore)({}),
   Layer.mock(SecretResolver.SecretResolver)({}),
@@ -1872,6 +1884,19 @@ it.live.each([
         Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
         Layer.mock(ProviderRegistry.ProviderRegistry)({}),
         Layer.mock(UsageLimitSources.UsageLimitSources)({}),
+        Layer.mock(WorkspaceReadAccess.WorkspaceReadAccess)({}),
+        Layer.mock(DiffWalkthroughWriter.DiffWalkthroughWriter)({}),
+        Layer.mock(DiffWalkthroughRunService.DiffWalkthroughRunService)({}),
+        Layer.mock(TriggerService.TriggerService)({}),
+        Layer.mock(TriggerTemplates.TriggerTemplateService)({}),
+        Layer.mock(DiffWalkthroughService.DiffWalkthroughService)({}),
+        Layer.mock(FactoryService.FactoryService)({}),
+        Layer.mock(FactorySkillStore.FactorySkillStore)({}),
+        Layer.mock(InsightsService.InsightsService)({}),
+        Layer.mock(JiraBreakdownService.JiraBreakdownService)({}),
+        Layer.mock(JiraProposals.JiraProposals)({}),
+        Layer.mock(JiraService.JiraService)({}),
+        Layer.mock(JiraUserCredentials.JiraUserCredentials)({}),
         Layer.mock(ExternalLauncher.ExternalLauncher)({}),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({}),
         Layer.mock(DirectEndpoints.DirectEndpoints)({}),
@@ -2519,7 +2544,7 @@ it.effect("access changes made while the snapshot loads reach the client after i
       );
     const revokedElsewhere = AuthSessionId.make("revoked-elsewhere");
     const responses = yield* Queue.unbounded<AuthAccessStreamEvent>();
-    const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
+    const server = yield* RpcServer.makeNoSerialization(WsCoreRpcGroup, {
       ...WS_RPC_SERVER_OPTIONS,
       onFromServer: (response) =>
         response._tag === "Chunk"
@@ -2559,6 +2584,9 @@ it.effect("access changes made while the snapshot loads reach the client after i
               }),
               Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
               Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+              Layer.mock(WorkspaceReadAccess.WorkspaceReadAccess)({}),
+              Layer.mock(DiffWalkthroughWriter.DiffWalkthroughWriter)({}),
+              Layer.mock(DiffWalkthroughRunService.DiffWalkthroughRunService)({}),
               Layer.mock(EnvironmentAuth.EnvironmentAuth)({
                 listPairingLinks: () => Effect.succeed([]),
                 listConnectDevices: () => Effect.succeed([]),
@@ -3416,7 +3444,7 @@ it.effect(
           Layer.mock(ServerEnvironment.ServerEnvironment)({}),
           Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
         );
-        const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
+        const server = yield* RpcServer.makeNoSerialization(WsCoreRpcGroup, {
           ...WS_RPC_SERVER_OPTIONS,
           onFromServer: (response) =>
             response._tag === "Exit" ? Queue.offer(exits, response.exit._tag) : Effect.void,
@@ -3507,7 +3535,7 @@ it.effect(
           Layer.mock(ServerEnvironment.ServerEnvironment)({}),
           Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
         );
-        const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
+        const server = yield* RpcServer.makeNoSerialization(WsCoreRpcGroup, {
           ...WS_RPC_SERVER_OPTIONS,
           onFromServer: (response) =>
             response._tag === "Exit" ? Queue.offer(exits, response.exit._tag) : Effect.void,
@@ -3591,8 +3619,11 @@ it.effect("a git action that fails partway still refreshes the repository status
       Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
       Layer.mock(ServerEnvironment.ServerEnvironment)({}),
       Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+      Layer.mock(WorkspaceReadAccess.WorkspaceReadAccess)({}),
+      Layer.mock(DiffWalkthroughWriter.DiffWalkthroughWriter)({}),
+      Layer.mock(DiffWalkthroughRunService.DiffWalkthroughRunService)({}),
     );
-    const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
+    const server = yield* RpcServer.makeNoSerialization(WsCoreRpcGroup, {
       ...WS_RPC_SERVER_OPTIONS,
       onFromServer: (response) =>
         response._tag === "Exit" ? Queue.offer(exits, response.exit) : Effect.void,
@@ -4614,12 +4645,12 @@ const acpSessionTags = [
   WS_METHODS.serverDeleteAcpRegistrySession,
   WS_METHODS.serverPrepareAcpRegistryAgent,
 ] as const;
-const acpSessionRpcs = WsRpcGroup.omit(
-  ...[...WsRpcGroup.requests.keys()].filter(
+const acpSessionRpcs = WsCoreRpcGroup.omit(
+  ...[...WsCoreRpcGroup.requests.keys()].filter(
     (
       tag,
     ): tag is Exclude<
-      keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+      RpcGroup.Rpcs<typeof WsCoreRpcGroup>["_tag"],
       (typeof acpSessionTags)[number]
     > => !(acpSessionTags as ReadonlyArray<string>).includes(tag),
   ),
@@ -4828,6 +4859,9 @@ it.effect("ACP session RPCs list a thread missing its history and repair it on i
           Effect.sync(() => repaired.push({ threadId, workspaceRoot })).pipe(Effect.as(1)),
       }),
       Layer.succeed(SqlClient.SqlClient, sql),
+      Layer.mock(WorkspaceReadAccess.WorkspaceReadAccess)({}),
+      Layer.mock(DiffWalkthroughWriter.DiffWalkthroughWriter)({}),
+      Layer.mock(DiffWalkthroughRunService.DiffWalkthroughRunService)({}),
     );
     const services = AcpRegistrySessions.layer.pipe(Layer.provideMerge(dependencies));
     const client = yield* RpcTest.makeClient(acpSessionRpcs).pipe(
@@ -4933,12 +4967,12 @@ const workflowTags = [
   WS_METHODS.workflowsResume,
   WS_METHODS.workflowsCancel,
 ] as const;
-const workflowRpcs = WsRpcGroup.omit(
-  ...[...WsRpcGroup.requests.keys()].filter(
+const workflowRpcs = WsCoreRpcGroup.omit(
+  ...[...WsCoreRpcGroup.requests.keys()].filter(
     (
       tag,
     ): tag is Exclude<
-      keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+      RpcGroup.Rpcs<typeof WsCoreRpcGroup>["_tag"],
       (typeof workflowTags)[number]
     > => !(workflowTags as ReadonlyArray<string>).includes(tag),
   ),
@@ -4997,6 +5031,9 @@ const makeWorkflowClient = Effect.fn("test.makeWorkflowClient")(function* (
           { current: true, client: { label: "Pixel 9", deviceType: "mobile" } },
         ] as never),
     }),
+    Layer.mock(WorkspaceReadAccess.WorkspaceReadAccess)({}),
+    Layer.mock(DiffWalkthroughWriter.DiffWalkthroughWriter)({}),
+    Layer.mock(DiffWalkthroughRunService.DiffWalkthroughRunService)({}),
     Layer.mock(Workflows.Workflows)({
       get: (runId) =>
         runId === workflowRun.runId
