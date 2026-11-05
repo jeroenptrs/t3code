@@ -4,9 +4,12 @@ import {
   type OrchestrationV2ThreadProjection,
   type ThreadId,
 } from "@t3tools/contracts";
+import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
 
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -53,7 +56,21 @@ function delegatedCompletionRetryKey(
   return `${request.threadId}:${completion.parentRunId}:${completion.generation}:${completion.messageId}`;
 }
 
-export const layer = Layer.effectDiscard(
+/** The default never waits; the live layer is the worker that dispatches continuations. */
+export class ProviderContinuationService extends Context.Reference<{
+  /** Waits until no continuation for the thread is taken but uncommitted; false when none was. */
+  readonly awaitSettled: (threadId: ThreadId) => Effect.Effect<boolean>;
+}>("t3/orchestration-v2/ProviderContinuationService", {
+  defaultValue: () => ({ awaitSettled: () => Effect.succeed(false) }),
+}) {}
+
+interface InFlight {
+  readonly count: number;
+  readonly settled: Deferred.Deferred<void>;
+}
+
+export const layer = Layer.effect(
+  ProviderContinuationService,
   Effect.gen(function* () {
     const ids = yield* IdAllocator.IdAllocatorV2;
     const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
@@ -63,6 +80,33 @@ export const layer = Layer.effectDiscard(
     const retryAttempts = new Map<string, number>();
     const delayedRetryKeys = new Set<string>();
     const continuations = yield* KeyedLock.makeRunner<ThreadId>();
+    const inFlight = yield* Ref.make(new Map<ThreadId, InFlight>());
+
+    const begin = (threadId: ThreadId) =>
+      Deferred.make<void>().pipe(
+        Effect.flatMap((settled) =>
+          Ref.update(inFlight, (current) => {
+            const entry = current.get(threadId);
+            return new Map(current).set(
+              threadId,
+              entry === undefined ? { count: 1, settled } : { ...entry, count: entry.count + 1 },
+            );
+          }),
+        ),
+      );
+
+    const end = (threadId: ThreadId) =>
+      Ref.modify(inFlight, (current) => {
+        const entry = current.get(threadId);
+        if (entry === undefined) return [Effect.void, current] as const;
+        const updated = new Map(current);
+        if (entry.count > 1) {
+          updated.set(threadId, { ...entry, count: entry.count - 1 });
+          return [Effect.void, updated] as const;
+        }
+        updated.delete(threadId);
+        return [Deferred.succeed(entry.settled, undefined), updated] as const;
+      }).pipe(Effect.flatten);
 
     const nextRetryDelay = (key: string) => {
       const attempt = retryAttempts.get(key) ?? 0;
@@ -281,6 +325,8 @@ export const layer = Layer.effectDiscard(
     );
 
     yield* requests.take.pipe(
+      // A taken request counts as in flight until it dispatches, including while it waits its turn.
+      Effect.tap(({ request }) => begin(request.threadId)),
       Effect.flatMap(({ request, release }) =>
         dispatchContinuation(request).pipe(
           Effect.catchCause((cause) =>
@@ -320,7 +366,7 @@ export const layer = Layer.effectDiscard(
           // A dispatch can wait on its parent's lock, so only its own thread's later requests queue behind it.
           (handled) =>
             continuations
-              .run(request.threadId, handled)
+              .run(request.threadId, handled.pipe(Effect.ensuring(end(request.threadId))))
               .pipe(Effect.ensuring(Effect.sync(release))),
         ),
       ),
@@ -328,5 +374,16 @@ export const layer = Layer.effectDiscard(
       // Startup recovery ends by cancelling every unsettled provider start, including a wake's.
       forkParked,
     );
+
+    return {
+      awaitSettled: Effect.fn("ProviderContinuationService.awaitSettled")(function* (
+        threadId: ThreadId,
+      ) {
+        const entry = (yield* Ref.get(inFlight)).get(threadId);
+        if (entry === undefined) return false;
+        yield* Deferred.await(entry.settled);
+        return true;
+      }),
+    };
   }),
 );
