@@ -10,6 +10,7 @@ import {
   type EnvironmentId,
   type EnvironmentMachineKind,
   isThreadMoveMessage,
+  isHomeThreadId,
   type MessageId,
   type ScheduledTaskId,
   ThreadId,
@@ -694,7 +695,11 @@ function UserTimelineRow({
   const senderShellTitle = useQuietThreadShellSelector(folded ? senderRef : null, selectShellTitle);
   const senderTitle = senderShellTitle || row.message.linkedSender?.title.trim();
   const senderLabel =
-    senderTitle || gt({ context: "sender of a message from another agent" })`Agent`;
+    senderTitle ||
+    // Home's messages into another machine's threads come from a thread this machine lacks.
+    (senderRef !== null && isHomeThreadId(senderRef.threadId)
+      ? "Home"
+      : gt({ context: "sender of a message from another agent" })`Agent`);
   // Only an environment this client is connected to can open the sender's thread there.
   const linkedSenderEnvironmentId = row.message.linkedSender?.environmentId ?? null;
   const hasLinkedSenderEnvironment = useEnvironmentLabel(linkedSenderEnvironmentId) !== null;
