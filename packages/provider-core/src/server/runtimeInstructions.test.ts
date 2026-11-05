@@ -6,6 +6,22 @@ import {
 } from "./runtimeInstructions.ts";
 
 describe("buildRuntimeInstructions", () => {
+  it("appends a factory role's body only for a thread that runs as one", () => {
+    const factoryRole = {
+      factoryId: "factory:project-1:triage",
+      role: "foreman",
+      body: "Route every work item.\n",
+    };
+    const withRole = buildRuntimeInstructions({ harness: "Codex", factoryRole });
+    const without = buildRuntimeInstructions({ harness: "Codex" });
+
+    assert.isTrue(
+      withRole.endsWith(
+        '<factory_role factory="factory:project-1:triage" role="foreman">\nRoute every work item.\n</factory_role>',
+      ),
+    );
+    assert.notInclude(without, "<factory_role");
+  });
   it("lists a multi-folder thread's folders and leaves single-folder text unchanged", () => {
     const base = { runtimeMode: "full-access", interactionMode: "default" } as const;
     const single = buildRuntimeInstructions({ harness: "Codex" });
