@@ -5023,6 +5023,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           reasoningEffort: variant,
           runtimePolicy: turnInput.runtimePolicy,
           mcpCapabilities: mcpAvailable ? mcpSession?.capabilities : undefined,
+          factoryRole: mcpAvailable ? mcpSession?.factoryRole : undefined,
         }),
         t3OrchestrationSystemPrompt(
           mcpAvailable,

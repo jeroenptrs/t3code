@@ -2897,6 +2897,7 @@ export function makeClaudeQueryOptions(input: {
   readonly homeWidgetsAvailable?: boolean;
   /** The T3 MCP credential's capabilities; gates tool-specific runtime instructions. */
   readonly mcpCapabilities?: ReadonlySet<string>;
+  readonly factoryRole?: McpProviderSession.FactoryRoleInstructions;
   readonly tools?: ClaudeAgentSdkQueryTools;
   readonly allowedTools?: ReadonlyArray<string>;
   readonly disallowedTools?: ReadonlyArray<string>;
@@ -3070,6 +3071,7 @@ export function makeClaudeQueryOptions(input: {
           agentFeedback,
           runtimePolicy: { cwd: input.cwd, workspace: input.workspace },
           mcpCapabilities: input.mcpServers === undefined ? undefined : input.mcpCapabilities,
+          factoryRole: input.factoryRole,
         }) +
           (input.mcpServers?.[CLAUDE_T3_MCP_SERVER] === undefined
             ? ""
@@ -16126,6 +16128,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             ...(mcpSession?.capabilities === undefined
               ? {}
               : { mcpCapabilities: mcpSession.capabilities }),
+            ...(mcpSession?.factoryRole === undefined
+              ? {}
+              : { factoryRole: mcpSession.factoryRole }),
             permissionMode: queryPolicy.permissionMode,
             ...(queryPolicy.allowDangerouslySkipPermissions === undefined
               ? {}
