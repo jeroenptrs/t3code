@@ -38,6 +38,8 @@ import {
   triggerFilterDrafts,
   triggerFilterDraftsChanged,
   type TriggerFilterDraft,
+  triageDraft,
+  type TriageDraft,
 } from "@t3tools/client-runtime/scheduled-task-trigger";
 import { formatDateTimeTimestamp, formatTimeOfDay } from "../../timestampFormat";
 
@@ -212,6 +214,7 @@ export interface DraftState extends WebhookDedupeDraft {
   /** Event filters for the Jira, GitLab, and Slack modes; paths are fields of that source. */
   readonly triggerFilters: ReadonlyArray<TriggerFilterDraft>;
   readonly savedTriggerFilters: ReadonlyArray<TriggerFilterDraft>;
+  readonly triage: TriageDraft;
 }
 
 export const WEBHOOK_SIGNATURE_DEFAULTS = {
@@ -445,6 +448,7 @@ export function taskToDraft(task: ScheduledTask): DraftState {
     savedFilters: filters,
     triggerFilters,
     savedTriggerFilters: triggerFilters,
+    triage: triageDraft(task.triage),
   };
 }
 

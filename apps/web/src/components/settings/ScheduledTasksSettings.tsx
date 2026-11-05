@@ -115,7 +115,11 @@ import { useLinkedThreadOpen } from "../../state/linkedThreadView";
 import { useThreadTitle } from "../../state/threadTitles";
 import { threadReferenceRef } from "@t3tools/client-runtime/thread-origin";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { parseTriggerFilterDrafts } from "@t3tools/client-runtime/scheduled-task-trigger";
+import {
+  parseTriggerFilterDrafts,
+  parseTriageDraft,
+  triageDraft,
+} from "@t3tools/client-runtime/scheduled-task-trigger";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
 import { usePaginatedBranches, useThreadSearch } from "../../state/queries";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
@@ -205,6 +209,7 @@ import {
   TriggerFiltersField,
   TriggerPromptHint,
   WebhookFiltersField,
+  TriageField,
 } from "./scheduledTaskFields";
 import { TriggerTemplatesSection } from "./TriggerTemplatesSettings";
 
@@ -282,6 +287,7 @@ const EMPTY_DRAFT: DraftState = {
   savedFilters: [],
   triggerFilters: [],
   savedTriggerFilters: [],
+  triage: triageDraft(undefined),
 };
 
 const TASK_TEMPLATE_ICONS: Record<ScheduledTaskTemplate["id"], ReactNode> = {
@@ -952,8 +958,8 @@ function ScheduledTaskRow({
               task.nextRunAt,
               messages,
               locale,
-            )}{" "}
-            ·{" "}
+            )}
+            {task.triage === undefined ? "" : ` · Triage: ${task.triage.fallback}`} ·{" "}
             {task.blockedByPolicy !== undefined ? (
               task.blockedByPolicy
             ) : !task.enabled ? (
@@ -1791,6 +1797,11 @@ function ScheduledTaskEditorForm({
         reportFailure(error.title, error.description);
       return;
     }
+    const triage = parseTriageDraft(draft.triage);
+    if ("error" in triage) {
+      reportFailure("Triage label is required", triage.error);
+      return;
+    }
     if (
       schedule.type === "webhook" &&
       schedule.signature &&
@@ -1850,6 +1861,7 @@ function ScheduledTaskEditorForm({
       interactionMode: draft.interactionMode,
       ...(offersGateScripts ? { gateScript: draft.gateScript.trim() || null } : {}),
       creationSource: "web",
+      ...triage,
     };
     // Lock before React renders, and keep successful creates locked until the form closes.
     submissionPending.current = true;
@@ -2572,6 +2584,10 @@ function ScheduledTaskEditorForm({
               </p>
             </div>
           ) : null}
+          <TriageField
+            triage={draft.triage}
+            onChange={(triage) => setDraft((current) => ({ ...current, triage }))}
+          />
 
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0 space-y-1">
