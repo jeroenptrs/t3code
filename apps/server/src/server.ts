@@ -167,6 +167,7 @@ import * as DesktopBrowserChannel from "./preview/DesktopBrowserChannel.ts";
 import * as ServerBrowserStream from "./preview/ServerBrowserStream.ts";
 import * as PreviewBrowser from "./preview/PreviewBrowser.ts";
 import * as ProcessRunner from "./processRunner.ts";
+import * as FactoryService from "./factories/FactoryService.ts";
 import * as GitManager from "./git/GitManager.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as HomeWidgets from "./homeWidgets.ts";
@@ -1218,6 +1219,8 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(layerJiraBreakdowns),
     // The same instance the ingestion worker uses.
     Layer.provide(layerInsights),
+    // Factories, shared by the WebSocket and /mcp.
+    Layer.provide(FactoryService.layer),
     // One instance, so every client reads through the same Jira caches.
     Layer.provide(layerJiraService),
   )
