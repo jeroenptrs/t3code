@@ -35,6 +35,7 @@ import { filterSettingsSections, type SettingsSearchRow } from "./settings-searc
 import { usePaneRole } from "../../components/ui/Pane";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { openAccount } from "../layout/account-presentation";
+import { useFactoriesEntry } from "../factories/FactoriesScreen";
 
 export function SettingsRouteScreen() {
   const list = useSettingsListPlacement();
@@ -179,9 +180,30 @@ function SettingsList(props: { readonly connections: readonly SettingsListRow[] 
   const workspace = useWorkspaceTabControls();
   const query = useWorkspaceTabsSelector((state) => state.tabs.settings.query) ?? "";
   const overflowRows = useOverflowRows();
+  const factories = useFactoriesEntry();
   const indexSections = useSettingsIndexSections();
   const sections = filterSettingsSections(
-    [{ rows: overflowRows }, { title: gt`Connections`, rows: props.connections }, ...indexSections],
+    [
+      {
+        rows: [
+          ...overflowRows,
+          ...(factories.visible
+            ? [
+                {
+                  id: "SettingsFactories",
+                  icon: "hammer" as const,
+                  label: gt`Factories`,
+                  value: factories.attention > 0 ? `${factories.attention}` : undefined,
+                  valuePosition: "trailing" as const,
+                  target: "SettingsFactories" as const,
+                },
+              ]
+            : []),
+        ],
+      },
+      { title: gt`Connections`, rows: props.connections },
+      ...indexSections,
+    ],
     query,
     m,
   );
