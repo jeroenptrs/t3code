@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
-import { ScheduledTaskUpsertSchedule } from "./scheduledTask.ts";
+import { ScheduledTaskTriage, ScheduledTaskUpsertSchedule } from "./scheduledTask.ts";
 const decodeUpsertSchedule = Schema.decodeUnknownSync(ScheduledTaskUpsertSchedule);
 
 describe("ScheduledTaskSchedule", () => {
@@ -58,4 +58,18 @@ it("takes only one-level event fields on event schedules, and none on manual", (
     expect(acceptsEvent(type, [{ path: "event.issue.key", op: "exists" }])).toBe(false);
   }
   expect(decodeUpsertSchedule({ type: "manual", filters: [] })).toEqual({ type: "manual" });
+});
+
+describe("ScheduledTaskTriage", () => {
+  const decodeTriage = Schema.decodeUnknownSync(ScheduledTaskTriage);
+
+  it("requires a label only for the label fallback", () => {
+    expect(decodeTriage({ fallback: "ask" })).toEqual({ fallback: "ask" });
+    expect(decodeTriage({ fallback: "label", label: "needs-triage" })).toEqual({
+      fallback: "label",
+      label: "needs-triage",
+    });
+    expect(() => decodeTriage({ fallback: "label" })).toThrow(/triage label is required/);
+    expect(() => decodeTriage({ fallback: "label", label: "  " })).toThrow();
+  });
 });
