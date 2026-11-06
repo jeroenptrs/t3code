@@ -321,6 +321,7 @@ import * as PullRequestAutoWalkthrough from "./orchestration-v2/PullRequestAutoW
 import * as TriggerService from "./triggers/TriggerService.ts";
 import * as TriggerSources from "./triggers/TriggerSources.ts";
 import * as TriggerTemplateService from "./triggers/TriggerTemplateService.ts";
+import * as FactorySkillStore from "./factories/FactorySkillStore.ts";
 
 // Escaped MCP handoff provenance can exceed find-my-way's 100-character segment default.
 const HTTP_ROUTER_CONFIG = {
@@ -834,10 +835,11 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
       JiraBreakdownThreads.layer,
       FactorySkills.layer.pipe(
         Layer.provideMerge(
-      FactoryThreads.layer.pipe(
-        Layer.provide(Layer.merge(ProjectStore.layer, ProjectionStoreV2.layer)),
-      ),
-    ),
+          FactoryThreads.layer.pipe(
+            Layer.provide(FactorySkillStore.layer),
+            Layer.provide(Layer.merge(ProjectStore.layer, ProjectionStoreV2.layer)),
+          ),
+        ),
         Layer.provide(GitVcsDriver.layer),
       ),
     ),
@@ -1263,8 +1265,8 @@ const layerMakeRoutes = Layer.mergeAll(
     Layer.provide(Layer.merge(layerJiraBreakdowns, TriggerTemplateService.layer)),
     // The same instance the ingestion worker uses.
     Layer.provide(layerInsights),
-    // Factories, shared by the WebSocket and /mcp.
-    Layer.provide(FactoryService.layer),
+    // Factories and their skills, shared by the WebSocket and /mcp.
+    Layer.provide(FactoryService.layer.pipe(Layer.provideMerge(FactorySkillStore.layer))),
     // One instance, so every client reads through the same Jira caches.
     Layer.provide(layerJiraService),
   )
