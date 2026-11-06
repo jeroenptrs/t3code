@@ -823,17 +823,17 @@ function layerTest(input: {
         : { eventStreamsEnded: input.eventStreamsEnded }),
     }).pipe(
       Effect.map((adapter) =>
-          input.retired === undefined
-            ? adapter
-            : { ...adapter, retired: Deferred.await(input.retired) },
-        ),
+        input.retired === undefined
+          ? adapter
+          : { ...adapter, retired: Deferred.await(input.retired) },
+      ),
       Effect.flatMap((adapter) =>
         input.otherInstanceId === undefined
           ? Effect.succeed([adapter])
           : makeProviderAdapter(input.state, { instanceId: input.otherInstanceId }).pipe(
               Effect.map((other) => [adapter, other]),
+            ),
       ),
-    ),
       Effect.map(ProviderAdapterRegistry.layerFromAdapters),
     ),
   );
@@ -5376,6 +5376,7 @@ it.effect(
         factoryId: "factory:project-1:triage",
         role: "foreman",
         body,
+        skills: [],
       });
       const foremanRole = yield* Ref.make(role("Route every work item."));
       const effect = Effect.gen(function* () {
