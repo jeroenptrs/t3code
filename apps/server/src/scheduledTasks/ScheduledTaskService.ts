@@ -31,9 +31,13 @@ import {
   type TriggerEvent,
   type TriggerFilter,
   type TriggerFilterSourceKind,
-  type TriggerSourceKind,
+  TriggerWorkItemTarget,
+  WORK_ITEM_TEXT_MAX_LENGTH,
+  WORK_ITEM_TITLE_MAX_LENGTH,
+  type WorkItemTriggerSource,
   managedPolicyDeniedMessage,
   scheduledTaskEffectiveSendMode,
+  parseFactoryId,
   scheduledTaskThreadMode,
   managedRuntimeModeDenial,
 } from "@t3tools/contracts";
@@ -89,6 +93,7 @@ import {
   pollScopeKey,
 } from "./Schedule.ts";
 import * as ScheduledTaskPoller from "./ScheduledTaskPoller.ts";
+import * as WorkItemSink from "./WorkItemSink.ts";
 import {
   redactHeaders,
   redactQuery,
@@ -109,7 +114,12 @@ import { constantTimeEquals, verifyWebhookSignature } from "./webhookVerificatio
 import { withLocalTracing } from "@t3tools/shared/relayTracing";
 import { routineSpan } from "@t3tools/shared/observability";
 import { renderTriageInstructions, type TriageOrigin } from "../triggers/triageInstructions.ts";
-import { renderTriggerPrompt, triggerEventId } from "../triggers/triggerPrompt.ts";
+import {
+  renderTriggerEventText,
+  renderTriggerPrompt,
+  triggerEventId,
+  triggerEventTitle,
+} from "../triggers/triggerPrompt.ts";
 
 export const WEBHOOK_ROUTE_PREFIX = "/api/hooks";
 
@@ -268,6 +278,7 @@ const decodeScheduleJson = Schema.decodeUnknownEffect(
   Schema.fromJsonString(ScheduledTask.fields.schedule),
 );
 const decodeTriageJson = Schema.decodeUnknownEffect(Schema.fromJsonString(ScheduledTaskTriage));
+const decodeTargetJson = Schema.decodeUnknownEffect(Schema.fromJsonString(TriggerWorkItemTarget));
 const decodeWorkspaceStrategyJson = Schema.decodeUnknownEffect(
   Schema.fromJsonString(ScheduledTask.fields.workspaceStrategy),
 );
@@ -330,6 +341,7 @@ interface ScheduledTaskRow {
   readonly webhook_token_rotated_by_user_id: string | null;
   readonly webhook_token_rotated_at: string | null;
   readonly triage_json: string | null;
+  readonly fork_target_json: string | null;
   /** Resolved from auth_users by the list and get queries; absent elsewhere. */
   readonly created_by_user_name?: string | null;
   readonly webhook_token_rotated_by_user_name?: string | null;
@@ -581,6 +593,8 @@ const decodeRow = Effect.fnUntraced(
     const workspaceStrategy = yield* decodeWorkspaceStrategyJson(row.workspace_strategy_json);
     const modelSelection = yield* decodeModelSelectionJson(row.model_selection_json);
     const triage = row.triage_json === null ? null : yield* decodeTriageJson(row.triage_json);
+    const target =
+      row.fork_target_json === null ? null : yield* decodeTargetJson(row.fork_target_json);
     return yield* decodeTask({
       id: row.task_id,
       title: row.title,
@@ -612,6 +626,7 @@ const decodeRow = Effect.fnUntraced(
       ...(row.gate_script === null ? {} : { gateScript: row.gate_script }),
       ...(webhook === undefined ? {} : { webhook }),
       ...(triage === null ? {} : { triage }),
+      ...(target === null ? {} : { target }),
     });
   },
   (effect, row, _origin?) =>
@@ -697,6 +712,7 @@ export const layer = Layer.effect(
       },
     );
     const poller = yield* Effect.serviceOption(ScheduledTaskPoller.ScheduledTaskPoller);
+    const workItemSink = yield* Effect.serviceOption(WorkItemSink.WorkItemSink);
     const webhookPolicyOrganization = ManagedPolicy.deniedBy(managedPolicy, "webhookTasks");
     // Existing webhook tasks stay stored but report why they do not run.
     const webhookPolicyBlock =
@@ -776,6 +792,7 @@ export const layer = Layer.effect(
         webhook_token_rotated_by_user_id,
         webhook_token_rotated_at,
         triage_json,
+        fork_target_json,
         ${userName("created_by_user_id")} AS created_by_user_name,
         ${userName("webhook_token_rotated_by_user_id")} AS webhook_token_rotated_by_user_name
       FROM scheduled_tasks
@@ -829,6 +846,7 @@ export const layer = Layer.effect(
         webhook_token_rotated_by_user_id,
         webhook_token_rotated_at,
         triage_json,
+        fork_target_json,
         ${userName("created_by_user_id")} AS created_by_user_name,
         ${userName("webhook_token_rotated_by_user_id")} AS webhook_token_rotated_by_user_name
       FROM scheduled_tasks
@@ -941,7 +959,8 @@ export const layer = Layer.effect(
           webhook_token,
           webhook_secret,
           created_by_user_id,
-          triage_json
+          triage_json,
+          fork_target_json
         )
         SELECT
           ${task.id},
@@ -971,7 +990,8 @@ export const layer = Layer.effect(
           ${webhook.token},
           ${webhook.secret},
           ${createdByUserId},
-          ${task.triage === undefined ? null : JSON.stringify(task.triage)}
+          ${task.triage === undefined ? null : JSON.stringify(task.triage)},
+          ${task.target === undefined ? null : JSON.stringify(task.target)}
         WHERE ${requireExisting ? 0 : 1} = 1
            OR EXISTS (SELECT 1 FROM scheduled_tasks WHERE task_id = ${task.id})
         ON CONFLICT (task_id)
@@ -996,6 +1016,7 @@ export const layer = Layer.effect(
           interaction_mode = excluded.interaction_mode,
           gate_script = excluded.gate_script,
           triage_json = excluded.triage_json,
+          fork_target_json = excluded.fork_target_json,
           updated_at = excluded.updated_at,
           -- Keep a next_run_at that a finishing run moved during this save, unless
           -- another edit changed the schedule or enabled state meanwhile.
@@ -1532,6 +1553,37 @@ export const layer = Layer.effect(
       return result.success.code === 0 ? "passed" : "skipped";
     });
 
+    /** A work item trigger's run: the item, titled after the event, in place of a thread. */
+    const createWorkItem = Effect.fn("ScheduledTaskService.createWorkItem")(function* (
+      task: ScheduledTask,
+      target: TriggerWorkItemTarget,
+      run: {
+        readonly event: TriggerEvent;
+        readonly deliveryId?: string;
+        /** A webhook's filled-in prompt; otherwise the event's fields, or the prompt. */
+        readonly text?: string;
+      },
+    ) {
+      if (Option.isNone(workItemSink)) {
+        return yield* taskError("This server cannot create work items.", { taskId: task.id });
+      }
+      const text = run.text ?? (renderTriggerEventText(run.event) || task.prompt);
+      const source: WorkItemTriggerSource = {
+        kind: "trigger",
+        triggerId: task.id,
+        title: task.title,
+        event: run.event,
+        ...(run.deliveryId === undefined ? {} : { deliveryId: run.deliveryId }),
+        text: text.slice(0, WORK_ITEM_TEXT_MAX_LENGTH),
+      };
+      const title =
+        (triggerEventTitle(run.event) ?? task.title).slice(0, WORK_ITEM_TITLE_MAX_LENGTH).trim() ||
+        task.title.slice(0, WORK_ITEM_TITLE_MAX_LENGTH).trim();
+      yield* workItemSink.value
+        .create({ factoryId: target.factoryId, title, source })
+        .pipe(Effect.mapError((error) => taskError(error.message, { taskId: task.id })));
+    });
+
     const runTask = Effect.fn("ScheduledTaskService.runTask")(function* (
       task: ScheduledTask,
       trigger: "scheduled" | "manual" | "webhook" | "event",
@@ -1544,8 +1596,7 @@ export const layer = Layer.effect(
       event?: {
         readonly eventId: string;
         readonly prompt: string;
-        readonly source: TriggerSourceKind;
-        readonly type: string;
+        readonly event: TriggerEvent;
       },
     ) {
       // Read before reserving: nothing between the reservation and its release may fail.
@@ -1739,7 +1790,7 @@ export const layer = Layer.effect(
         const basePrompt = webhook?.prompt ?? event?.prompt ?? active.prompt;
         const triageOrigin: TriageOrigin =
           event !== undefined
-            ? { kind: "event", source: event.source, type: event.type }
+            ? { kind: "event", source: event.event.source, type: event.event.type }
             : webhook !== undefined
               ? { kind: "webhook" }
               : { kind: trigger === "scheduled" ? "schedule" : "manual" };
@@ -1795,47 +1846,65 @@ export const layer = Layer.effect(
             );
 
         // Capture defects and interrupts too so dispatch failures still reach markCompleted.
-        const dispatch =
-          boundThreadId === null
+        const dispatch: Exit.Exit<
+          { readonly threadId: ThreadId | null; readonly queued: boolean },
+          unknown
+        > =
+          active.target !== undefined
             ? yield* Effect.exit(
-                resolveWorkspaceStrategy(active.projectId, active.workspaceStrategy).pipe(
-                  Effect.flatMap((workspaceStrategy) =>
-                    threadLaunch.launch({
-                      commandId,
-                      projectId: active.projectId,
-                      title: active.title,
-                      titleRenamed: true,
-                      modelSelection: active.modelSelection,
-                      runtimeMode: active.runtimeMode,
-                      interactionMode: active.interactionMode,
-                      workspaceStrategy,
-                      initialMessage: {
-                        messageId,
-                        scheduledTaskId: active.id,
-                        text: prompt,
-                        attachments: [],
-                      },
-                      createdBy: active.createdBy,
-                      creationSource: active.creationSource,
-                    }),
-                  ),
-                  Effect.map((launched) => launched.threadId),
-                  Effect.tap((threadId) =>
-                    threadMode === "new_thread" ? Effect.void : bindThread(active, threadId),
-                  ),
-                  Effect.map((threadId) => ({ threadId, queued: false })),
-                ),
+                createWorkItem(active, active.target, {
+                  // A webhook delivery or a run with no event creates the item for a manual event.
+                  event: event?.event ?? {
+                    source: "manual",
+                    type: "manual",
+                    occurredAt: startedAtIso,
+                    payload: { type: "manual" },
+                  },
+                  ...(webhook === undefined
+                    ? {}
+                    : { deliveryId: webhook.deliveryId, text: webhook.prompt }),
+                }).pipe(Effect.as({ threadId: null, queued: false })),
               )
-            : yield* Effect.exit(
-                // The stored selection only seeds fresh threads. A bound run
-                // follows the thread's current provider, so it passes none.
-                sendBound(boundThreadId, active.projectId, 2).pipe(
-                  Effect.map((sent) => ({
-                    threadId: boundThreadId,
-                    queued: sent.delivery === "queued",
-                  })),
-                ),
-              );
+            : boundThreadId === null
+              ? yield* Effect.exit(
+                  resolveWorkspaceStrategy(active.projectId, active.workspaceStrategy).pipe(
+                    Effect.flatMap((workspaceStrategy) =>
+                      threadLaunch.launch({
+                        commandId,
+                        projectId: active.projectId,
+                        title: active.title,
+                        titleRenamed: true,
+                        modelSelection: active.modelSelection,
+                        runtimeMode: active.runtimeMode,
+                        interactionMode: active.interactionMode,
+                        workspaceStrategy,
+                        initialMessage: {
+                          messageId,
+                          scheduledTaskId: active.id,
+                          text: prompt,
+                          attachments: [],
+                        },
+                        createdBy: active.createdBy,
+                        creationSource: active.creationSource,
+                      }),
+                    ),
+                    Effect.map((launched) => launched.threadId),
+                    Effect.tap((threadId) =>
+                      threadMode === "new_thread" ? Effect.void : bindThread(active, threadId),
+                    ),
+                    Effect.map((threadId) => ({ threadId, queued: false })),
+                  ),
+                )
+              : yield* Effect.exit(
+                  // The stored selection only seeds fresh threads. A bound run
+                  // follows the thread's current provider, so it passes none.
+                  sendBound(boundThreadId, active.projectId, 2).pipe(
+                    Effect.map((sent) => ({
+                      threadId: boundThreadId,
+                      queued: sent.delivery === "queued",
+                    })),
+                  ),
+                );
 
         // A lost reply can hide a committed command. Check on the writer so a reader
         // failure cannot strand an immediate delivery's replay key without a retry window.
@@ -2425,7 +2494,22 @@ export const layer = Layer.effect(
       if (enabled && input.schedule.type === "webhook" && webhookPolicyBlock !== undefined) {
         return yield* taskError(webhookPolicyBlock, { taskId: id });
       }
-      const threadMode = resolveThreadMode(input, existingTask ?? initial);
+      // Omitted keeps the stored target, so clients that predate it can re-save a task.
+      const target =
+        input.target === undefined ? existingTask?.target : (input.target ?? undefined);
+      if (
+        target !== undefined &&
+        (target.projectId !== input.projectId ||
+          parseFactoryId(target.factoryId)?.projectId !== input.projectId)
+      ) {
+        return yield* taskError("A work item trigger's factory must be in the trigger's project.", {
+          taskId: id,
+        });
+      }
+      // A work item trigger runs no thread, so its thread fields stay as stored.
+      const threadFields = target !== undefined && existingTask !== null ? existingTask : input;
+      const threadMode =
+        target === undefined ? resolveThreadMode(input, existingTask ?? initial) : "new_thread";
       const keptThreadId =
         input.threadId ?? (input.unbindThread === true ? null : (existingTask?.threadId ?? null));
       // A bound thread belongs to its project, so moving the task leaves it for a new one.
@@ -2439,7 +2523,7 @@ export const layer = Layer.effect(
       // thread runs in that thread's mode, which the orchestrator checks instead. Checked before
       // the save consumes a webhook secret.
       const modeDenial =
-        enabled && threadId === null
+        enabled && threadId === null && target === undefined
           ? managedRuntimeModeDenial(managedPolicy.summary, input.runtimeMode)
           : undefined;
       if (modeDenial !== undefined) return yield* taskError(modeDenial, { taskId: id });
@@ -2549,10 +2633,10 @@ export const layer = Layer.effect(
         threadMode,
         // Omitted keeps the stored mode, so clients and tools that predate it keep it on re-save.
         sendMode: input.sendMode ?? existingTask?.sendMode ?? "queue",
-        workspaceStrategy: input.workspaceStrategy,
-        modelSelection: input.modelSelection,
-        runtimeMode: input.runtimeMode,
-        interactionMode: input.interactionMode,
+        workspaceStrategy: threadFields.workspaceStrategy,
+        modelSelection: threadFields.modelSelection,
+        runtimeMode: threadFields.runtimeMode,
+        interactionMode: threadFields.interactionMode,
         createdBy: existingTask?.createdBy ?? initial?.createdBy ?? input.createdBy ?? "user",
         creationSource: input.creationSource ?? "web",
         ...(createdFrom === undefined ? {} : { createdFrom }),
@@ -2561,8 +2645,8 @@ export const layer = Layer.effect(
         nextRunAt: seedsPoll({ enabled: input.enabled, schedule }, existingTask)
           ? iso(now)
           : scheduleUnchanged
-          ? existingTask.nextRunAt
-          : nextRunAt({ enabled, schedule }, now),
+            ? existingTask.nextRunAt
+            : nextRunAt({ enabled, schedule }, now),
         lastRunAt: existingTask?.lastRunAt ?? null,
         lastRunStatus: existingTask?.lastRunStatus ?? "never",
         lastRunError: existingTask?.lastRunError ?? null,
@@ -2571,6 +2655,7 @@ export const layer = Layer.effect(
         runCount: existingTask?.runCount ?? 0,
         ...(gateScript == null ? {} : { gateScript }),
         ...(triage == null ? {} : { triage }),
+        ...(target === undefined ? {} : { target }),
       };
       yield* saveTask(
         task,
@@ -2601,7 +2686,7 @@ export const layer = Layer.effect(
         return yield* taskError(webhookPolicyBlock, { taskId: input.id });
       }
       const modeDenial =
-        input.enabled && existing.threadId === null
+        input.enabled && existing.threadId === null && existing.target === undefined
           ? managedRuntimeModeDenial(managedPolicy.summary, existing.runtimeMode)
           : undefined;
       if (modeDenial !== undefined) {
@@ -3816,7 +3901,11 @@ export const layer = Layer.effect(
         Effect.mapError((cause) => taskError("Could not generate frame id.", { cause })),
       );
       const rendered = renderTriggerPrompt(task.prompt, event, frameId);
-      if (rendered.prompt.trim().length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS) {
+      // A work item trigger sends the event, not its prompt.
+      if (
+        task.target === undefined &&
+        rendered.prompt.trim().length > PROVIDER_SEND_TURN_MAX_INPUT_CHARS
+      ) {
         return yield* taskError(PROMPT_TOO_LONG, { taskId: task.id });
       }
       // Events for one task run one at a time, so a burst queues instead of failing as busy.
@@ -3824,8 +3913,7 @@ export const layer = Layer.effect(
       return yield* runTask(task, "event", undefined, undefined, {
         eventId: triggerEventId(event),
         prompt: rendered.prompt,
-        source: event.source,
-        type: event.type,
+        event,
       }).pipe(
         permit.withPermits(1),
         Effect.mapError((cause) =>
