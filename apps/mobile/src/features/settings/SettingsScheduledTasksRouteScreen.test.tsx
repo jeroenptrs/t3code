@@ -148,6 +148,13 @@ vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => mocks.ups
 vi.mock("../../state/queries", () => ({
   usePaginatedBranches: () => ({ refs: [], data: null, error: null }),
 }));
+// Fork: the trigger form also reads factories, Jira, source control, and templates.
+vi.mock("../../state/factories", () => ({ connectedFactoryListsAtom: Atom.make([]) }));
+vi.mock("../../state/jira", () => ({ jiraEnvironment: { capabilities: () => null } }));
+vi.mock("../../state/sourceControl", () => ({
+  sourceControlEnvironment: { discovery: () => null },
+}));
+vi.mock("./ScheduledTaskTemplates", () => ({ ScheduledTaskTemplates: () => null }));
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { editDraft } from "./scheduledTaskDraft";
@@ -221,7 +228,7 @@ function button(label: string) {
 describe("scheduled task batched edits", () => {
   it("submits the selected interval when saved before React commits", async () => {
     await act(async () => {
-      button("Interval").click();
+      button("Select Interval").click();
       button("Save changes").click();
     });
     expect(mocks.alert).not.toHaveBeenCalled();
