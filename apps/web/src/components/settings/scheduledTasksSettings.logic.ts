@@ -1,6 +1,11 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { EnvironmentId, ScheduledTaskId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import {
+  EnvironmentId,
+  ScheduledTaskId,
+  type ProjectId,
+  type FactoryId,
+} from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { RuntimeMode, ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
 import {
@@ -10,11 +15,11 @@ import {
   type ScheduledTask,
   type ScheduledTaskSchedule,
   type ScheduledTaskThreadMode,
-  type ScheduledTaskSendMode,
   type ScheduledTaskUpsertSchedule,
   type ScheduledTaskTimeSchedule,
   DEFAULT_POLL_INTERVAL_MS,
   MIN_POLL_INTERVAL_MS,
+  type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts/scheduledTask";
 import {
   parseMaxDeliveryAge,
@@ -31,6 +36,7 @@ import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-ti
 import { weekdayShortLabel as sharedWeekdayShortLabel } from "@t3tools/client-runtime/weekday-label";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import type { TriggerFilterSourceKind, Trigger } from "@t3tools/contracts/trigger";
+import { parseFactoryId } from "@t3tools/contracts/factories";
 import { type M, mSource, getLocale, msg, type Msg, plural, part } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -199,8 +205,22 @@ export function timeScheduleLabel(
     : resolve(msg`${{ days }} at ${{ time }} ${{ zone }}`);
 }
 
-/** One line per trigger: its source, then what it filters on, such as "Jira · Status equals Done". */
+/**
+ * One line per trigger: its source, then what it filters on, such as "Jira · Status equals Done",
+ * and the factory a work item trigger feeds.
+ */
 export function triggerSummary(
+  trigger: Pick<Trigger, "source" | "filters"> & { readonly target?: Trigger["target"] },
+  timeZone?: string,
+  runAt?: string | null,
+): string {
+  const summary = triggerSourceSummary(trigger, timeZone, runAt);
+  const { target } = trigger;
+  if (target?.type !== "work_item") return summary;
+  return `${summary} → ${parseFactoryId(target.factoryId)?.name ?? target.factoryId}`;
+}
+
+function triggerSourceSummary(
   trigger: Pick<Trigger, "source" | "filters">,
   timestampFormat: TimestampFormat = "locale",
   timeZone?: string,
@@ -276,7 +296,8 @@ export interface DraftState extends WebhookDedupeDraft {
   /** The thread the form opened with, so a save can tell a cleared destination from an unbound one. */
   readonly savedThreadId: string;
   readonly threadMode: ScheduledTaskThreadMode;
-  readonly sendMode: ScheduledTaskSendMode;
+  /** A factory the trigger creates work items in; empty for a thread target. */
+  readonly factoryId: string;
   readonly workspaceMode: WorkspaceMode;
   readonly baseRef: string;
   readonly startFromOrigin: boolean;
@@ -581,6 +602,21 @@ function workspaceDraft(strategy: ScheduledTask["workspaceStrategy"]) {
   } satisfies Partial<DraftState>;
 }
 
+/**
+ * The save's target: a work item target for a chosen factory, null to turn a stored one back into
+ * a thread target, and nothing otherwise, so servers that predate targets accept the save.
+ */
+export function targetFromDraft(
+  draft: Pick<DraftState, "factoryId">,
+  projectId: ProjectId,
+  stored: Pick<ScheduledTask, "target"> | null,
+): Pick<ScheduledTaskUpsertInput, "target"> {
+  if (draft.factoryId) {
+    return { target: { type: "work_item", projectId, factoryId: draft.factoryId as FactoryId } };
+  }
+  return stored?.target === undefined ? {} : { target: null };
+}
+
 export function taskToDraft(task: ScheduledTask): DraftState {
   const schedule = task.schedule;
   const filters = webhookFilterDrafts(schedule.type === "webhook" ? schedule.filters : undefined);
@@ -615,7 +651,7 @@ export function taskToDraft(task: ScheduledTask): DraftState {
     threadId: task.threadId ?? "",
     savedThreadId: task.threadId ?? "",
     threadMode: scheduledTaskThreadMode(task),
-    sendMode: task.sendMode,
+    factoryId: task.target?.factoryId ?? "",
     ...workspaceDraft(task.workspaceStrategy),
     modelSelection: task.modelSelection,
     runtimeMode: task.runtimeMode,
