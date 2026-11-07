@@ -52,6 +52,7 @@ import {
 } from "@t3tools/contracts/scheduledTask";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { type TriggerFilterSourceKind, scheduledTaskTrigger } from "@t3tools/contracts/trigger";
+import { type FactorySummary, parseFactoryId } from "@t3tools/contracts/factories";
 import {
   parseWebhookFilterDrafts,
   webhookFilterDraftsChanged,
@@ -125,7 +126,11 @@ import {
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
 import { usePaginatedBranches, useThreadSearch } from "../../state/queries";
 import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/query";
-import { providersIgnoringCheckedAtAtom, serverEnvironment } from "../../state/server";
+import {
+  providersIgnoringCheckedAtAtom,
+  serverEnvironment,
+  EMPTY_SERVER_PROVIDERS,
+} from "../../state/server";
 import { threadFamilies } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { WorktreeBaseBranchPicker } from "../WorktreeBaseBranchPicker";
@@ -170,6 +175,7 @@ import {
   triggerSummary,
   JIRA_QUERY_DRAFT_DEFAULTS,
   GITLAB_PROJECTS_DRAFT_DEFAULTS,
+  targetFromDraft,
 } from "./scheduledTasksSettings.logic";
 import { Label } from "../ui/label";
 import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuSeparator } from "../ui/menu";
@@ -223,6 +229,7 @@ import {
 import { TriggerTemplatesSection } from "./TriggerTemplatesSettings";
 import { JiraQueryTriggerFields } from "./JiraQueryTriggerFields";
 import { GitLabProjectsTriggerFields } from "./GitLabProjectsTriggerFields";
+import { useFactoryEnvironments } from "../../state/factories";
 
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 const WEEKDAY_SHORT = [
@@ -277,7 +284,7 @@ const EMPTY_DRAFT: DraftState = {
   projectId: "",
   threadId: "",
   threadMode: "new_thread",
-  sendMode: "queue",
+  factoryId: "",
   workspaceMode: "worktree",
   baseRef: "",
   startFromOrigin: true,
@@ -1467,6 +1474,8 @@ function useScheduledTaskThreadTitle(
   );
 }
 
+const WORK_ITEM_DESTINATION = "work_item";
+
 function ScheduledTaskDestination({
   environmentId,
   projectId,
@@ -1475,6 +1484,9 @@ function ScheduledTaskDestination({
   disabled,
   onSelect,
   onThreadModeChange,
+  factories,
+  factoryId,
+  onFactoryChange,
 }: {
   readonly environmentId: EnvironmentId;
   readonly projectId: string;
@@ -1484,6 +1496,11 @@ function ScheduledTaskDestination({
   readonly onSelect: (threadId: ThreadId) => void;
   /** Absent on servers that predate thread modes. */
   readonly onThreadModeChange: ((mode: ScheduledTaskThreadMode) => void) | undefined;
+  /** The chosen project's factories. */
+  readonly factories: ReadonlyArray<FactorySummary>;
+  /** Empty for a thread destination. */
+  readonly factoryId: string;
+  readonly onFactoryChange: (factoryId: string) => void;
 }) {
   const messages = useMessages();
   const gt = useGT();
@@ -1527,15 +1544,28 @@ function ScheduledTaskDestination({
         : threadMode === "continue"
           ? gt`Each run continues this conversation, in its workspace and with its current model.`
           : gt`Each run starts a fresh session in this thread, without earlier runs' context.`;
+  const workItem = factoryId !== "";
+  const factory = factories.find((entry) => entry.id === factoryId);
+  const factoryName = factory?.name ?? parseFactoryId(factoryId)?.name ?? factoryId;
+  const firstFactory = factories[0];
   return (
     <Field label={gt`Destination`} htmlFor="scheduled-task-destination">
       {onThreadModeChange ? (
         <Select
-          value={threadMode}
-          onValueChange={(value) => onThreadModeChange(value as ScheduledTaskThreadMode)}
+          value={workItem ? WORK_ITEM_DESTINATION : threadMode}
+          onValueChange={(value) => {
+            if (value === WORK_ITEM_DESTINATION) {
+              if (firstFactory) onFactoryChange(firstFactory.id);
+              return;
+            }
+            onFactoryChange("");
+            onThreadModeChange(value as ScheduledTaskThreadMode);
+          }}
         >
           <SelectTrigger size="sm" id="scheduled-task-destination">
-            <SelectValue>{messages(THREAD_MODE_LABELS[threadMode])}</SelectValue>
+            <SelectValue>
+              {workItem ? gt`Work item in factory` : messages(THREAD_MODE_LABELS[threadMode])}
+            </SelectValue>
           </SelectTrigger>
           <SelectPopup>
             {(Object.keys(THREAD_MODE_LABELS) as ScheduledTaskThreadMode[]).map((mode) => (
@@ -1543,9 +1573,38 @@ function ScheduledTaskDestination({
                 {messages(THREAD_MODE_LABELS[mode])}
               </SelectItem>
             ))}
+            {firstFactory || workItem ? (
+              <SelectItem value={WORK_ITEM_DESTINATION}>Work item in factory</SelectItem>
+            ) : null}
           </SelectPopup>
         </Select>
       ) : null}
+      {workItem ? (
+        <>
+          <Select
+            value={factoryId}
+            onValueChange={(value) => {
+              if (value) onFactoryChange(value);
+            }}
+          >
+            <SelectTrigger size="sm" aria-label="Factory">
+              <SelectValue>{factoryName}</SelectValue>
+            </SelectTrigger>
+            <SelectPopup>
+              {factories.map((entry) => (
+                <SelectItem key={entry.id} value={entry.id}>
+                  {entry.name}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+          <p className="text-sm text-muted-foreground">
+            Each run adds a work item to this factory. Its Foreman picks the thread, workspace, and
+            model.
+          </p>
+        </>
+      ) : (
+        <>
       {threadMode !== "new_thread" ? (
         <Combobox
           items={items}
@@ -1572,7 +1631,10 @@ function ScheduledTaskDestination({
             className="w-full justify-between"
           >
             <MessageSquareIcon className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 truncate text-left" dir={textDirection(currentLabel)}>
+                <span
+                  className="min-w-0 flex-1 truncate text-left"
+                  dir={textDirection(currentLabel)}
+                >
               {currentLabel}
             </span>
             <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
@@ -1607,6 +1669,8 @@ function ScheduledTaskDestination({
           </p>
         ) : null}
       </div>
+        </>
+      )}
     </Field>
   );
 }
@@ -1716,6 +1780,11 @@ function ScheduledTaskEditorForm({
     selectedProject !== undefined &&
     automaticBaseRefs.data === null &&
     automaticBaseRefs.error === null;
+  const projectFactories = (
+    useFactoryEnvironments().find((entry) => entry.environmentId === environmentId)?.factories ?? []
+  ).filter((factory) => factory.projectId === selectedProjectId);
+  // The Foreman's role binding decides a work item's thread, workspace, and model.
+  const workItemTarget = draft.factoryId !== "";
   const instanceEntries = providerInstanceEntriesFor(
     providers,
     settings,
@@ -1843,7 +1912,11 @@ function ScheduledTaskEditorForm({
       );
       return;
     }
-    if (draft.workspaceMode === "existing_worktree" && !draft.existingWorktreePath.trim()) {
+    if (
+      !workItemTarget &&
+      draft.workspaceMode === "existing_worktree" &&
+      !draft.existingWorktreePath.trim()
+    ) {
       reportFailure(gt`Checkout path is required`, gt`Enter the path of the checkout to run in.`);
       return;
     }
@@ -1880,6 +1953,7 @@ function ScheduledTaskEditorForm({
       ...(offersGateScripts ? { gateScript: draft.gateScript.trim() || null } : {}),
       creationSource: "web",
       ...triage,
+      ...targetFromDraft(draft, selectedProjectId as ProjectId, task),
     };
     // Lock before React renders, and keep successful creates locked until the form closes.
     submissionPending.current = true;
@@ -2464,9 +2538,13 @@ function ScheduledTaskEditorForm({
                     }))
                 : undefined
             }
+            factories={projectFactories}
+            factoryId={draft.factoryId}
+            onFactoryChange={(factoryId) => setDraft((current) => ({ ...current, factoryId }))}
           />
 
-          {draft.threadMode === "continue" &&
+          {!workItemTarget &&
+          draft.threadMode === "continue" &&
           environment?.serverConfig?.environment.capabilities.scheduledTaskSendMode === true ? (
             <Field
               label={gt({ context: "how a scheduled task sends its prompt" })`Delivery`}
@@ -2506,7 +2584,11 @@ function ScheduledTaskEditorForm({
               <Select
                 value={selectedProjectId}
                 onValueChange={(projectId) =>
-                  setDraft((current) => changeDraftProject(current, projectId ?? "", session.task))
+                  // A factory belongs to its project.
+                  setDraft((current) => ({
+                    ...changeDraftProject(current, projectId ?? "", session.task),
+                    factoryId: "",
+                  }))
                 }
               >
                 <SelectTrigger size="sm" id="scheduled-task-project">
@@ -2542,6 +2624,7 @@ function ScheduledTaskEditorForm({
               </Select>
             </Field>
 
+            {workItemTarget ? null : (
             <Field label={gt`Workspace`} htmlFor="scheduled-task-workspace">
               <Select
                 value={draft.workspaceMode}
@@ -2550,7 +2633,9 @@ function ScheduledTaskEditorForm({
                 }
               >
                 <SelectTrigger size="sm" id="scheduled-task-workspace">
-                  <SelectValue>{messages(WORKSPACE_MODE_LABELS[draft.workspaceMode])}</SelectValue>
+                    <SelectValue>
+                      {messages(WORKSPACE_MODE_LABELS[draft.workspaceMode])}
+                    </SelectValue>
                 </SelectTrigger>
                 <SelectPopup>
                   <SelectItem value="worktree">
@@ -2565,9 +2650,10 @@ function ScheduledTaskEditorForm({
                 </SelectPopup>
               </Select>
             </Field>
+            )}
           </div>
 
-          {draft.workspaceMode === "worktree" ? (
+          {!workItemTarget && draft.workspaceMode === "worktree" ? (
             <Field label={gt`Base branch`} htmlFor="scheduled-task-base-ref">
               <WorktreeBaseBranchPicker
                 key={`${environmentId}:${selectedProjectId}`}
@@ -2584,7 +2670,7 @@ function ScheduledTaskEditorForm({
               />
             </Field>
           ) : null}
-          {draft.workspaceMode === "existing_worktree" ? (
+          {!workItemTarget && draft.workspaceMode === "existing_worktree" ? (
             <Field label={gt`Checkout path`} htmlFor="scheduled-task-checkout">
               <Input
                 id="scheduled-task-checkout"
@@ -2604,6 +2690,7 @@ function ScheduledTaskEditorForm({
             </Field>
           ) : null}
 
+          {workItemTarget ? null : (
           <Field label={gt`Model`}>
             <div className="flex flex-wrap items-center gap-1.5">
               <ProviderModelPicker
@@ -2616,10 +2703,13 @@ function ScheduledTaskEditorForm({
                 instanceEntries={instanceEntries}
                 modelOptionsByInstance={modelOptionsByInstance}
                 isComposerOwned={false}
-                triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                 settingLabel={gt`Model`}
+                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
                 onInstanceModelChange={(instanceId, model) => {
-                  if (instanceId === activeSelection?.instanceId && model === activeSelection.model)
+                    if (
+                      instanceId === activeSelection?.instanceId &&
+                      model === activeSelection.model
+                    )
                     return;
                   setDraft((current) => ({
                     ...current,
@@ -2640,13 +2730,18 @@ function ScheduledTaskEditorForm({
                   onModelOptionsChange={(options) =>
                     setDraft((current) => ({
                       ...current,
-                      modelSelection: createModelSelection(activeInstanceId, activeModel, options),
+                        modelSelection: createModelSelection(
+                          activeInstanceId,
+                          activeModel,
+                          options,
+                        ),
                     }))
                   }
                 />
               ) : null}
             </div>
           </Field>
+          )}
 
           <TriageField
             triage={draft.triage}
