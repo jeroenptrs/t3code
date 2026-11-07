@@ -321,9 +321,12 @@ import * as TriggerService from "./triggers/TriggerService.ts";
 import * as TriggerSources from "./triggers/TriggerSources.ts";
 import * as TriggerTemplateService from "./triggers/TriggerTemplateService.ts";
 import * as FactorySkillStore from "./factories/FactorySkillStore.ts";
-import * as JiraQueryPoller from "./triggers/jiraQueryPoller.ts";
+import * as TriggerPoller from "./triggers/triggerPoller.ts";
+import * as ServerSourceControlHost from "./sourceControl/ServerSourceControlHost.ts";
 
 // Escaped MCP handoff provenance can exceed find-my-way's 100-character segment default.
+import * as GitLabCli from "@t3tools/source-control-gitlab/server/GitLabCli";
+
 const HTTP_ROUTER_CONFIG = {
   maxParamLength: 512,
 } as const;
@@ -826,12 +829,20 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
   Layer.provide(UsageLimitSources.layerResetFallback),
   Layer.provide(layerTaskFolders),
   Layer.provide(layerScheduledTaskWebhookOrigin),
-  // Fork-only: the scheduled task runner polls Jira query triggers through this, and is built
-  // before layerTriggers, so it gets the poller here. TriggerSources and JiraApi are the same
-  // instances layerTriggers and layerJiraService build, by layer memoization.
+  // Fork-only: the scheduled task runner polls Jira query and GitLab projects triggers through
+  // this, and is built before layerTriggers, so it gets the poller here. TriggerSources and
+  // JiraApi are the same instances layerTriggers and layerJiraService build, by layer memoization.
   Layer.provide(
-    JiraQueryPoller.layer.pipe(
-      Layer.provide(Layer.mergeAll(TriggerSources.layer, JiraApi.layer, JiraIdentities.layer)),
+    TriggerPoller.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          TriggerSources.layer,
+          JiraApi.layer,
+          JiraIdentities.layer,
+          ProjectStore.layer,
+          GitLabCli.layer.pipe(Layer.provide(ServerSourceControlHost.layer)),
+        ),
+      ),
     ),
   ),
   // Fork-only: provider sessions get the "jira" MCP capability when Jira is configured,
