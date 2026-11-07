@@ -93,6 +93,12 @@ import {
   type ServerSettings as ServerSettingsValues,
   type ServerSettings as ContractServerSettings,
 } from "@t3tools/contracts/settings";
+import {
+  scheduledTaskTrigger,
+  type Trigger,
+  type TriggerSaveInput,
+  triggerUpsertToScheduledTaskUpsert,
+} from "@t3tools/contracts/trigger";
 import { expandAssistantCitationsForProvider } from "@t3tools/shared/assistantCitations";
 import {
   getProviderOptionCurrentValue,
@@ -274,6 +280,11 @@ export interface OrchestratorMcpServiceShape {
     scope: McpInvocationScope,
     input: OrchestratorMcpDeleteScheduledTaskInput,
   ) => Effect.Effect<OrchestratorMcpDeleteScheduledTaskResult, OrchestratorMcpFailure>;
+  /** Saves through the scheduled task table; the trigger is its stored task, mapped. */
+  readonly saveTrigger: (
+    scope: McpInvocationScope,
+    input: TriggerSaveInput,
+  ) => Effect.Effect<Trigger, OrchestratorMcpFailure>;
   /** Only status reaches the agent, never this value. */
   readonly requestSecret: (
     scope: McpInvocationScope,
@@ -3100,29 +3111,34 @@ const make = Effect.gen(function* () {
    * Creation returns a webhook URL only to callers allowed to start its runs: never a read-only
    * client, and a thread caller only with a live turn at modes covering every mode the task runs at.
    */
+  const callerMayRunTask = Effect.fn("OrchestratorMcpService.callerMayRunTask")(function* (
+    scope: McpInvocationScope,
+    caller: {
+      readonly parent: Pick<OrchestrationV2ThreadProjection, "thread" | "runs"> | undefined;
+      readonly limits: {
+        readonly runtimeMode: RuntimeMode;
+        readonly interactionMode: ProviderInteractionMode;
+      };
+    },
+    task: ScheduledTask,
+  ) {
+    const live =
+      caller.parent === undefined
+        ? scope.client?.access !== "read-only"
+        : Exit.isSuccess(yield* Effect.exit(assertLiveCaller(scope, caller.parent)));
+    const modes = yield* scheduledTaskRunModes(task).pipe(Effect.option);
+    return (
+      live && Option.isSome(modes) && modes.value.every((mode) => withinLimits(caller.limits, mode))
+    );
+  });
+
   const summarizeScheduledTask = Effect.fn("OrchestratorMcpService.summarizeScheduledTask")(
     function* (
       scope: McpInvocationScope,
-      caller: {
-        readonly parent: Pick<OrchestrationV2ThreadProjection, "thread" | "runs"> | undefined;
-        readonly limits: {
-          readonly runtimeMode: RuntimeMode;
-          readonly interactionMode: ProviderInteractionMode;
-        };
-      },
+      caller: Parameters<typeof callerMayRunTask>[1],
       task: ScheduledTask,
     ) {
-      const live =
-        caller.parent === undefined
-          ? scope.client?.access !== "read-only"
-          : Exit.isSuccess(yield* Effect.exit(assertLiveCaller(scope, caller.parent)));
-      const modes = yield* scheduledTaskRunModes(task).pipe(Effect.option);
-      return scheduledTaskSummary(
-        task,
-        live &&
-          Option.isSome(modes) &&
-          modes.value.every((mode) => withinLimits(caller.limits, mode)),
-      );
+      return scheduledTaskSummary(task, yield* callerMayRunTask(scope, caller, task));
     },
   );
 
@@ -3367,6 +3383,56 @@ const make = Effect.gen(function* () {
         return { scheduledTaskId: existing.id, deleted: true };
       },
     ),
+    saveTrigger: Effect.fn("OrchestratorMcpService.saveTrigger")(function* (scope, input) {
+      const { parent, limits } = yield* loadCaller(scope);
+      const existing =
+        input.id === undefined ? undefined : yield* loadScheduledTask(input.id, limits);
+      const { target } = input;
+      if (existing !== undefined) {
+        yield* assertLiveCallerForOtherProject(scope, parent, existing.projectId);
+      }
+      yield* assertLiveCallerForOtherProject(scope, parent, target.projectId);
+      // Like schedule_task: bind to this thread or start new ones, never to another thread.
+      const bindsCaller =
+        parent !== undefined &&
+        target.threadId === parent.thread.id &&
+        parent.thread.projectId === target.projectId;
+      if (target.threadId !== null && !bindsCaller && target.threadId !== existing?.threadId) {
+        return yield* failure(
+          "invalid_request",
+          "A trigger's target thread is null for new threads, or this thread in its own project.",
+        );
+      }
+      yield* resolveRuntimeMode(limits.runtimeMode, target.runtimeMode);
+      yield* resolveInteractionMode(limits.interactionMode, target.interactionMode);
+      yield* requireProject(target.projectId);
+      const { commandId, ...save } = input;
+      const { task } = yield* scheduledTasks
+        .upsert({
+          ...triggerUpsertToScheduledTaskUpsert(save),
+          createdBy: existing?.createdBy ?? "agent",
+          creationSource: existing?.creationSource ?? "mcp",
+          ...(commandId === undefined
+            ? {}
+            : {
+                commandId: stableCommandId({
+                  scope,
+                  requestKey: commandId,
+                  operation: "trigger-save",
+                }),
+              }),
+        })
+        .pipe(
+          Effect.mapError((error) =>
+            failure("orchestration_error", `Could not save trigger: ${error.message}`),
+          ),
+        );
+      const { webhook, ...trigger } = scheduledTaskTrigger(task);
+      // Its webhook URL starts runs, so it is shown only to a caller that may run the task.
+      return webhook !== undefined && (yield* callerMayRunTask(scope, { parent, limits }, task))
+        ? { ...trigger, webhook }
+        : trigger;
+    }),
     requestSecret: Effect.fn("OrchestratorMcpService.requestSecret")(function* (scope, input) {
       const { scope: threadScope, parent } = yield* loadThreadCaller(scope, "request_secret");
       const threadId = threadScope.thread.threadId;
@@ -3906,14 +3972,14 @@ const make = Effect.gen(function* () {
           }
           const taskId = taskEvent.event.payload.id;
           const childThreadId = taskEvent.event.payload.childThreadId;
-      if (childThreadId !== null && Option.isSome(factories)) {
-        yield* factories.value.attachDelegatedChild({
-          parentThreadId: scope.thread.threadId,
-          parentRunId: parentRun.id,
-          childThreadId,
+          if (childThreadId !== null && Option.isSome(factories)) {
+            yield* factories.value.attachDelegatedChild({
+              parentThreadId: scope.thread.threadId,
+              parentRunId: parentRun.id,
+              childThreadId,
               taskRole: delegation.role,
-        });
-      }
+            });
+          }
           const childRunEvent = result.storedEvents.find(
             (stored) =>
               stored.event.type === "run.created" && stored.event.threadId === childThreadId,
