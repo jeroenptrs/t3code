@@ -4,7 +4,11 @@
   "type": "module",
   "exports": {
     "./shared/definition": "./src/shared/definition.ts",
-    "./server/driver": "./src/server/driver.ts"
+    "./server/driver": "./src/server/driver.ts",
+    "./server/GitLabCli": {
+      "types": "./src/server/GitLabCli.ts",
+      "import": "./src/server/GitLabCli.ts"
+    }
   },
   "scripts": {
     "test": "vp test run --config ../../vite.config.ts --dir ."
