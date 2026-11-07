@@ -1,5 +1,6 @@
 import {
   EnvironmentId,
+  FactoryId,
   ProjectId,
   ProviderInstanceId,
   ScheduledTaskId,
@@ -18,6 +19,7 @@ import {
   changeDraftProject,
   matchesScheduledTaskScope,
   scheduleFromDraft,
+  targetFromDraft,
   taskToDraft,
   triggerSummary,
 } from "./scheduledTasksSettings.logic";
@@ -325,6 +327,26 @@ describe("scheduled task triage", () => {
   });
 });
 
+describe("work item triggers", () => {
+  const projectId = ProjectId.make("project");
+  const target = {
+    type: "work_item",
+    projectId,
+    factoryId: FactoryId.make("factory:project:triage"),
+  } as const;
+
+  it("saves the chosen factory, and clears a stored one only when it was set", () => {
+    const draft = taskToDraft({ ...legacyTask, target });
+    expect(draft.factoryId).toBe("factory:project:triage");
+    expect(targetFromDraft(draft, projectId, { target })).toEqual({ target });
+    expect(targetFromDraft({ factoryId: "" }, projectId, { target })).toEqual({ target: null });
+    expect(targetFromDraft(taskToDraft(legacyTask), projectId, legacyTask)).toEqual({});
+  });
+
+  it("ends the summary with the factory's name", () => {
+    expect(triggerSummary({ source: { kind: "jira" }, filters: [], target })).toBe("Jira → triage");
+  });
+});
 describe("trigger row summary", () => {
   it("names the source, then what it filters on", () => {
     expect(
