@@ -160,6 +160,7 @@ describe("command permissions", () => {
     WS_METHODS.triggersSetEnabled,
     WS_METHODS.triggersDelete,
     WS_METHODS.triggersRunNow,
+    WS_METHODS.triggersFireCurrent,
   ])("uses the target grant for both availability and execution of %s", (method) =>
     Effect.gen(function* () {
       const registry = yield* setup;
