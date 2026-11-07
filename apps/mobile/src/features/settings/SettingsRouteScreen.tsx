@@ -294,7 +294,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
       rows: [
         serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
         serverPage("SettingsThreads", "text.bubble", gt`Threads`),
-        page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
+        page("SettingsScheduledTasks", "clock", gt`Triggers`),
         // As on web, only once an environment has MCP servers, one that failed, or the gateway on.
         ...(selectedTargets.some(
           (target) =>
