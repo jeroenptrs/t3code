@@ -1,8 +1,9 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { FactoryId } from "@t3tools/contracts/factories";
+import type { Trigger } from "@t3tools/contracts/trigger";
 import { describe, expect, it } from "vite-plus/test";
 
-import { factoryNameError, showsFactoriesTab } from "./factories.logic";
+import { factoryNameError, showsFactoriesTab, factoryTriggerSummary } from "./factories.logic";
 
 const projectId = ProjectId.make("project-api");
 const existing = [{ projectId, name: "nightly-triage" }];
@@ -47,5 +48,22 @@ describe("showsFactoriesTab", () => {
     { label: "an operator with a factory", factories: [factory], canManage: false, expected: true },
   ])("is $expected for $label", ({ factories, canManage, expected }) => {
     expect(showsFactoriesTab([{ environmentId, factories, canManage }])).toBe(expected);
+  });
+});
+
+describe("factoryTriggerSummary", () => {
+  it("ends with where each run goes", () => {
+    const thread = { type: "thread" } as Trigger["target"];
+    expect(factoryTriggerSummary({ source: { kind: "manual" }, filters: [], target: thread })).toBe(
+      "Manual → thread",
+    );
+    const workItem = {
+      type: "work_item" as const,
+      projectId,
+      factoryId: FactoryId.make("factory:project-api:nightly-triage"),
+    };
+    expect(factoryTriggerSummary({ source: { kind: "jira" }, filters: [], target: workItem })).toBe(
+      "Jira → nightly-triage",
+    );
   });
 });
