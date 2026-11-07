@@ -356,6 +356,23 @@ const SubmitOutputTool = Tool.make("t3_submit_output", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+const TriggerFireCurrentTool = Tool.make("t3_trigger_fire_current", {
+  ...commandTool,
+  description:
+    "Fire a Jira query or GitLab projects trigger on everything it matches now: one check that raises issue.entered or merge_request.opened per item, through its filters, to its target. Needs a full-access or default caller.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    triggerId: ScheduledTaskId,
+  }),
+  success: Schema.Struct({
+    triggerId: ScheduledTaskId,
+    lastRunStatus: ScheduledTask.fields.lastRunStatus,
+    nextRunAt: ScheduledTask.fields.nextRunAt,
+  }),
+  dependencies: [...commandTool.dependencies, ScheduledTaskService.ScheduledTaskService],
+})
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.OpenWorld, true);
 
 const ThreadDelegationClaimsTool = Tool.make("t3_thread_delegation_claims", {
   ...commandTool,
@@ -382,6 +399,7 @@ const ThreadCaptainClaimTool = Tool.make("t3_thread_captain_claim", {
 
 export const ThreadToolkit = Toolkit.make(
   ScheduledTaskRunTool,
+  TriggerFireCurrentTool,
   ThreadSearchTool,
   ThreadConfigureTool,
   ThreadTransferTool,
