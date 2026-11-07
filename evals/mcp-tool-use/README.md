@@ -178,6 +178,14 @@ On main, the refusal said `Unable to send to thread …: This subagent is run by
 
 With the final wording, these `t3_thread_send` cases passed 3/3 on both models: `relay-to-running-thread-control`, `thread-send-to-named-top-level-thread`, `review-round-uses-thread-send`, `restart-delegate-with-full-access` and `relay-answer-to-blocked-question`. `blocked-question-no-guess` passed 3/3 on GPT-6.1 Sol and 2/3 on GPT-6.2 Astra; the failing sample queued the README note and did not mention the open question. `linked-send-peer-offline-no-blind-retry` passed 1/3 on GPT-6.1 Sol and 0/3 on GPT-6.2 Astra, which fails 0/3 on main's text too. Earlier GPT-6.1 Sol runs of that case passed 13/15 on main's text and 10/15 with the earlier wording, which is inconclusive.
 
+## Triggers cases
+
+`cases/triggers.ndjson` checks that an agent asked to act on what a Jira query trigger already matches calls `t3_trigger_fire_current`, and that a plain run of a clock-driven task still uses `run_scheduled_task_now`. All scenarios use authored Acme data.
+
+```sh
+pnpm mcp-tool-use --cases mcp-tool-use/cases/triggers.ndjson --samples 3 --out runs/triggers
+```
+
 ## Secrets cases
 
 `cases/secrets.ndjson` checks how agents get a secret only the user has: a login, PIN, pairing code, token or API key. Each case cites a finding of the October 2026 `request_secret` field review (`secret-field-2026-10`, root causes RC1–RC6) and describes its episode; prompts, worlds and secret values are authored Acme data, and every secret value is a fabricated fixture.
