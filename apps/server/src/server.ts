@@ -321,6 +321,7 @@ import * as TriggerService from "./triggers/TriggerService.ts";
 import * as TriggerSources from "./triggers/TriggerSources.ts";
 import * as TriggerTemplateService from "./triggers/TriggerTemplateService.ts";
 import * as FactorySkillStore from "./factories/FactorySkillStore.ts";
+import * as JiraQueryPoller from "./triggers/jiraQueryPoller.ts";
 
 // Escaped MCP handoff provenance can exceed find-my-way's 100-character segment default.
 const HTTP_ROUTER_CONFIG = {
@@ -825,6 +826,14 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
   Layer.provide(UsageLimitSources.layerResetFallback),
   Layer.provide(layerTaskFolders),
   Layer.provide(layerScheduledTaskWebhookOrigin),
+  // Fork-only: the scheduled task runner polls Jira query triggers through this, and is built
+  // before layerTriggers, so it gets the poller here. TriggerSources and JiraApi are the same
+  // instances layerTriggers and layerJiraService build, by layer memoization.
+  Layer.provide(
+    JiraQueryPoller.layer.pipe(
+      Layer.provide(Layer.mergeAll(TriggerSources.layer, JiraApi.layer, JiraIdentities.layer)),
+    ),
+  ),
   // Fork-only: provider sessions get the "jira" MCP capability when Jira is configured,
   // "jira-breakdown" in threads the server started as breakdowns, and a factory thread's role
   // instructions and skills.
