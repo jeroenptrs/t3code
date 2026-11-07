@@ -82,6 +82,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`bluetooth`,
   ],
   SettingsScheduledTasks: [
+    msg({ context: "settings search keyword" })`scheduled tasks`,
     msg({ context: "settings search keyword" })`automations`,
     msg({ context: "settings search keyword" })`schedule`,
     "cron",
