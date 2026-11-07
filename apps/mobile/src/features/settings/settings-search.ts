@@ -105,6 +105,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`speech provider`,
   ],
   SettingsScheduledTasks: [
+    msg({ context: "settings search keyword" })`scheduled tasks`,
     msg({ context: "settings search keyword" })`automations`,
     msg({ context: "settings search keyword" })`schedule`,
     "cron",
