@@ -31,6 +31,7 @@ import {
   scheduledTaskTrigger,
   type TriggerSourceKind,
 } from "@t3tools/contracts/trigger";
+import { parseFactoryId } from "@t3tools/contracts/factories";
 import { readEnvironmentScope } from "../../state/session";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
@@ -121,6 +122,7 @@ import {
   isTriggerFilterMode,
   switchScheduleMode,
   type ScheduleDraft,
+  draftTarget,
 } from "./scheduledTaskDraft";
 import { settingsTargetsForProject } from "./settings-environment-filter.logic";
 import {
@@ -142,6 +144,7 @@ import {
 } from "./scheduledTaskPresentation";
 import { ScheduledTaskTemplates } from "./ScheduledTaskTemplates";
 import { sourceControlEnvironment } from "../../state/sourceControl";
+import { connectedFactoryListsAtom } from "../../state/factories";
 
 type ScheduledTaskRoutes = {
   SettingsScheduledTaskNew: undefined;
@@ -1050,6 +1053,18 @@ function TaskForm({
     draft.task?.schedule.type === "once";
   const offersThreadModes = config?.environment.capabilities.scheduledTaskThreadModes === true;
   const offersGateScripts = config?.environment.capabilities.scheduledTaskGateScripts === true;
+  const projectFactories = (
+    useAtomValue(connectedFactoryListsAtom).find((entry) => entry.environmentId === environmentId)
+      ?.factories ?? []
+  ).filter((factory) => factory.projectId === draft.projectId);
+  // The Foreman's role binding decides a work item's thread, workspace, and model.
+  const workItemTarget = draft.factoryId !== null;
+  const factoryName =
+    draft.factoryId === null
+      ? null
+      : (projectFactories.find((factory) => factory.id === draft.factoryId)?.name ??
+        parseFactoryId(draft.factoryId)?.name ??
+        draft.factoryId);
   const source = sourceOfMode(draft.schedule.mode);
   const selectMode = (mode: ScheduleDraft["mode"]) => {
     setTimePickerOpen(false);
@@ -1148,7 +1163,7 @@ function TaskForm({
       !draft.projectId ||
       !draft.modelSelection ||
       !schedule ||
-      (draft.workspace === "existing_worktree" && !draft.checkoutPath.trim())
+      (!workItemTarget && draft.workspace === "existing_worktree" && !draft.checkoutPath.trim())
     ) {
       Dialog.alert(
         gt`Incomplete trigger`,
@@ -1195,6 +1210,7 @@ function TaskForm({
       ...(offersGateScripts ? { gateScript: draft.gateScript.trim() || null } : {}),
       creationSource: draft.task?.creationSource ?? "mobile",
       ...triage,
+      ...draftTarget(draft, draft.projectId),
     };
     submissionPending.current = true;
     setSaving(true);
@@ -1722,6 +1738,8 @@ function TaskForm({
                         )));
                 return {
                   ...changeDraftProject(current, project.id),
+                  // A factory belongs to its project.
+                  factoryId: null,
                   modelSelection: keepsExplicitModel
                     ? current.modelSelection
                     : scheduledTaskDefaultModel(config, project),
@@ -1730,6 +1748,7 @@ function TaskForm({
               });
             }}
           />
+          {workItemTarget ? null : (
           <PickerRow
             label={gt`Model`}
             borderTop
@@ -1748,13 +1767,16 @@ function TaskForm({
               saving || dictationPending || environmentUnavailable || draft.threadId !== null
             }
           />
+          )}
         </SettingsSection>
 
-        {offersThreadModes || draft.threadMode !== "new_thread" ? (
+        {offersThreadModes || workItemTarget || draft.threadMode !== "new_thread" ? (
           <SettingsSection
             title={gt`Destination`}
             footer={
-              draft.threadMode === "new_thread"
+              workItemTarget
+                ? gt`Each run adds a work item to this factory. Its Foreman picks the thread, workspace, and model.`
+                : draft.threadMode === "new_thread"
                 ? gt`Each run starts a new thread.`
                 : draft.threadMode === "continue"
                   ? draft.threadId === null
@@ -1768,23 +1790,62 @@ function TaskForm({
             {offersThreadModes ? (
               <SelectRow
                 label={gt`Runs go to`}
-                value={m(THREAD_MODE_LABELS[draft.threadMode])}
-                actions={(Object.keys(THREAD_MODE_LABELS) as ScheduledTaskThreadMode[]).map(
-                  (mode) => ({
+                value={
+                  workItemTarget
+                    ? gt`Work item in factory`
+                    : m(THREAD_MODE_LABELS[draft.threadMode])
+                }
+                actions={[
+                  ...(Object.keys(THREAD_MODE_LABELS) as ScheduledTaskThreadMode[]).map((mode) => ({
                     id: mode,
                     title: m(THREAD_MODE_LABELS[mode]),
-                    state: draft.threadMode === mode ? "on" : undefined,
-                  }),
-                )}
+                    state:
+                      !workItemTarget && draft.threadMode === mode ? ("on" as const) : undefined,
+                  })),
+                  ...(projectFactories.length > 0 || workItemTarget
+                    ? [
+                        {
+                          id: WORK_ITEM_DESTINATION,
+                          title: gt`Work item in factory`,
+                          state: workItemTarget ? ("on" as const) : undefined,
+                        },
+                      ]
+                    : []),
+                ]}
                 onSelect={(id) => {
+                  if (id === WORK_ITEM_DESTINATION) {
+                    const first = projectFactories[0];
+                    if (!workItemTarget && first)
+                      setDraft((current) => ({ ...current, factoryId: first.id }));
+                    return;
+                  }
                   if (id === "new_thread")
-                    setDraft((current) => ({ ...unbindDraftFromThread(current), threadMode: id }));
+                    setDraft((current) => ({
+                      ...unbindDraftFromThread(current),
+                      threadMode: id,
+                      factoryId: null,
+                    }));
                   else if (id === "continue" || id === "fresh_session")
-                    setDraft((current) => ({ ...current, threadMode: id }));
+                    setDraft((current) => ({ ...current, threadMode: id, factoryId: null }));
                 }}
               />
             ) : null}
-            {draft.threadMode !== "new_thread" ? (
+            {workItemTarget ? (
+              <SelectRow
+                label="Factory"
+                borderTop
+                value={factoryName ?? ""}
+                actions={projectFactories.map((factory) => ({
+                  id: factory.id,
+                  title: factory.name,
+                  state: factory.id === draft.factoryId ? "on" : undefined,
+                }))}
+                onSelect={(id) => {
+                  const factory = projectFactories.find((entry) => entry.id === id);
+                  if (factory) setDraft({ ...draft, factoryId: factory.id });
+                }}
+              />
+            ) : draft.threadMode !== "new_thread" ? (
               <PickerRow
                 label={gt`Thread`}
                 borderTop={offersThreadModes}
@@ -1803,7 +1864,8 @@ function TaskForm({
           </SettingsSection>
         ) : null}
 
-        {draft.threadMode === "continue" &&
+        {!workItemTarget &&
+        draft.threadMode === "continue" &&
         config?.environment.capabilities.scheduledTaskSendMode === true ? (
           <SettingsSection
             title={gt`Thread`}
@@ -1829,6 +1891,7 @@ function TaskForm({
           </SettingsSection>
         ) : null}
 
+        {workItemTarget ? null : (
         <SettingsSection title={gt`Workspace`}>
           <SelectRow
             label={gt`Run in`}
@@ -1892,6 +1955,7 @@ function TaskForm({
             />
           ) : null}
         </SettingsSection>
+        )}
 
         {draft.schedule.mode === "fixed_time" ? (
           <Text className="px-2 text-sm text-foreground-muted">
@@ -1918,6 +1982,8 @@ function TaskForm({
     </View>
   );
 }
+
+const WORK_ITEM_DESTINATION = "work_item";
 
 const rotatedOnFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
