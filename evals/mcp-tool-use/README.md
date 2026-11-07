@@ -69,6 +69,14 @@ The sandbox denies network and home directory access. Unsupported commands appea
 `unanswered` and make the sample an error. Compare `--diff-design current` with `inline`,
 `files` or `file` on the same cases. Check answer quality before comparing token use.
 
+## Triggers cases
+
+`cases/triggers.ndjson` checks that an agent asked to act on what a Jira query trigger already matches calls `t3_trigger_fire_current`, and that a plain run of a clock-driven task still uses `run_scheduled_task_now`. All scenarios use authored Acme data.
+
+```sh
+pnpm mcp-tool-use --cases mcp-tool-use/cases/triggers.ndjson --samples 3 --out runs/triggers
+```
+
 ## PR tools vs raw CLIs
 
 `raw` removes T3's PR, CI and issue tools and skips histories that already called them.
