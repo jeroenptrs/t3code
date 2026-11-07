@@ -99,6 +99,7 @@ const state = vi.hoisted(() => ({
   providers: null as unknown as Atom.Writable<ReadonlyArray<ServerProvider>>,
   settings: null as unknown as UnifiedSettings,
   upsert: vi.fn(),
+  listed: null as ReadonlyArray<ScheduledTask> | null,
   commands: [] as Array<{ label: string; target: unknown }>,
 }));
 const secondaryId = EnvironmentId.make("secondary");
@@ -125,6 +126,7 @@ function setup(templates: { read?: boolean; write?: boolean } = {}) {
   state.providers = Atom.make<ReadonlyArray<ServerProvider>>([]);
   state.settings = DEFAULT_UNIFIED_SETTINGS;
   state.upsert.mockReset().mockReturnValue(Effect.succeed({ id: task.id }));
+  state.listed = null;
   state.commands = [];
   permissions.clear();
   taskLists.clear();
@@ -238,7 +240,7 @@ vi.mock(import("../../state/query"), async (original) => ({
     data:
       request === null || request === threadFamilyRead || request === templatesRead
         ? request
-        : { tasks: state.tasksLoaded ? state.tasks : [] },
+        : { tasks: state.tasksLoaded ? (state.listed ?? state.tasks) : [] },
     error: null,
     isPending: false,
     refresh: vi.fn(),
@@ -348,7 +350,7 @@ describe("ScheduledTasksSettings", () => {
         <ScheduledTasksSettings {...(editing ? { taskId: task.id } : {})} />,
       );
       if (!editing) {
-        await screen.getByRole("button", { name: "New task" }).click();
+        await screen.getByRole("button", { name: "New trigger" }).click();
         await page.getByRole("combobox", { name: "Workspace" }).click();
         await page.getByRole("option", { name: "Use the project checkout" }).click();
       }
@@ -356,7 +358,7 @@ describe("ScheduledTasksSettings", () => {
       await page.getByRole("button", { name: "GPT-5.4", exact: true }).click();
       await page.getByRole("option", { name: /GPT-5.4/ }).click();
       await expect.element(page.getByRole("button", { name: "High", exact: true })).toBeVisible();
-      await page.getByRole("button", { name: editing ? "Save task" : "Create task" }).click();
+      await page.getByRole("button", { name: editing ? "Save trigger" : "Create trigger" }).click();
       await vi.waitFor(() =>
         expect(state.upsert).toHaveBeenLastCalledWith(expect.anything(), {
           environmentId,
@@ -412,7 +414,7 @@ describe("ScheduledTasksSettings", () => {
         <ScheduledTasksSettings />
       </RegistryContext.Provider>,
     );
-    const create = screen.getByRole("button", { name: "New task" });
+    const create = screen.getByRole("button", { name: "New trigger" });
     await expect.element(create).toBeEnabled();
     await act(() => registry.set(permissions.get(secondaryId)!, false));
     await expect.element(create).toBeDisabled();
@@ -422,14 +424,14 @@ describe("ScheduledTasksSettings", () => {
     await expect.element(page.getByLabelText("Runs on")).toHaveTextContent("Secondary");
   });
 
-  it("saves a Jira task with the picked filter field", async () => {
+  it("saves a Jira trigger with the picked filter field", async () => {
     setup();
     await using screen = await render(<ScheduledTasksSettings />);
-    await screen.getByRole("button", { name: "New task" }).click();
+    await screen.getByRole("button", { name: "New trigger" }).click();
     const dialog = page.getByRole("dialog");
     await userEvent.fill(dialog.getByRole("textbox", { name: "Name" }), "Start in-progress issues");
-    await dialog.getByLabelText("Schedule type").click();
-    await page.getByRole("option", { name: "On Jira change" }).click();
+    await dialog.getByLabelText("Source").click();
+    await page.getByRole("option", { name: "Jira", exact: true }).click();
     await expect
       .element(dialog.getByRole("textbox", { name: "Prompt" }))
       .toHaveValue("Work on Jira issue {{event.key}}: {{event.summary}} ({{event.url}}).");
@@ -439,7 +441,7 @@ describe("ScheduledTasksSettings", () => {
     await userEvent.fill(dialog.getByLabelText("Filter 1 value"), "In Progress");
     await dialog.getByLabelText("When the item fits no instruction").click();
     await page.getByRole("option", { name: "Ask and wait" }).click();
-    await dialog.getByRole("button", { name: "Create task" }).click();
+    await dialog.getByRole("button", { name: "Create trigger" }).click();
 
     await vi.waitFor(() =>
       expect(state.commands).toContainEqual({
@@ -457,6 +459,30 @@ describe("ScheduledTasksSettings", () => {
     );
   });
 
+  it("shows a Jira trigger's source and filters on its row", async () => {
+    setup();
+    state.listed = [
+      {
+        ...task,
+        id: ScheduledTaskId.make("start-issues"),
+        title: "Start issues",
+        schedule: {
+          type: "jira",
+          filters: [
+            { path: "event.status", op: "equals", value: "In Progress" },
+            { path: "event.labels", op: "equals", value: "bug" },
+          ],
+        },
+      },
+    ];
+    await using screen = await render(<ScheduledTasksSettings />);
+    await expect
+      .element(
+        screen.getByText("Jira · Status equals In Progress, Labels has bug", { exact: false }),
+      )
+      .toBeVisible();
+  });
+
   it("hides templates without the read scope and blocks edits without the write scope", async () => {
     setup({ read: false, write: false });
     const registry = AtomRegistry.make();
@@ -466,7 +492,7 @@ describe("ScheduledTasksSettings", () => {
         <ScheduledTasksSettings />
       </RegistryContext.Provider>,
     );
-    await expect.element(screen.getByRole("button", { name: "New task" })).toBeEnabled();
+    await expect.element(screen.getByRole("button", { name: "New trigger" })).toBeEnabled();
     await expect.element(screen.getByText("Trigger templates")).not.toBeInTheDocument();
 
     await act(() => registry.set(templateReadPermissions.get(environmentId)!, true));
@@ -477,7 +503,7 @@ describe("ScheduledTasksSettings", () => {
       .toBeDisabled();
   });
 
-  it("fills a new task from a template", async () => {
+  it("fills a new trigger from a template", async () => {
     setup({ write: false });
     await using screen = await render(<ScheduledTasksSettings />);
     await screen.getByRole("button", { name: "Use Issue enters In Progress" }).click();
@@ -486,15 +512,13 @@ describe("ScheduledTasksSettings", () => {
       .element(values.getByRole("textbox", { name: "status" }))
       .toHaveValue("In Progress");
     await userEvent.fill(values.getByRole("textbox", { name: "status" }), "Review");
-    await values.getByRole("button", { name: "Create task" }).click();
+    await values.getByRole("button", { name: "Create trigger" }).click();
 
-    const editor = page.getByRole("dialog", { name: "New task" });
+    const editor = page.getByRole("dialog", { name: "New trigger" });
     await expect
       .element(editor.getByRole("textbox", { name: "Name" }))
       .toHaveValue("Issue enters In Progress");
-    await expect
-      .element(editor.getByLabelText("Schedule type"))
-      .toHaveTextContent("On Jira change");
+    await expect.element(editor.getByLabelText("Source")).toHaveTextContent("Jira");
     await expect.element(editor.getByLabelText("Filter 1 field")).toHaveTextContent("Status");
     await expect.element(editor.getByLabelText("Filter 1 value")).toHaveValue("Review");
     await expect
