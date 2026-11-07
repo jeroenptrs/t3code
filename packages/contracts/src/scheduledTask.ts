@@ -5,6 +5,7 @@ import * as Schema from "effect/Schema";
 
 import {
   CommandId,
+  FactoryId,
   ForwardCompatibleArray,
   IsoDateTime,
   ProjectId,
@@ -161,16 +162,16 @@ const WebhookFilterListValue = Schema.String.check(
 /** One filter's operator and value shapes, shared by webhook, trigger, and template filters. */
 export const makeFilterSchema = (path: typeof TrimmedNonEmptyString) =>
   Schema.Union([
-  Schema.Struct({
+    Schema.Struct({
       path,
-    op: Schema.Literals(["equals", "notEquals", "startsWith"]),
-    value: Schema.String,
-  }),
-  Schema.Struct({
+      op: Schema.Literals(["equals", "notEquals", "startsWith"]),
+      value: Schema.String,
+    }),
+    Schema.Struct({
       path,
-    op: Schema.Literal("in"),
-    value: Schema.Array(WebhookFilterListValue).check(Schema.isMinLength(1)),
-  }),
+      op: Schema.Literal("in"),
+      value: Schema.Array(WebhookFilterListValue).check(Schema.isMinLength(1)),
+    }),
     Schema.Struct({ path, op: Schema.Literal("exists") }),
   ]);
 
@@ -439,6 +440,17 @@ export function scheduledTaskEffectiveSendMode(
   return scheduledTaskThreadMode(task) === "continue" ? task.sendMode : "queue";
 }
 
+/**
+ * A trigger that creates a work item in a factory of `projectId` instead of running its prompt in
+ * a thread. A task with it keeps the thread columns, which the Foreman's role binding overrides.
+ */
+export const TriggerWorkItemTarget = Schema.Struct({
+  type: Schema.Literal("work_item"),
+  projectId: ProjectId.annotate({ description: "The factory's project." }),
+  factoryId: FactoryId,
+});
+export type TriggerWorkItemTarget = typeof TriggerWorkItemTarget.Type;
+
 export const ScheduledTask = Schema.Struct({
   id: ScheduledTaskId,
   title: TrimmedNonEmptyString,
@@ -475,6 +487,8 @@ export const ScheduledTask = Schema.Struct({
   /** Why the task cannot run regardless of `enabled`, such as a managed policy refusing webhooks. */
   blockedByPolicy: Schema.optionalKey(Schema.String),
   triage: Schema.optionalKey(ScheduledTaskTriage),
+  /** Absent: runs go to the thread the fields above describe. */
+  target: Schema.optionalKey(TriggerWorkItemTarget),
 });
 export type ScheduledTask = typeof ScheduledTask.Type;
 
@@ -530,6 +544,8 @@ export const ScheduledTaskUpsertInput = Schema.Struct({
   triage: Schema.optional(Schema.NullOr(ScheduledTaskTriage)).annotate({
     description: "Omitted: keep stored. null clears.",
   }),
+  /** Omitted: keep stored. null: runs go to the thread the fields above describe. */
+  target: Schema.optional(Schema.NullOr(TriggerWorkItemTarget)),
 });
 export type ScheduledTaskUpsertInput = typeof ScheduledTaskUpsertInput.Type;
 
