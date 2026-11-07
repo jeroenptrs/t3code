@@ -409,7 +409,7 @@ function EventTypesRow(props: {
   const types = triggerEventTypes(props.source);
   if (types === null) return null;
   return (
-    <SelectRow
+    <SettingsSelectRow
       label="Act on"
       value={
         props.value.length === types.length
@@ -491,7 +491,7 @@ function JiraQueryRows(props: {
   const minutes = parseJiraPollMinutes(props.schedule.jiraPollMinutes);
   return (
     <>
-      <SelectRow
+      <SettingsSelectRow
         label="Site"
         value={props.schedule.jiraSite || (sites.length === 0 ? "None configured" : "Pick a site")}
         borderTop
@@ -507,7 +507,7 @@ function JiraQueryRows(props: {
         onSelect={(jiraSite) => props.onChange({ jiraSite })}
       />
       {props.schedule.jiraFilterId ? (
-        <SelectRow
+        <SettingsSelectRow
           label="Saved filter"
           value={props.schedule.jiraFilterId}
           borderTop
@@ -571,7 +571,7 @@ function GitLabProjectsRows(props: {
           onChange={(gitlabHost) => props.onChange({ gitlabHost })}
         />
       ) : (
-        <SelectRow
+        <SettingsSelectRow
           label="Host"
           value={props.schedule.gitlabHost || "Pick a host"}
           borderTop
@@ -1431,23 +1431,23 @@ function TaskForm({
                 />
               ) : null}
               <SettingsSelectRow
-                label="Repeat"
-                value={repeatLabel(draft.schedule.weekdays)}
+                label={gt("Repeat", { $context: "noun, which days a task repeats on" })}
+                value={repeatLabel(draft.schedule.weekdays, m, locale)}
                 borderTop
                 actions={[
                   {
                     id: "every_day",
-                    title: "Every day",
+                    title: gt("Every day"),
                     state: draft.schedule.weekdays.length === 7 ? "on" : undefined,
                   },
                   {
                     id: "weekdays",
-                    title: "Weekdays",
-                    state: repeatLabel(draft.schedule.weekdays) === "Weekdays" ? "on" : undefined,
+                    title: gt("Weekdays"),
+                    state: isWeekdays(draft.schedule.weekdays) ? "on" : undefined,
                   },
                   ...DAYS.map((day) => ({
                     id: String(day.index),
-                    title: day.label,
+                    title: weekdayLabel(day.index, locale),
                     attributes: { keepsMenuPresented: true },
                     state: draft.schedule.weekdays.includes(day.index)
                       ? ("on" as const)
@@ -1618,7 +1618,10 @@ function TaskForm({
                   schedule={draft.schedule}
                   disabled={saving}
                   onChange={(patch) =>
-                    setDraft({ ...draft, schedule: { ...draft.schedule, ...patch } })
+                    setDraft((current) => ({
+                      ...current,
+                      schedule: { ...current.schedule, ...patch },
+                    }))
                   }
                 />
               ) : null}
@@ -1628,14 +1631,17 @@ function TaskForm({
                   schedule={draft.schedule}
                   disabled={saving}
                   onChange={(patch) =>
-                    setDraft({ ...draft, schedule: { ...draft.schedule, ...patch } })
+                    setDraft((current) => ({
+                      ...current,
+                      schedule: { ...current.schedule, ...patch },
+                    }))
                   }
                 />
               ) : null}
               {draft.task === null &&
               (draft.schedule.mode === "jira_query" ||
                 draft.schedule.mode === "gitlab_projects") ? (
-                <SelectRow
+                <SettingsSelectRow
                   label="First check acts on"
                   value={POLL_START_LABELS[draft.schedule.pollStart]}
                   borderTop
@@ -1650,7 +1656,10 @@ function TaskForm({
                   }
                   onSelect={(pollStart) => {
                     if (pollStart !== "changes" && pollStart !== "current") return;
-                    setDraft({ ...draft, schedule: { ...draft.schedule, pollStart } });
+                    setDraft((current) => ({
+                      ...current,
+                      schedule: { ...current.schedule, pollStart },
+                    }));
                   }}
                 />
               ) : null}
@@ -1659,7 +1668,10 @@ function TaskForm({
                 value={draft.schedule.eventTypes}
                 disabled={saving}
                 onChange={(eventTypes) =>
-                  setDraft({ ...draft, schedule: { ...draft.schedule, eventTypes } })
+                  setDraft((current) => ({
+                    ...current,
+                    schedule: { ...current.schedule, eventTypes },
+                  }))
                 }
               />
             <TriggerFilterRows
@@ -1724,7 +1736,7 @@ function TaskForm({
               </Text>
             </>
           ) : null}
-          <SelectRow
+          <SettingsSelectRow
             label="Triage"
             value={
               TRIAGE_FALLBACK_OPTIONS.find((option) => option.value === draft.triage.fallback)
@@ -1788,7 +1800,7 @@ function TaskForm({
         </SettingsSection>
 
         <SettingsSection title={gt({ context: "section heading: project and model" })`Context`}>
-          <SelectRow
+          <SettingsSelectRow
             label={gt`Project`}
             value={
               projects.find((project) => project.id === draft.projectId)?.title ??
@@ -1873,7 +1885,7 @@ function TaskForm({
             }
           >
             {offersThreadModes ? (
-              <SelectRow
+              <SettingsSelectRow
                 label={gt`Runs go to`}
                 value={
                   workItemTarget
@@ -1916,7 +1928,7 @@ function TaskForm({
               />
             ) : null}
             {workItemTarget ? (
-              <SelectRow
+              <SettingsSelectRow
                 label="Factory"
                 borderTop
                 value={factoryName ?? ""}
@@ -1927,7 +1939,7 @@ function TaskForm({
                 }))}
                 onSelect={(id) => {
                   const factory = projectFactories.find((entry) => entry.id === id);
-                  if (factory) setDraft({ ...draft, factoryId: factory.id });
+                  if (factory) setDraft((current) => ({ ...current, factoryId: factory.id }));
                 }}
               />
             ) : draft.threadMode !== "new_thread" ? (
@@ -1956,7 +1968,7 @@ function TaskForm({
             title={gt`Thread`}
             footer={m(SCHEDULED_TASK_SEND_MODE_COPY[draft.sendMode].description)}
           >
-            <SelectRow
+            <SettingsSelectRow
               label={gt({ context: "how a scheduled task sends its prompt" })`Delivery`}
               value={m(SCHEDULED_TASK_SEND_MODE_COPY[draft.sendMode].label)}
               actions={
@@ -1978,7 +1990,7 @@ function TaskForm({
 
         {workItemTarget ? null : (
         <SettingsSection title={gt`Workspace`}>
-          <SelectRow
+            <SettingsSelectRow
             label={gt`Run in`}
             value={
               draft.workspace === "worktree"
@@ -2205,6 +2217,10 @@ function EnvironmentTasks({
     label: "scheduled task run",
     reportFailure: false,
   });
+  const fireCurrent = useAtomCommand(serverEnvironment.fireTriggerCurrentSet, {
+    label: "trigger fire current set",
+    reportFailure: false,
+  });
   const remove = useAtomCommand(serverEnvironment.deleteScheduledTask, {
     label: "scheduled task delete",
     reportFailure: false,
@@ -2218,11 +2234,13 @@ function EnvironmentTasks({
     }
   };
 
-  const act = async (task: ScheduledTask, action: "run" | "toggle" | "delete") => {
+  const act = async (task: ScheduledTask, action: "run" | "fire" | "toggle" | "delete") => {
     if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
     const result =
       action === "run"
         ? await runNow({ environmentId, input: { id: task.id } })
+        : action === "fire"
+          ? await fireCurrent({ environmentId, input: { id: task.id } })
         : action === "toggle"
           ? await setEnabled({ environmentId, input: { id: task.id, enabled: !task.enabled } })
           : await remove({ environmentId, input: { id: task.id } });
@@ -2318,7 +2336,17 @@ function EnvironmentTasks({
                   title: task.enabled ? gt`Pause` : gt`Resume`,
                   attributes: { disabled: !canOperate },
                 },
-                ...(task.schedule.type === "webhook" || isTriggerFilterMode(task.schedule.type)
+                ...((task.schedule.type === "jira_query" ||
+                  task.schedule.type === "gitlab_projects") &&
+                task.enabled
+                  ? [
+                      {
+                        id: "fire",
+                        title: "Fire current set",
+                        attributes: { disabled: !canOperate },
+                      },
+                    ]
+                  : task.schedule.type === "webhook" || isTriggerFilterMode(task.schedule.type)
                   ? []
                   : [{ id: "run", title: gt`Run now`, attributes: { disabled: !canOperate } }]),
                 {
@@ -2348,7 +2376,7 @@ function EnvironmentTasks({
                       onPress: () => void act(task, "delete"),
                     },
                   ]);
-                } else if (action === "toggle" || action === "run") {
+                } else if (action === "toggle" || action === "run" || action === "fire") {
                   void act(task, action);
                 }
               }}

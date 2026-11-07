@@ -1304,6 +1304,7 @@ const HANDOFF_TOOLS: ReadonlySet<string> = new Set([
   "schedule_task",
   "t3_trigger_save",
   "run_scheduled_task_now",
+  "t3_trigger_fire_current",
 ]);
 
 /** Tool actions that hand work over with a result that names no thread; the input does. */
