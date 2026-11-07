@@ -745,16 +745,22 @@ export function summarizeT3ToolCalls(
       const count = selected.length;
       label = done
         ? resolve(
-            msg(
-              "{count, plural, one {Listed factories {count} time} other {Listed factories {count} times}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Listed factories ${{ count }} time`,
+                other: part`Listed factories ${{ count }} times`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to list factories {count} time} other {Tried to list factories {count} times}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to list factories ${{ count }} time`,
+                other: part`Tried to list factories ${{ count }} times`,
+              },
+            )}`,
           );
       break;
     }
@@ -762,15 +768,22 @@ export function summarizeT3ToolCalls(
       const count = countEntities(factoryIds);
       label = done
         ? resolve(
-            msg("{count, plural, one {Read {count} factory} other {Read {count} factories}}", {
-              count,
-            }),
+            msg`${plural(
+              { count },
+              {
+                one: part`Read ${{ count }} factory`,
+                other: part`Read ${{ count }} factories`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to read {count} factory} other {Tried to read {count} factories}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to read ${{ count }} factory`,
+                other: part`Tried to read ${{ count }} factories`,
+              },
+            )}`,
           );
       break;
     }
@@ -778,15 +791,22 @@ export function summarizeT3ToolCalls(
       const count = countEntities(factoryIds);
       label = done
         ? resolve(
-            msg("{count, plural, one {Saved {count} factory} other {Saved {count} factories}}", {
-              count,
-            }),
+            msg`${plural(
+              { count },
+              {
+                one: part`Saved ${{ count }} factory`,
+                other: part`Saved ${{ count }} factories`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to save {count} factory} other {Tried to save {count} factories}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to save ${{ count }} factory`,
+                other: part`Tried to save ${{ count }} factories`,
+              },
+            )}`,
           );
       break;
     }
@@ -794,16 +814,22 @@ export function summarizeT3ToolCalls(
       const count = selected.length;
       label = done
         ? resolve(
-            msg(
-              "{count, plural, one {Listed work items {count} time} other {Listed work items {count} times}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Listed work items ${{ count }} time`,
+                other: part`Listed work items ${{ count }} times`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to list work items {count} time} other {Tried to list work items {count} times}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to list work items ${{ count }} time`,
+                other: part`Tried to list work items ${{ count }} times`,
+              },
+            )}`,
           );
       break;
     }
@@ -811,15 +837,22 @@ export function summarizeT3ToolCalls(
       const count = countEntities(workItemIds);
       label = done
         ? resolve(
-            msg("{count, plural, one {Read {count} work item} other {Read {count} work items}}", {
-              count,
-            }),
+            msg`${plural(
+              { count },
+              {
+                one: part`Read ${{ count }} work item`,
+                other: part`Read ${{ count }} work items`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to read {count} work item} other {Tried to read {count} work items}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to read ${{ count }} work item`,
+                other: part`Tried to read ${{ count }} work items`,
+              },
+            )}`,
           );
       break;
     }
@@ -827,16 +860,22 @@ export function summarizeT3ToolCalls(
       const count = countEntities(workItemIds);
       label = done
         ? resolve(
-            msg(
-              "{count, plural, one {Created {count} work item} other {Created {count} work items}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Created ${{ count }} work item`,
+                other: part`Created ${{ count }} work items`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to create {count} work item} other {Tried to create {count} work items}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to create ${{ count }} work item`,
+                other: part`Tried to create ${{ count }} work items`,
+              },
+            )}`,
           );
       break;
     }
@@ -844,16 +883,22 @@ export function summarizeT3ToolCalls(
       const count = countEntities(workItemIds);
       label = done
         ? resolve(
-            msg(
-              "{count, plural, one {Advanced {count} work item} other {Advanced {count} work items}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Advanced ${{ count }} work item`,
+                other: part`Advanced ${{ count }} work items`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to advance {count} work item} other {Tried to advance {count} work items}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to advance ${{ count }} work item`,
+                other: part`Tried to advance ${{ count }} work items`,
+              },
+            )}`,
           );
       break;
     }
@@ -861,15 +906,45 @@ export function summarizeT3ToolCalls(
       const count = countEntities(workItemIds);
       label = done
         ? resolve(
-            msg("{count, plural, one {Gated {count} work item} other {Gated {count} work items}}", {
-              count,
-            }),
+            msg`${plural(
+              { count },
+              {
+                one: part`Gated ${{ count }} work item`,
+                other: part`Gated ${{ count }} work items`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to gate {count} work item} other {Tried to gate {count} work items}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to gate ${{ count }} work item`,
+                other: part`Tried to gate ${{ count }} work items`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "factory-delete": {
+      const count = countEntities(factoryIds);
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Deleted ${{ count }} factory`,
+                other: part`Deleted ${{ count }} factories`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to delete ${{ count }} factory`,
+                other: part`Tried to delete ${{ count }} factories`,
+              },
+            )}`,
           );
       break;
     }
@@ -1038,16 +1113,22 @@ export function summarizeT3ToolCalls(
       const count = selected.length;
       label = done
         ? resolve(
-            msg(
-              "{count, plural, one {Wrote {count} diff walkthrough} other {Wrote {count} diff walkthroughs}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Wrote ${{ count }} diff walkthrough`,
+                other: part`Wrote ${{ count }} diff walkthroughs`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to write {count} diff walkthrough} other {Tried to write {count} diff walkthroughs}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to write ${{ count }} diff walkthrough`,
+                other: part`Tried to write ${{ count }} diff walkthroughs`,
+              },
+            )}`,
           );
       break;
     }
@@ -1055,16 +1136,22 @@ export function summarizeT3ToolCalls(
       const count = selected.length;
       label = done
         ? resolve(
-            msg(
-              "{count, plural, one {Read {count} thread diff} other {Read {count} thread diffs}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Read ${{ count }} thread diff`,
+                other: part`Read ${{ count }} thread diffs`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to read {count} thread diff} other {Tried to read {count} thread diffs}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to read ${{ count }} thread diff`,
+                other: part`Tried to read ${{ count }} thread diffs`,
+              },
+            )}`,
           );
       break;
     }
@@ -1072,16 +1159,22 @@ export function summarizeT3ToolCalls(
       const count = selected.length;
       label = done
         ? resolve(
-            msg(
-              "{count, plural, one {Read {count} diff walkthrough} other {Read {count} diff walkthroughs}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Read ${{ count }} diff walkthrough`,
+                other: part`Read ${{ count }} diff walkthroughs`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to read {count} diff walkthrough} other {Tried to read {count} diff walkthroughs}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to read ${{ count }} diff walkthrough`,
+                other: part`Tried to read ${{ count }} diff walkthroughs`,
+              },
+            )}`,
           );
       break;
     }
@@ -1089,16 +1182,22 @@ export function summarizeT3ToolCalls(
       const count = selected.length;
       label = done
         ? resolve(
-            msg(
-              "{count, plural, one {Linked {count} Jira issue} other {Linked {count} Jira issues}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Linked ${{ count }} Jira issue`,
+                other: part`Linked ${{ count }} Jira issues`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to link {count} Jira issue} other {Tried to link {count} Jira issues}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to link ${{ count }} Jira issue`,
+                other: part`Tried to link ${{ count }} Jira issues`,
+              },
+            )}`,
           );
       break;
     }
@@ -1106,16 +1205,22 @@ export function summarizeT3ToolCalls(
       const count = selected.length;
       label = done
         ? resolve(
-            msg(
-              "{count, plural, one {Unlinked {count} Jira issue} other {Unlinked {count} Jira issues}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Unlinked ${{ count }} Jira issue`,
+                other: part`Unlinked ${{ count }} Jira issues`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to unlink {count} Jira issue} other {Tried to unlink {count} Jira issues}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to unlink ${{ count }} Jira issue`,
+                other: part`Tried to unlink ${{ count }} Jira issues`,
+              },
+            )}`,
           );
       break;
     }
@@ -1128,16 +1233,22 @@ export function summarizeT3ToolCalls(
       } else {
         label = done
           ? resolve(
-              msg(
-                "{count, plural, one {Checked linked Jira issues {count} time} other {Checked linked Jira issues {count} times}}",
+              msg`${plural(
                 { count },
-              ),
+                {
+                  one: part`Checked linked Jira issues ${{ count }} time`,
+                  other: part`Checked linked Jira issues ${{ count }} times`,
+                },
+              )}`,
             )
           : resolve(
-              msg(
-                "{count, plural, one {Tried to check linked Jira issues {count} time} other {Tried to check linked Jira issues {count} times}}",
+              msg`${plural(
                 { count },
-              ),
+                {
+                  one: part`Tried to check linked Jira issues ${{ count }} time`,
+                  other: part`Tried to check linked Jira issues ${{ count }} times`,
+                },
+              )}`,
             );
       }
       break;
@@ -1150,16 +1261,22 @@ export function summarizeT3ToolCalls(
       );
       label = done
         ? resolve(
-            msg(
-              "{drafts, plural, one {Proposed {drafts} Jira issue} other {Proposed {drafts} Jira issues}}",
+            msg`${plural(
               { drafts },
-            ),
+              {
+                one: part`Proposed ${{ drafts }} Jira issue`,
+                other: part`Proposed ${{ drafts }} Jira issues`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{drafts, plural, one {Tried to propose {drafts} Jira issue} other {Tried to propose {drafts} Jira issues}}",
+            msg`${plural(
               { drafts },
-            ),
+              {
+                one: part`Tried to propose ${{ drafts }} Jira issue`,
+                other: part`Tried to propose ${{ drafts }} Jira issues`,
+              },
+            )}`,
           );
       break;
     }
@@ -1167,16 +1284,22 @@ export function summarizeT3ToolCalls(
       const count = selected.length;
       label = done
         ? resolve(
-            msg(
-              "{count, plural, one {Proposed {count} Jira comment} other {Proposed {count} Jira comments}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Proposed ${{ count }} Jira comment`,
+                other: part`Proposed ${{ count }} Jira comments`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to propose {count} Jira comment} other {Tried to propose {count} Jira comments}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to propose ${{ count }} Jira comment`,
+                other: part`Tried to propose ${{ count }} Jira comments`,
+              },
+            )}`,
           );
       break;
     }
@@ -1184,16 +1307,22 @@ export function summarizeT3ToolCalls(
       const count = selected.length;
       label = done
         ? resolve(
-            msg(
-              "{count, plural, one {Proposed {count} Jira transition} other {Proposed {count} Jira transitions}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Proposed ${{ count }} Jira transition`,
+                other: part`Proposed ${{ count }} Jira transitions`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to propose {count} Jira transition} other {Tried to propose {count} Jira transitions}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to propose ${{ count }} Jira transition`,
+                other: part`Tried to propose ${{ count }} Jira transitions`,
+              },
+            )}`,
           );
       break;
     }
@@ -1201,16 +1330,22 @@ export function summarizeT3ToolCalls(
       const count = selected.length;
       label = done
         ? resolve(
-            msg(
-              "{count, plural, one {Watched {count} Jira issue} other {Watched {count} Jira issues}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Watched ${{ count }} Jira issue`,
+                other: part`Watched ${{ count }} Jira issues`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to watch {count} Jira issue} other {Tried to watch {count} Jira issues}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to watch ${{ count }} Jira issue`,
+                other: part`Tried to watch ${{ count }} Jira issues`,
+              },
+            )}`,
           );
       break;
     }
@@ -1218,16 +1353,22 @@ export function summarizeT3ToolCalls(
       const count = selected.length;
       label = done
         ? resolve(
-            msg(
-              "{count, plural, one {Stopped watching {count} Jira issue} other {Stopped watching {count} Jira issues}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Stopped watching ${{ count }} Jira issue`,
+                other: part`Stopped watching ${{ count }} Jira issues`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to stop watching {count} Jira issue} other {Tried to stop watching {count} Jira issues}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to stop watching ${{ count }} Jira issue`,
+                other: part`Tried to stop watching ${{ count }} Jira issues`,
+              },
+            )}`,
           );
       break;
     }
@@ -1235,16 +1376,22 @@ export function summarizeT3ToolCalls(
       const count = selected.length;
       label = done
         ? resolve(
-            msg(
-              "{count, plural, one {Proposed {count} Jira label change} other {Proposed {count} Jira label changes}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Proposed ${{ count }} Jira label change`,
+                other: part`Proposed ${{ count }} Jira label changes`,
+              },
+            )}`,
           )
         : resolve(
-            msg(
-              "{count, plural, one {Tried to propose {count} Jira label change} other {Tried to propose {count} Jira label changes}}",
+            msg`${plural(
               { count },
-            ),
+              {
+                one: part`Tried to propose ${{ count }} Jira label change`,
+                other: part`Tried to propose ${{ count }} Jira label changes`,
+              },
+            )}`,
           );
       break;
     }
