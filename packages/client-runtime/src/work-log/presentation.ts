@@ -856,23 +856,33 @@ function toolGroupActionLabel(action: ToolGroupAction, count: number, resolve: M
       );
     case "link-jira":
       return resolve(
-        msg("{count, plural, one {Linked {count} Jira issue} other {Linked {count} Jira issues}}", {
-          count,
-        }),
+        msg`${plural(
+          { count },
+          {
+            one: part`Linked ${{ count }} Jira issue`,
+            other: part`Linked ${{ count }} Jira issues`,
+          },
+        )}`,
       );
     case "unlink-jira":
       return resolve(
-        msg(
-          "{count, plural, one {Unlinked {count} Jira issue} other {Unlinked {count} Jira issues}}",
+        msg`${plural(
           { count },
-        ),
+          {
+            one: part`Unlinked ${{ count }} Jira issue`,
+            other: part`Unlinked ${{ count }} Jira issues`,
+          },
+        )}`,
       );
     case "list-jira":
       return resolve(
-        msg(
-          "{count, plural, =1 {Checked linked Jira issues} other {Checked linked Jira issues {count} times}}",
+        msg`${plural(
           { count },
-        ),
+          {
+            "=1": "Checked linked Jira issues",
+            other: part`Checked linked Jira issues ${{ count }} times`,
+          },
+        )}`,
       );
     case "read":
       return resolve(
@@ -1032,6 +1042,7 @@ function summaryActionPriority(action: ToolGroupAction | T3McpToolSummaryAction)
     case "project-delete":
     case "project-clone":
     case "factory-save":
+    case "factory-delete":
     case "work-item-create":
     case "work-item-advance":
     case "work-item-gate":
