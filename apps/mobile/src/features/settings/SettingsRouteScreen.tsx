@@ -291,7 +291,7 @@ function useSettingsIndexSections(): SettingsListSection[] {
       rows: [
         serverPage("SettingsProviderAccounts", "person.crop.circle", gt`Providers`),
         serverPage("SettingsThreads", "text.bubble", gt`Threads`),
-        page("SettingsScheduledTasks", "clock", gt`Scheduled tasks`),
+        page("SettingsScheduledTasks", "clock", gt`Triggers`),
         // As on web, only once an environment has MCP servers or the Labs gateway on.
         ...(selectedTargets.some((target) => hasToolsSettings(target.serverConfig.settings))
           ? [serverPage("SettingsTools", "wrench.and.screwdriver", gt`Tools`)]
