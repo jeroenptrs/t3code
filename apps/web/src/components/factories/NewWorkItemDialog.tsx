@@ -22,7 +22,6 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
-import { workItemFailureMessage } from "./workItems.logic";
 import { m } from "../../i18n/messages";
 
 /**
@@ -94,7 +93,8 @@ function NewWorkItemDialog(props: {
       setError(
         workItemFailureMessage(
           squashAtomCommandFailure(result),
-          gt("The work item could not be created."),
+          gt`The work item could not be created.`,
+          m,
         ),
       );
       return;
@@ -130,7 +130,7 @@ function NewWorkItemDialog(props: {
           </DialogHeader>
           <DialogPanel>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${id}-title`}>{gt("Title", { $context: "work item title" })}</Label>
+              <Label htmlFor={`${id}-title`}>{gt({ context: "work item title" })`Title`}</Label>
               <Input
                 id={`${id}-title`}
                 value={title}
@@ -142,12 +142,12 @@ function NewWorkItemDialog(props: {
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${id}-text`}>
-                {gt("Request", { $context: "what a work item asks for" })}
+                {gt({ context: "what a work item asks for" })`Request`}
               </Label>
               <Textarea
                 id={`${id}-text`}
                 value={text}
-                placeholder={gt("What should the factory do?")}
+                placeholder={gt`What should the factory do?`}
                 onChange={(event) => setText(event.target.value)}
               />
             </div>
@@ -162,7 +162,7 @@ function NewWorkItemDialog(props: {
               <T>Cancel</T>
             </Button>
             <Button type="submit" disabled={!ready || creating}>
-              {creating ? gt("Creating…") : gt("Create work item")}
+              {creating ? gt`Creating…` : gt`Create work item`}
             </Button>
           </DialogFooter>
         </form>

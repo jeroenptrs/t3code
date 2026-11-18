@@ -9,7 +9,6 @@ import {
   FACTORY_FOREMAN_ROLE,
   isWorkItemRoleStage,
 } from "@t3tools/contracts/factories";
-import { factoryRoleLabel } from "./workItems.logic";
 import { m } from "../../i18n/messages";
 import { msg } from "gt-react";
 
@@ -86,7 +85,7 @@ export function factoryGraph(input: FactoryGraphInput): FactoryGraph {
       {
         id: "foreman",
         kind: "foreman",
-        label: factoryRoleLabel(FACTORY_FOREMAN_ROLE),
+        label: factoryRoleLabel(FACTORY_FOREMAN_ROLE, m),
         role: FACTORY_FOREMAN_ROLE,
       },
     ],
@@ -94,7 +93,7 @@ export function factoryGraph(input: FactoryGraphInput): FactoryGraph {
       ...input.roles.map((role) => ({
         id: roleNodeId(role),
         kind: "role" as const,
-        label: factoryRoleLabel(role),
+        label: factoryRoleLabel(role, m),
         role,
       })),
       {
