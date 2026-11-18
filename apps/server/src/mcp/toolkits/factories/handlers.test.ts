@@ -21,8 +21,8 @@ import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
 import * as FactoriesHandlers from "./handlers.ts";
 import { FactoriesToolkit } from "./tools.ts";
-import { builtinRoles } from "../../../factories/roles/index.ts";
 import * as FactorySkillStore from "../../../factories/FactorySkillStore.ts";
+import { rolePresets } from "../../../factories/roles/index.ts";
 
 const supervisedThreadId = ThreadId.make("thread:supervised");
 const fullAccessThreadId = ThreadId.make("thread:full-access");
@@ -57,7 +57,7 @@ const factory: Factory = {
   id: FactoryId.make("factory:project-1:triage"),
   projectId: ProjectId.make("project-1"),
   name: "triage",
-  definition: { name: "triage", projects: [], triggers: [], roles: {} },
+  definition: { version: 2, name: "triage", projects: [], triggers: [], roles: {} },
   projects: [],
   roles: [
     {
@@ -65,12 +65,14 @@ const factory: Factory = {
       path: null,
       source: "builtin",
       fileBinding: {},
-      binding: builtinRoles.foreman.binding,
-      body: builtinRoles.foreman.body,
+      binding: rolePresets.foreman.binding,
+      enabled: true,
+      body: rolePresets.foreman.body,
       bodySource: "builtin",
       skills: [],
     },
   ],
+  rolePresets: [],
   skills: [],
   issues: [],
   scheduledTaskIds: [],
