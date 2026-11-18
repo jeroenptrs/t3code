@@ -3,6 +3,7 @@
  * factory's own, T3 home's, or the built-in one. Administrators create, edit, and delete the
  * factory and home levels here.
  */
+import { factoryRoleLabel } from "@t3tools/client-runtime/factories";
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
@@ -41,7 +42,6 @@ import {
   skillTemplate,
   withSkillName,
 } from "./FactorySkills.logic";
-import { factoryRoleLabel } from "./workItems.logic";
 
 const isSkillName = Schema.is(FactorySkillName);
 const isSkillError = Schema.is(FactorySkillError);
@@ -67,7 +67,7 @@ export function FactorySkillsTab(props: FactoryTabProps) {
   return (
     <>
       <SettingsSection
-        title={gt("Skills")}
+        title={gt`Skills`}
         headerAction={
           canWrite ? (
             <Button size="xs" variant="ghost-muted" onClick={() => setSheet({ kind: "new" })}>
@@ -95,7 +95,7 @@ export function FactorySkillsTab(props: FactoryTabProps) {
                   <>
                     {users.length === 0 ? null : (
                       <span className="max-w-48 truncate text-xs text-muted-foreground">
-                        {gt("Used by {roles}", { roles: users.join(", ") })}
+                        {gt`Used by ${{ roles: users.join(", ") }}`}
                       </span>
                     )}
                     <Badge variant="outline">{messages(SKILL_SOURCE_LABEL[skill.source])}</Badge>
@@ -190,7 +190,7 @@ function SkillEditor(props: {
   const submit = async () => {
     if (body === null || saving) return;
     if (!isSkillName(name)) {
-      setError(gt("Use lowercase letters, digits, and single hyphens, such as run-checks."));
+      setError(gt`Use lowercase letters, digits, and single hyphens, such as run-checks.`);
       return;
     }
     setSaving(true);
@@ -206,13 +206,11 @@ function SkillEditor(props: {
     });
     setSaving(false);
     if (result._tag === "Failure") {
-      setError(
-        failureMessage(squashAtomCommandFailure(result), gt("The skill could not be saved.")),
-      );
+      setError(failureMessage(squashAtomCommandFailure(result), gt`The skill could not be saved.`));
       return;
     }
     props.onClose();
-    toastManager.add({ type: "success", title: gt("Skill saved") });
+    toastManager.add({ type: "success", title: gt`Skill saved` });
   };
 
   return (
@@ -224,13 +222,11 @@ function SkillEditor(props: {
       }}
     >
       <SheetHeader>
-        <SheetTitle className="me-8">{skill === null ? gt("New skill") : skill.name}</SheetTitle>
+        <SheetTitle className="me-8">{skill === null ? gt`New skill` : skill.name}</SheetTitle>
         {skill === null ? null : (
           <SheetDescription>
             {copies
-              ? gt("Saving makes a copy at the level you pick. The {level} skill stays as it is.", {
-                  level: messages(SKILL_SOURCE_LABEL[skill.source]).toLowerCase(),
-                })
+              ? gt`Saving makes a copy at the level you pick. The ${{ level: messages(SKILL_SOURCE_LABEL[skill.source]).toLowerCase() }} skill stays as it is.`
               : messages(SKILL_SOURCE_LABEL[skill.source])}
           </SheetDescription>
         )}
@@ -238,7 +234,7 @@ function SkillEditor(props: {
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 pb-4">
         {skill === null ? (
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${id}-name`}>{gt("Name", { $context: "skill name" })}</Label>
+            <Label htmlFor={`${id}-name`}>{gt({ context: "skill name" })`Name`}</Label>
             <Input
               id={`${id}-name`}
               value={name}
@@ -258,7 +254,7 @@ function SkillEditor(props: {
         ) : null}
         {props.canWrite && levels.length > 1 ? (
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${id}-level`}>{gt("Save to")}</Label>
+            <Label htmlFor={`${id}-level`}>{gt`Save to`}</Label>
             <Select
               value={level}
               onValueChange={(value) => {
@@ -326,11 +322,11 @@ function SkillEditor(props: {
               </Button>
               <FactoryConfirmDialog
                 open={deleting}
-                title={gt("Delete {name}?", { name: skill.name })}
+                title={gt`Delete ${{ name: skill.name }}?`}
                 description={
                   <span className="whitespace-pre-line">{skillDeleteMessage(skill, messages)}</span>
                 }
-                confirmLabel={gt("Delete skill")}
+                confirmLabel={gt`Delete skill`}
                 onClose={() => setDeleting(false)}
                 onConfirm={async () => {
                   const source = skill.source === "home" ? "home" : "factory";
@@ -345,18 +341,18 @@ function SkillEditor(props: {
                   if (result._tag === "Failure") {
                     return failureMessage(
                       squashAtomCommandFailure(result),
-                      gt("The skill could not be deleted."),
+                      gt`The skill could not be deleted.`,
                     );
                   }
                   props.onClose();
-                  toastManager.add({ type: "success", title: gt("Skill deleted") });
+                  toastManager.add({ type: "success", title: gt`Skill deleted` });
                   return null;
                 }}
               />
             </>
           ) : null}
           <Button type="submit" size="sm" className="ms-auto" disabled={body === null || saving}>
-            {saving ? gt("Saving…") : copies ? gt("Save copy") : gt("Save skill")}
+            {saving ? gt`Saving…` : copies ? gt`Save copy` : gt`Save skill`}
           </Button>
         </div>
       ) : null}
