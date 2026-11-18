@@ -11,10 +11,7 @@ import type {
   WorkItemStage,
   FactoryEffectiveBinding,
 } from "@t3tools/contracts/factories";
-import type {
-  OrchestratorMcpTaskRole,
-  OrchestratorMcpDelegateTaskInput,
-} from "@t3tools/contracts/orchestratorMcp";
+import type { OrchestratorMcpDelegateTaskInput } from "@t3tools/contracts/orchestratorMcp";
 
 /** The work item as the Foreman's user message. */
 export function renderWorkItemMessage(input: {
@@ -59,12 +56,6 @@ ${note === "" ? "They left no note." : `Their note: ${note}`}
 
 ${next}`;
 }
-
-/** The role a delegated task's child takes on the Foreman's work item. */
-export const workItemRoleForTask = (
-  taskRole: OrchestratorMcpTaskRole | undefined,
-): FactoryRoleName | null =>
-  taskRole === "implementation" ? "implement" : taskRole === "review" ? "review" : null;
 
 /**
  * The delegation with the role's isolation, modes, and model in place of the call's, and the note
