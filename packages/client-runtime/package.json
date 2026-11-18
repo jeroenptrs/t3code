@@ -110,6 +110,7 @@
     "./scheduled-task-model": "./src/scheduledTaskModel.ts",
     "./scheduled-task-worktree": "./src/scheduledTaskWorktree.ts",
     "./scheduled-task-trigger": "./src/scheduledTaskTrigger.ts",
+    "./factories": "./src/factories.ts",
     "./portal-user": "./src/portalUser.ts",
     "./connection": "./src/connection/index.ts",
     "./authorization": "./src/authorization/index.ts",
