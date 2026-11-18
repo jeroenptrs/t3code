@@ -1,3 +1,8 @@
+import {
+  gateAnswerError,
+  gateAnswerInput,
+  workItemFailureMessage,
+} from "@t3tools/client-runtime/factories";
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, WorkItemGateDecision, WorkItemId } from "@t3tools/contracts";
@@ -9,7 +14,6 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
-import { gateAnswerError, gateAnswerInput, workItemFailureMessage } from "./workItems.logic";
 
 /** The question a gate holds the item on, and for administrators, approve or reject with a note. */
 export function WorkItemGateAnswer(props: {
@@ -46,7 +50,7 @@ export function WorkItemGateAnswer(props: {
       setError(
         workItemFailureMessage(
           squashAtomCommandFailure(result),
-          gt("The answer could not be sent."),
+          gt`The answer could not be sent.`,
           messages,
         ),
       );
@@ -62,12 +66,12 @@ export function WorkItemGateAnswer(props: {
       {canAnswer ? (
         <>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${id}-note`}>{gt("Note", { $context: "gate answer note" })}</Label>
+            <Label htmlFor={`${id}-note`}>{gt({ context: "gate answer note" })`Note`}</Label>
             <Textarea
               id={`${id}-note`}
               size="sm"
               value={note}
-              placeholder={gt("Optional when you approve")}
+              placeholder={gt`Optional when you approve`}
               disabled={sending !== null}
               aria-invalid={error !== null && note.trim() === ""}
               onChange={(event) => setNote(event.target.value)}
@@ -75,7 +79,7 @@ export function WorkItemGateAnswer(props: {
           </div>
           <div className="flex items-center gap-2">
             <Button size="xs" disabled={sending !== null} onClick={() => void submit("approved")}>
-              {sending === "approved" ? gt("Approving…") : gt("Approve")}
+              {sending === "approved" ? gt`Approving…` : gt`Approve`}
             </Button>
             <Button
               size="xs"
@@ -83,7 +87,7 @@ export function WorkItemGateAnswer(props: {
               disabled={sending !== null}
               onClick={() => void submit("rejected")}
             >
-              {sending === "rejected" ? gt("Rejecting…") : gt("Reject")}
+              {sending === "rejected" ? gt`Rejecting…` : gt`Reject`}
             </Button>
           </div>
           {error === null ? null : (
