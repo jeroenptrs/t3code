@@ -1,3 +1,5 @@
+import { factoryRoleLabel } from "@t3tools/client-runtime/factories";
+import { factorySaveInput, roleEnabledChange } from "@t3tools/client-runtime/factories";
 import {
   FACTORY_FOREMAN_ROLE,
   type EnvironmentId,
@@ -6,7 +8,7 @@ import {
   type FactoryRoleName,
 } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useId, useState } from "react";
 
@@ -50,20 +52,19 @@ import {
 } from "./FactoryRoleBinding";
 import {
   addRoleSaveInput,
-  factorySaveInput,
-  roleEnabledChange,
   roleNameError,
   type RoleNameError,
   type RoleStart,
 } from "./FactoryRoles.logic";
-import { factoryRoleLabel } from "./workItems.logic";
 
-export const ROLE_STATUS: Record<FactoryRoleStatus, { readonly tone: StatusTone; label: string }> =
-  {
-    issues: { tone: "destructive", label: msg("This role has problems") },
-    disabled: { tone: "muted", label: msg("Off", { $context: "a disabled factory role" }) },
-    enabled: { tone: "success", label: msg("On", { $context: "an enabled factory role" }) },
-  };
+export const ROLE_STATUS: Record<
+  FactoryRoleStatus,
+  { readonly tone: StatusTone; label: string | Msg }
+> = {
+  issues: { tone: "destructive", label: msg("This role has problems") },
+  disabled: { tone: "muted", label: msg({ context: "a disabled factory role" })`Off` },
+  enabled: { tone: "success", label: msg({ context: "an enabled factory role" })`On` },
+};
 
 function RoleRow(props: {
   readonly environmentId: EnvironmentId;
@@ -97,7 +98,7 @@ function RoleRow(props: {
             <Switch
               checked={role.enabled}
               disabled={props.busy || props.blocked}
-              aria-label={gt("Enable {role}", { role: label })}
+              aria-label={gt`Enable ${{ role: label }}`}
               onCheckedChange={(checked) => props.onToggle(role, checked)}
             />
           )}
@@ -131,7 +132,7 @@ export function FactoryRolesTab(props: FactoryTabProps) {
     if ("refusal" in result) {
       toastManager.add({
         type: "error",
-        title: enabled ? gt("Could not turn the role on") : gt("Could not turn the role off"),
+        title: enabled ? gt`Could not turn the role on` : gt`Could not turn the role off`,
         description: result.refusal.message,
       });
       return;
@@ -142,7 +143,7 @@ export function FactoryRolesTab(props: FactoryTabProps) {
   return (
     <>
       <SettingsSection
-        title={gt("Roles")}
+        title={gt`Roles`}
         headerAction={
           editable ? (
             <Button
@@ -205,18 +206,18 @@ function AddRoleDialog(props: {
   const [nameError, setNameError] = useState<RoleNameError | null>(null);
   const [refusal, setRefusal] = useState<FactorySaveRefusal | null>(null);
   const errorText: Record<RoleNameError, string> = {
-    empty: gt("Enter a name."),
-    too_long: gt("Use 64 characters or fewer."),
-    pattern: gt("Use lowercase letters, digits, and single hyphens, such as triage."),
-    reserved: gt("This name is a work item stage. Pick another."),
-    taken: gt("This factory already has a role with this name."),
+    empty: gt`Enter a name.`,
+    too_long: gt`Use 64 characters or fewer.`,
+    pattern: gt`Use lowercase letters, digits, and single hyphens, such as triage.`,
+    reserved: gt`This name is a work item stage. Pick another.`,
+    taken: gt`This factory already has a role with this name.`,
   };
   const startItems = [
     ...presets.map((preset) => ({
       value: preset.name,
-      label: gt("Preset {role}", { role: factoryRoleLabel(preset.name, messages) }),
+      label: gt`Preset ${{ role: factoryRoleLabel(preset.name, messages) }}`,
     })),
-    { value: SCRATCH, label: gt("From scratch") },
+    { value: SCRATCH, label: gt`From scratch` },
   ];
 
   const submit = async () => {
@@ -235,7 +236,7 @@ function AddRoleDialog(props: {
     }
     props.onSaved(result.saved);
     props.onClose();
-    toastManager.add({ type: "success", title: gt("Role added") });
+    toastManager.add({ type: "success", title: gt`Role added` });
     void navigate({ search: { tab: "roles", role: roleName } });
   };
 
@@ -261,7 +262,7 @@ function AddRoleDialog(props: {
           </DialogHeader>
           <DialogPanel>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${id}-name`}>{gt("Name", { $context: "role name" })}</Label>
+              <Label htmlFor={`${id}-name`}>{gt({ context: "role name" })`Name`}</Label>
               <Input
                 id={`${id}-name`}
                 value={name}
@@ -285,7 +286,7 @@ function AddRoleDialog(props: {
               )}
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`${id}-start`}>{gt("Start from")}</Label>
+              <Label htmlFor={`${id}-start`}>{gt`Start from`}</Label>
               <Select
                 value={start}
                 items={startItems}
@@ -317,7 +318,7 @@ function AddRoleDialog(props: {
               <T>Cancel</T>
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? gt("Adding…") : gt("Add role")}
+              {saving ? gt`Adding…` : gt`Add role`}
             </Button>
           </DialogFooter>
         </form>

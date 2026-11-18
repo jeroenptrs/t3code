@@ -2,10 +2,11 @@
  * Fork-only. The pieces every factory tab shares: the status dot, the issue count on a tab, the
  * save each view sends, and the loading and error states that keep a tab's footprint.
  */
+import { canSaveDefinition } from "@t3tools/client-runtime/factories";
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, Factory, FactoryIssue, FactorySaveInput } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { useState, type ReactNode } from "react";
 
 import { factoriesEnvironment, factoryErrorOf } from "../../state/factories";
@@ -26,7 +27,6 @@ import { Button } from "../ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { Skeleton } from "../ui/skeleton";
 import { cn } from "~/lib/utils";
-import { canSaveDefinition } from "./FactoryPage.logic";
 
 export type StatusTone = "success" | "warning" | "destructive" | "muted";
 
@@ -50,7 +50,13 @@ export function FactoryIssueCount({ count }: { readonly count: number }) {
     <Badge
       variant="warning"
       size="sm"
-      aria-label={gt("{count, plural, =1 {One problem} other {{count} problems}}", { count })}
+      aria-label={gt`${plural(
+        { count },
+        {
+          "=1": "One problem",
+          other: part`${{ count }} problems`,
+        },
+      )}`}
     >
       {count}
     </Badge>
@@ -70,7 +76,7 @@ export function useFactoryEditable(
     editable: canSave,
     blockedReason: canSaveDefinition(factory)
       ? null
-      : gt("Fix factory.json before saving. It could not be read."),
+      : gt`Fix factory.json before saving. It could not be read.`,
   };
 }
 
@@ -105,7 +111,7 @@ export function useFactorySave(environmentId: EnvironmentId) {
           factoryError?.message ??
           (error instanceof Error && error.message !== ""
             ? error.message
-            : gt("The factory could not be saved.")),
+            : gt`The factory could not be saved.`),
         issues: factoryError?.issues ?? [],
       },
     };
@@ -136,7 +142,7 @@ export function FactorySaveActions(props: {
     <div className="flex items-center gap-2">
       {props.dirty ? (
         <Button size="xs" variant="ghost" disabled={props.saving} onClick={props.onDiscard}>
-          {gt("Discard", { $context: "button, drops unsaved edits" })}
+          {gt({ context: "button, drops unsaved edits" })`Discard`}
         </Button>
       ) : null}
       <Button
@@ -145,7 +151,7 @@ export function FactorySaveActions(props: {
         title={props.disabledReason ?? undefined}
         onClick={props.onSave}
       >
-        {props.saving ? gt("Saving…") : gt("Save changes")}
+        {props.saving ? gt`Saving…` : gt`Save changes`}
       </Button>
     </div>
   );
