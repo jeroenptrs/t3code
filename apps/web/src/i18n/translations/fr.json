@@ -23325,6 +23325,23 @@
   "716d7803b27b2204": "Serveur",
   "a055b9e321fca88f": "Ajoutez une note pour refuser.",
   "6592d50bfdf6b692": "L’élément ne peut pas passer de {from} à {to}.",
+  "efbeb45b1a8af207": "Pas encore d’usine. Créez-en une pour traiter les éléments de travail d’un projet avec ses propres rôles.",
+  "49d1858c7666b5a4": "Pas encore d’usine",
+  "f8c2c599678e2e60": "Nouvel élément de travail dans {factory}",
+  "4bae6f80acb530ed": "Nouvelle usine",
+  "99b071f396bd6c0f": "Pas encore d’exécution ni de déclencheur",
+  "5f2da42a7a2abe64": [
+    "Nouvel élément de travail dans ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "92c01f25b469c00c": "Masquer ce qui appartient à {factory}",
+  "1492a6f4ede26c44": "Afficher ce qui appartient à {factory}",
+  "fea5b119aed850fa": "Utilisez des lettres minuscules, des chiffres et des tirets simples, comme nightly-triage.",
+  "b1b794caabbb77aa": "Ce projet a déjà une usine portant ce nom.",
   "cf52a36d7e3addbc": "Masquer l’avis",
   "da7d4dbce803bc20": "Déplacer {name}",
   "84907d3f205da004": "Choisissez ce qu’affiche la carte des détails du fil. Sur la carte, faites un clic droit pour cette liste ou faites glisser un élément pour le déplacer.",
