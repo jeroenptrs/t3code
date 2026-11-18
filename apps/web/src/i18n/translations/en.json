@@ -22948,6 +22948,23 @@
   "716d7803b27b2204": "Server",
   "a055b9e321fca88f": "Add a note to reject.",
   "6592d50bfdf6b692": "The item cannot move from {from} to {to}.",
+  "efbeb45b1a8af207": "No factories yet. Create one to run a project's work items through its own roles.",
+  "49d1858c7666b5a4": "No factories yet",
+  "f8c2c599678e2e60": "New work item in {factory}",
+  "4bae6f80acb530ed": "New factory",
+  "99b071f396bd6c0f": "No runs or triggers yet",
+  "5f2da42a7a2abe64": [
+    "New work item in ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "92c01f25b469c00c": "Hide what {factory} owns",
+  "1492a6f4ede26c44": "Show what {factory} owns",
+  "fea5b119aed850fa": "Use lowercase letters, digits, and single hyphens, such as nightly-triage.",
+  "b1b794caabbb77aa": "This project already has a factory with this name.",
   "cf52a36d7e3addbc": "Dismiss notice",
   "da7d4dbce803bc20": "Move {name}",
   "84907d3f205da004": "Choose what the thread details card shows. On the card, right-click for this list or drag an item to move it.",
