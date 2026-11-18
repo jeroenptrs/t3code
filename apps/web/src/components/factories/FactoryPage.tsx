@@ -12,7 +12,7 @@ import {
   type FactoryIssue,
   type FactoryRoleName,
 } from "@t3tools/contracts/factories";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { FactoryIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -57,7 +57,6 @@ import { FactoryRoleCard, type FactoryModelChoices } from "./FactoryRoleCard";
 import { FactorySkillsSection } from "./FactorySkillsSection";
 import { FactoryNeedsYou, FactoryWorkItems } from "./FactoryWorkItems";
 import type { WorkItemSearch } from "./workItems.logic";
-import { Link } from "@tanstack/react-router";
 
 export function FactoryPage(props: {
   readonly environmentId: EnvironmentId;
@@ -73,8 +72,6 @@ export function FactoryPage(props: {
   );
   const failure = factoryErrorOf(query.failure);
   const name = query.data?.name ?? parseFactoryId(factoryId)?.name ?? "Factory";
-  const foremanThreadId =
-    query.data?.threads.find((thread) => thread.role === "foreman")?.threadId ?? null;
 
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none isolate">
@@ -87,9 +84,6 @@ export function FactoryPage(props: {
               <h1 className="truncate">{name}</h1>
             </WorkspaceBreadcrumbItem>
           </WorkspaceBreadcrumb>
-          {foremanThreadId === null ? null : (
-            <ForemanLink environmentId={environmentId} threadId={foremanThreadId} />
-          )}
           {access.canRead ? (
             <Button
               size="icon-xs"
@@ -139,26 +133,6 @@ export function FactoryPage(props: {
         </ScrollArea>
       </div>
     </SidebarInset>
-  );
-}
-
-function ForemanLink(props: {
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
-}) {
-  return (
-    <Button
-      size="xs"
-      variant="ghost"
-      render={
-        <Link
-          to="/$environmentId/$threadId"
-          params={{ environmentId: props.environmentId, threadId: props.threadId }}
-        />
-      }
-    >
-      Foreman thread
-    </Button>
   );
 }
 
