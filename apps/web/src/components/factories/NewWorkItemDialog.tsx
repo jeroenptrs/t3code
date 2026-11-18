@@ -23,11 +23,14 @@ import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import { workItemFailureMessage } from "./workItems.logic";
+import { m } from "../../i18n/messages";
 
 /**
  * Which factory asked for the dialog, set by the factory page or the command palette and rendered
  * by the factory page, so the dialog outlives a palette that closes the moment its command runs.
  */
+import { msg } from "gt-react";
+
 const newWorkItemDialogAtom = Atom.make<{
   readonly environmentId: EnvironmentId;
   readonly factoryId: FactoryId;
@@ -96,15 +99,7 @@ function NewWorkItemDialog(props: {
       return;
     }
     props.onClose();
-    toastManager.add(
-      result.value.stage === "queued"
-        ? {
-            type: "success",
-            title: "Work item queued",
-            description: "It goes to the Foreman when the active item ends.",
-          }
-        : { type: "success", title: "Work item sent to the Foreman" },
-    );
+    toastManager.add({ type: "success", title: m(msg("Work item sent to the Foreman")) });
   };
 
   return (
