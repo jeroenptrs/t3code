@@ -4,7 +4,13 @@ import {
   resolveThreadWorkingStartedAt,
 } from "@t3tools/client-runtime/state/models";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
-import { type ThreadListSection } from "@t3tools/client-runtime/state/thread-list";
+import {
+  type ThreadListSection,
+  partitionThreadList,
+  resolveThreadListSection,
+  type PartitionableThread,
+  type PartitionThreadListInput,
+} from "@t3tools/client-runtime/state/thread-list";
 import {
   hasUnseenCompletion,
   resolveThreadListStatus,
@@ -21,7 +27,7 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import { defaultAnimateLayoutChanges, type AnimateLayoutChanges } from "@dnd-kit/sortable";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
@@ -204,6 +210,45 @@ export const animateSidebarLayoutChanges: AnimateLayoutChanges = (args) =>
 // Snoozed rows cannot accept drops without a wake time. Working rows only drag out as chat context.
 
 export type SidebarSection = ThreadListSection;
+
+export type SidebarSections<T> = { readonly [Section in SidebarSection]: readonly T[] };
+
+/** Home's section for a thread at rest. */
+export function resolveSidebarThreadShelf<T extends SidebarThreadSummary>(
+  thread: T,
+  input: {
+    readonly now: string;
+    readonly isWorking: (thread: T) => boolean;
+  },
+): SidebarSection {
+  const snoozed = effectiveSnoozed(thread, { now: input.now });
+  const settled = thread.settledOverride === "settled";
+  const pinned = thread.pinnedAt != null;
+  return resolveThreadListSection({
+    snoozed,
+    settled,
+    pinned,
+    working: !snoozed && !settled && !pinned && input.isWorking(thread),
+  });
+}
+
+/** Threads in Home's sections and order, for lists outside Home such as a factory's runs. */
+export function sectionSidebarThreads<T extends PartitionableThread>(
+  threads: readonly T[],
+  input: Pick<
+    PartitionThreadListInput<T>,
+    "now" | "workingShelfEnabled" | "isWorking" | "inboxReturnAt"
+  >,
+): SidebarSections<T> {
+  const partition = partitionThreadList({ ...input, threads });
+  return {
+    pinned: partition.pinnedThreads,
+    active: partition.activeThreads,
+    working: partition.workingThreads,
+    snoozed: partition.snoozedThreads,
+    settled: partition.settledThreads,
+  };
+}
 
 const SIDEBAR_MARKER_PREFIX = "sidebar-marker-";
 
