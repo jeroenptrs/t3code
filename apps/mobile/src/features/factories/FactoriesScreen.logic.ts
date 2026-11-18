@@ -1,4 +1,7 @@
 import type { EnvironmentId, FactorySummary, ProjectId } from "@t3tools/contracts";
+import { msg, plural, part } from "gt-react-native";
+
+import { m, type MessageResolver } from "../../i18n/messages";
 
 export interface EnvironmentFactoryList {
   readonly environmentId: EnvironmentId;
@@ -43,12 +46,31 @@ export function factoryAttentionTotal(lists: ReadonlyArray<EnvironmentFactoryLis
   return total;
 }
 
-export function describeFactoryAttention(attention: FactorySummary["attention"]): string {
-  const count = (value: number, one: string, many: string) =>
-    `${value} ${value === 1 ? one : many}`;
-  return [
-    count(attention.gatesWaiting, "gate waiting", "gates waiting"),
-    count(attention.failedRuns, "failed run", "failed runs"),
-    count(attention.questions, "question", "questions"),
-  ].join(", ");
+/** What waits on a person, or null when nothing does. */
+export function describeFactoryAttention(
+  attention: FactorySummary["attention"],
+  resolve: MessageResolver = m,
+): string | null {
+  if (attention.total === 0) return null;
+  return resolve(
+    msg`${plural(
+      { gates: attention.gatesWaiting },
+      {
+        one: part`${{ gates: attention.gatesWaiting }} gate waiting`,
+        other: part`${{ gates: attention.gatesWaiting }} gates waiting`,
+      },
+    )}, ${plural(
+      { failed: attention.failedRuns },
+      {
+        one: part`${{ failed: attention.failedRuns }} failed run`,
+        other: part`${{ failed: attention.failedRuns }} failed runs`,
+      },
+    )}, ${plural(
+      { questions: attention.questions },
+      {
+        one: part`${{ questions: attention.questions }} question`,
+        other: part`${{ questions: attention.questions }} questions`,
+      },
+    )}`,
+  );
 }
