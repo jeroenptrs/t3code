@@ -15,6 +15,7 @@ import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "../ui/empty";
+import { Input } from "../ui/input";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
@@ -43,6 +44,7 @@ import { SKILL_SOURCE_LABEL } from "./FactorySkills.logic";
 
 /** Fields a card shows its issues beside; the rest list above the cards. */
 const CARD_FIELDS = new Set([
+  "description",
   "model",
   "runtimeMode",
   "interactionMode",
@@ -71,7 +73,7 @@ export function FactoryRolePage(props: FactoryTabProps & { readonly role: Factor
       }
     >
       <ArrowLeftIcon />
-      {gt("Roles", { $context: "factory page tab" })}
+      {gt({ context: "factory page tab" })`Roles`}
     </Button>
   );
   if (role === undefined) {
@@ -81,9 +83,7 @@ export function FactoryRolePage(props: FactoryTabProps & { readonly role: Factor
         <Empty size="compact">
           <EmptyHeader>
             <EmptyTitle>
-              {gt("This factory has no role named {role}.", {
-                role: factoryRoleLabel(props.role, messages),
-              })}
+              {gt`This factory has no role named ${{ role: factoryRoleLabel(props.role, messages) }}.`}
             </EmptyTitle>
           </EmptyHeader>
         </Empty>
@@ -134,7 +134,7 @@ function RoleEditor(
     }
     props.onSaved(result.saved);
     setDraft(null);
-    toastManager.add({ type: "success", title: gt("Role saved") });
+    toastManager.add({ type: "success", title: gt`Role saved` });
   };
 
   return (
@@ -161,16 +161,43 @@ function RoleEditor(
       <FactorySaveError refusal={refusal} />
       <FactoryIssuesList issues={pageIssues} />
 
-      <SettingsSection title={gt("Instructions")}>
+      <SettingsSection title={gt({ context: "a factory role's one-line summary" })`Description`}>
+        <div className="flex flex-col gap-2 p-3 sm:p-4">
+          {editable ? (
+            <Input
+              id={`${id}-description`}
+              aria-label={gt({ context: "a factory role's one-line summary" })`Description`}
+              maxLength={200}
+              value={shown.description}
+              placeholder={gt`Blank keeps the preset's description, or none for a new role.`}
+              disabled={disabled}
+              onChange={(event) => {
+                const description = event.target.value;
+                edit((current) => ({ ...current, description }));
+              }}
+            />
+          ) : (
+            <p className="text-sm">{role.description}</p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {role.role === FACTORY_FOREMAN_ROLE
+              ? gt`One line on what this role does.`
+              : gt`One line on what this role does. The Foreman reads it to decide what to send here.`}
+          </p>
+          <FactoryFieldIssues issues={issuesFor(issues, role.role, "description")} />
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title={gt`Instructions`}>
         <div className="flex flex-col gap-2 p-3 sm:p-4">
           {editable ? (
             <Textarea
               id={`${id}-body`}
-              aria-label={gt("Instructions")}
+              aria-label={gt`Instructions`}
               className="max-h-[60vh] overflow-y-auto"
               rows={12}
               value={shown.body}
-              placeholder={gt("Blank keeps the preset's instructions, or none for a new role.")}
+              placeholder={gt`Blank keeps the preset's instructions, or none for a new role.`}
               disabled={disabled}
               onChange={(event) => {
                 const body = event.target.value;
@@ -187,7 +214,7 @@ function RoleEditor(
       </SettingsSection>
 
       <SettingsSection
-        title={gt("Skills")}
+        title={gt`Skills`}
         headerAction={
           editable ? (
             <Menu>
@@ -249,7 +276,7 @@ function RoleEditor(
                   variant="ghost-muted"
                   className="ms-auto"
                   disabled={disabled}
-                  aria-label={gt("Remove {skill}", { skill: name })}
+                  aria-label={gt`Remove ${{ skill: name }}`}
                   onClick={() =>
                     edit((current) => ({
                       ...current,
@@ -270,7 +297,7 @@ function RoleEditor(
         )}
       </SettingsSection>
 
-      <SettingsSection title={gt("Binding", { $context: "a role's model and modes" })}>
+      <SettingsSection title={gt({ context: "a role's model and modes" })`Binding`}>
         <div className="p-3 sm:p-4">
           <FactoryBindingFields
             environmentId={environmentId}
@@ -287,10 +314,10 @@ function RoleEditor(
       </SettingsSection>
 
       {editable && role.role !== FACTORY_FOREMAN_ROLE ? (
-        <SettingsSection title={gt("Danger zone")}>
+        <SettingsSection title={gt`Danger zone`}>
           <SettingsRow
-            title={gt("Remove role")}
-            description={gt("Takes the role out of this factory and deletes its file.")}
+            title={gt`Remove role`}
+            description={gt`Takes the role out of this factory and deletes its file.`}
             control={
               <Button
                 size="xs"
@@ -298,23 +325,21 @@ function RoleEditor(
                 disabled={saving || blockedReason !== null}
                 onClick={() => setRemoving(true)}
               >
-                {gt("Remove role")}
+                {gt`Remove role`}
               </Button>
             }
           />
           <FactoryConfirmDialog
             open={removing}
-            title={gt("Remove {role}?", { role: label })}
-            description={gt(
-              "The Foreman can no longer route work to it, and its file is deleted. This cannot be undone.",
-            )}
-            confirmLabel={gt("Remove role")}
+            title={gt`Remove ${{ role: label }}?`}
+            description={gt`The Foreman can no longer route work to it, and its file is deleted. This cannot be undone.`}
+            confirmLabel={gt`Remove role`}
             onClose={() => setRemoving(false)}
             onConfirm={async () => {
               const result = await save(removeRoleSaveInput(factory, role.role));
               if ("refusal" in result) return result.refusal.message;
               props.onSaved(result.saved);
-              toastManager.add({ type: "success", title: gt("Role removed") });
+              toastManager.add({ type: "success", title: gt`Role removed` });
               void navigate({ search: { tab: "roles" } });
               return null;
             }}
