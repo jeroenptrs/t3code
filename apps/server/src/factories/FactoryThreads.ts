@@ -1,13 +1,13 @@
 /**
  * The role a factory thread runs as, with its instructions and skills as the factory's files say
- * now: the role it was started as, or for a child the Foreman delegated, the role its task asked
- * for. Apart from `FactoryService` because provider sessions read it, and that service launches
+ * now: the role it was started as, or for a child the Foreman delegated, the role it was delegated
+ * as. Apart from `FactoryService` because provider sessions read it, and that service launches
  * threads through orchestration, so depending on it would make a layer cycle.
  */
 import {
+  FACTORY_FOREMAN_ROLE,
   FactoryRoleName,
   parseFactoryId,
-  FACTORY_FOREMAN_ROLE,
 } from "@t3tools/contracts/factories";
 import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { FactoryRoleInstructions } from "@t3tools/provider-core/server/mcpSession";
@@ -24,8 +24,8 @@ import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import {
   effectiveBinding,
   FACTORIES_DIRECTORY,
-  resolveRoleSkills,
   readFactoryFiles,
+  resolveRoleSkills,
   roleEnabled,
 } from "./factoryFiles.ts";
 import * as FactorySkillStore from "./FactorySkillStore.ts";
@@ -98,7 +98,7 @@ const make = Effect.gen(function* () {
 
   /**
    * The role, its file, the skills it binds that exist in binding order, and for the Foreman the
-   * enabled roles it can delegate to. Defaults fill in for a missing file or factory.
+   * enabled roles it can delegate to with what each is for. Defaults fill in for a missing file.
    */
   const boundRole = Effect.fn("FactoryThreads.boundRole")(function* (threadId: ThreadId) {
     const found = yield* factoryRole(threadId);
@@ -121,7 +121,10 @@ const make = Effect.gen(function* () {
                 entry.role !== FACTORY_FOREMAN_ROLE &&
                 roleEnabled(entry.role, entry.file?.binding ?? {}).enabled,
             )
-            .map((entry) => entry.role)
+            .map((entry) => ({
+              name: entry.role,
+              description: entry.file?.binding.description ?? roleDefaults(entry.role).description,
+            }))
         : null;
     return { ...found, body: file?.body ?? defaults.body, skills, delegates };
   });
