@@ -1714,8 +1714,12 @@ const layerJiraIssuesToolkit = servedToolkitRegistration(
   JiraIssuesHandlers.layer,
 );
 
-// Fork-only: software factory definitions under each project's .t3/factories.
-const layerFactoriesToolkit = servedToolkitRegistration(FactoriesToolkit, FactoriesHandlers.layer);
+// Fork-only: software factory definitions under each project's .t3/factories. Its delegate tool
+// runs the orchestrator's delegate path, so it shares that toolkit's service by layer memoization.
+const layerFactoriesToolkit = servedToolkitRegistration(
+  FactoriesToolkit,
+  FactoriesHandlers.layer,
+).pipe(Layer.provide(OrchestratorMcpService.layer));
 
 const layerDeviceStandardToolkitRegistration = servedToolkitRegistration(
   DeviceStandardToolkit,
