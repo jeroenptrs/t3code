@@ -18,6 +18,7 @@ import {
   FACTORY_FOREMAN_ROLE,
   FactoryRolePath,
   isReservedFactoryRoleName,
+  FactoryRoleDescription,
 } from "@t3tools/contracts/factories";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { type ProjectId, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
@@ -219,6 +220,10 @@ const bindingFields: Record<
   { readonly decode: (value: unknown) => Option.Option<unknown>; readonly expected: string }
 > = {
   enabled: { decode: Schema.decodeUnknownOption(Schema.Boolean), expected: "true or false" },
+  description: {
+    decode: Schema.decodeUnknownOption(FactoryRoleDescription),
+    expected: "one line of at most 200 characters",
+  },
   model: { decode: Schema.decodeUnknownOption(ModelSelection), expected: "{ instanceId, model }" },
   runtimeMode: {
     decode: Schema.decodeUnknownOption(RuntimeMode),
