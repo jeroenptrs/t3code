@@ -34,7 +34,7 @@ import {
 } from "@t3tools/contracts";
 import type { StaticScreenProps } from "@react-navigation/native";
 import * as Schema from "effect/Schema";
-import { msg, T, useGT, useMessages } from "gt-react-native";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -65,10 +65,10 @@ import { NewWorkItemSheet, WorkItemSheet, WorkItemStageText } from "./WorkItemSh
 
 type FactoryView = "overview" | "work-items" | "roles";
 
-const VIEW_LABELS: Record<FactoryView, string> = {
-  overview: msg("Overview", { $context: "factory page tab" }),
-  "work-items": msg("Work items", { $context: "factory page tab" }),
-  roles: msg("Roles", { $context: "factory page tab" }),
+const VIEW_LABELS: Record<FactoryView, string | Msg> = {
+  overview: msg({ context: "factory page tab" })`Overview`,
+  "work-items": msg({ context: "factory page tab" })`Work items`,
+  roles: msg({ context: "factory page tab" })`Roles`,
 };
 
 interface WorkItemFilter {
@@ -130,7 +130,7 @@ export function FactoryScreen({ route }: FactoryScreenProps) {
     workItemsToolbar && canCreate
       ? [
           {
-            accessibilityLabel: gt("New work item"),
+            accessibilityLabel: gt`New work item`,
             icon: "plus",
             onPress: () => setCreating(true),
           },
@@ -139,19 +139,19 @@ export function FactoryScreen({ route }: FactoryScreenProps) {
   const filterMenu: AppBarMenu | null =
     workItemsToolbar && factory !== null
       ? {
-          title: gt("Filter work items"),
+          title: gt`Filter work items`,
           icon: filtered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease",
           items: [
             {
               id: "stage",
               title:
                 filter.stage === undefined
-                  ? gt("Any stage")
+                  ? gt`Any stage`
                   : workItemStageLabel(filter.stage, messages),
               items: [
                 {
                   id: "stage:any",
-                  title: gt("Any stage"),
+                  title: gt`Any stage`,
                   selected: filter.stage === undefined,
                   onPress: () => setFilter(({ stage: _stage, ...rest }) => rest),
                 },
@@ -167,12 +167,12 @@ export function FactoryScreen({ route }: FactoryScreenProps) {
               id: "outcome",
               title:
                 filter.outcome === undefined
-                  ? gt("Any outcome")
+                  ? gt`Any outcome`
                   : messages(WORK_ITEM_OUTCOME_LABELS[filter.outcome]),
               items: [
                 {
                   id: "outcome:any",
-                  title: gt("Any outcome"),
+                  title: gt`Any outcome`,
                   selected: filter.outcome === undefined,
                   onPress: () => setFilter(({ outcome: _outcome, ...rest }) => rest),
                 },
@@ -193,20 +193,20 @@ export function FactoryScreen({ route }: FactoryScreenProps) {
   ) : !access.canRead ? (
     <EmptyState
       variant="plain"
-      title={gt("No access to factories")}
-      detail={gt("Factories need an operator or administrator role on this environment.")}
+      title={gt`No access to factories`}
+      detail={gt`Factories need an operator or administrator role on this environment.`}
     />
   ) : notFound ? (
     <EmptyState
       variant="plain"
-      title={gt("Factory not found")}
-      detail={gt("Its folder under .t3/factories was renamed or removed, or its project is gone.")}
+      title={gt`Factory not found`}
+      detail={gt`Its folder under .t3/factories was renamed or removed, or its project is gone.`}
     />
   ) : factory === null ? (
     read.error === null ? (
       <RowsSkeleton rows={3} />
     ) : (
-      <LoadError title={gt("Could not load the factory")} message={read.error} onRetry={refresh} />
+      <LoadError title={gt`Could not load the factory`} message={read.error} onRetry={refresh} />
     )
   ) : (
     <>
@@ -252,7 +252,7 @@ export function FactoryScreen({ route }: FactoryScreenProps) {
       menus={filterMenu === null ? undefined : [filterMenu]}
       refresh={
         access.canRead && !notFound
-          ? { accessibilityLabel: gt("Refresh factory"), onPress: refresh }
+          ? { accessibilityLabel: gt`Refresh factory`, onPress: refresh }
           : undefined
       }
     >
@@ -294,7 +294,7 @@ export function FactoryScreen({ route }: FactoryScreenProps) {
 function RowsSkeleton(props: { readonly rows: number }) {
   const gt = useGT();
   return (
-    <View accessibilityLabel={gt("Loading")} accessibilityState={{ busy: true }}>
+    <View accessibilityLabel={gt`Loading`} accessibilityState={{ busy: true }}>
       <SettingsSection>
         <SkeletonRows rows={props.rows} />
       </SettingsSection>
@@ -317,7 +317,7 @@ function LoadError(props: {
         {props.message}
       </Text>
       <View className="self-start">
-        <Button label={gt("Retry")} size="compact" onPress={props.onRetry} />
+        <Button label={gt`Retry`} size="compact" onPress={props.onRetry} />
       </View>
     </View>
   );
@@ -383,7 +383,7 @@ function NeedsYou(props: {
   const error = waiting.error ?? failed.error;
   const loaded = waiting.data !== null && failed.data !== null;
   return (
-    <SettingsSection title={gt("Needs you")}>
+    <SettingsSection title={gt`Needs you`}>
       {loaded ? (
         rows.length === 0 ? (
           <Text textRole="footnote" className="px-4 py-3 text-foreground-muted">
@@ -418,7 +418,7 @@ function NeedsYou(props: {
           </Text>
           <View className="self-start">
             <Button
-              label={gt("Retry")}
+              label={gt`Retry`}
               size="compact"
               onPress={() => factoriesEnvironment.refresh(appAtomRegistry, environmentId)}
             />
@@ -470,7 +470,7 @@ function WorkItems(props: {
       <RowsSkeleton rows={4} />
     ) : (
       <LoadError
-        title={gt("Could not load work items")}
+        title={gt`Could not load work items`}
         message={props.query.error}
         onRetry={props.onRetry}
       />
@@ -480,9 +480,9 @@ function WorkItems(props: {
     return (
       <EmptyState
         variant="plain"
-        title={gt("No work items yet")}
-        detail={gt("Send the factory a request, or attach a trigger that sends them.")}
-        {...(props.canCreate ? { actionLabel: gt("New work item"), onAction: props.onCreate } : {})}
+        title={gt`No work items yet`}
+        detail={gt`Send the factory a request, or attach a trigger that sends them.`}
+        {...(props.canCreate ? { actionLabel: gt`New work item`, onAction: props.onCreate } : {})}
       />
     );
   }
@@ -492,7 +492,7 @@ function WorkItems(props: {
         <Text textRole="footnote" className="text-foreground-muted">
           <T>No work items match these filters</T>
         </Text>
-        <Button label={gt("Clear filters")} size="compact" onPress={props.onClearFilter} />
+        <Button label={gt`Clear filters`} size="compact" onPress={props.onClearFilter} />
       </View>
     );
   }
@@ -547,23 +547,26 @@ function Roles(props: {
     if (isAtomCommandInterrupted(result)) return;
     const error = squashAtomCommandFailure(result);
     Dialog.alert(
-      enabled ? gt("Could not turn the role on") : gt("Could not turn the role off"),
+      enabled ? gt`Could not turn the role on` : gt`Could not turn the role off`,
       error instanceof Error && error.message !== ""
         ? error.message
-        : gt("The factory could not be saved."),
+        : gt`The factory could not be saved.`,
     );
   };
 
   return (
     <SettingsSection
-      title={gt("Roles")}
+      title={gt`Roles`}
       footer={
-        canSave && blocked ? gt("Fix factory.json before saving. It could not be read.") : undefined
+        canSave && blocked ? gt`Fix factory.json before saving. It could not be read.` : undefined
       }
     >
       {factory.roles.map((role, index) => {
         const label = factoryRoleLabel(role.role, messages);
-        const model = factoryModelLabel(role.binding.model, providers, messages);
+        // The model, then what the role is for, as the Foreman is told it.
+        const model = [factoryModelLabel(role.binding.model, providers, messages), role.description]
+          .filter((part) => part !== "")
+          .join(" · ");
         return (
           <View
             key={role.role}
