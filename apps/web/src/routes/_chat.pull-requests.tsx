@@ -65,6 +65,8 @@ export const Route = createFileRoute("/_chat/pull-requests")({
     selectedProjectId: Option.getOrUndefined(decodeProjectId(raw.selectedProjectId)),
     selectedHost: searchString(raw.selectedHost, 200),
     selectedEnvironmentId: Option.getOrUndefined(decodeEnvironmentId(raw.selectedEnvironmentId)),
+    walkthrough: raw.walkthrough === true || raw.walkthrough === "true" ? true : undefined,
+    expanded: raw.expanded === true || raw.expanded === "true" ? true : undefined,
     q: typeof raw.q === "string" && raw.q ? sliceSearchText(raw.q) : undefined,
     draft: raw.draft === "only" || raw.draft === "hide" ? raw.draft : undefined,
     review:
