@@ -19,7 +19,7 @@ import { memo, useCallback, useImperativeHandle, useMemo, useRef, useState, type
 
 import { useClientSettings } from "~/hooks/useSettings";
 import { useTheme } from "~/hooks/useTheme";
-import { fnv1a32, resolveDiffThemeName } from "~/lib/diffRendering";
+import { fnv1a32, useDiffThemeName } from "~/lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
 import { cn } from "~/lib/utils";
 
@@ -36,7 +36,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   DiffFileFoldButton,
   DiffFileHeaderMetadata,
-  pressedDiffHeaderPath,
+  pressedDiffHeaderFileKey,
   REPLACE_FILE_COUNTS_CSS,
 } from "./DiffFileHeaderControls";
 import {
@@ -54,6 +54,7 @@ import {
   type DiffWalkthroughSection,
   type DiffWalkthroughSectionNote,
 } from "./diffWalkthroughView.logic";
+import { CopyWalkthroughLinkButton } from "./CopyWalkthroughLinkButton";
 import { StyledDiffCodeView } from "./StyledDiffCodeView";
 import { useScopedCodeViewFileReveal } from "./useScopedCodeViewFileReveal";
 
@@ -367,6 +368,7 @@ function WalkthroughSections({
         >
           <ChevronRightIcon />
         </Button>
+        <CopyWalkthroughLinkButton />
         {/* A stale walkthrough offers this in its notice instead. */}
         {!hasGenerateAction || staleNotice !== null ? null : (
           <GenerateWalkthroughAction {...generateProps} verb="Regenerate" iconOnly />
@@ -765,6 +767,7 @@ function SectionBody({
       const file = fileByKey.get(item.id);
       return file === undefined ? null : (
         <DiffFileFoldButton
+          fileKey={item.id}
           collapsed={item.collapsed === true}
           onToggle={() => onToggleFoldRef.current(file.path)}
         />
@@ -811,18 +814,19 @@ function SectionBody({
     },
     [fileByKey, section.fileNotes],
   );
+  const diffThemeName = useDiffThemeName(resolvedTheme);
   const options = useMemo(
     () => ({
       diffStyle: diffLayout === "split" ? ("split" as const) : ("unified" as const),
       lineDiffType: "none" as const,
       overflow: wordWrap ? ("wrap" as const) : ("scroll" as const),
-      theme: resolveDiffThemeName(resolvedTheme),
+      theme: diffThemeName,
       preferredHighlighter: PREFERRED_HIGHLIGHTER,
       themeType: resolvedTheme,
       stickyHeaders: true,
       ...(loadDiffFiles === undefined ? {} : { loadDiffFiles }),
     }),
-    [diffLayout, loadDiffFiles, resolvedTheme, wordWrap],
+    [diffLayout, diffThemeName, loadDiffFiles, resolvedTheme, wordWrap],
   );
 
   return (
@@ -926,8 +930,9 @@ function SectionBody({
       <div
         className="relative min-h-0 min-w-0 flex-1"
         onClickCapture={(event) => {
-          const path = pressedDiffHeaderPath(event);
-          if (path !== null && fileByPath.has(path)) onToggleFold(path);
+          const fileKey = pressedDiffHeaderFileKey(event);
+          const file = fileKey === null ? undefined : fileByKey.get(fileKey);
+          if (file !== undefined) onToggleFold(file.path);
         }}
       >
         {/* The viewer virtualizes against the element it scrolls, so it owns that element. */}
