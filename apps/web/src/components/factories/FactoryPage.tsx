@@ -1,10 +1,11 @@
 /**
- * Fork-only. One factory: its definition, its three roles, and what of its work needs a person.
- * Operators read it; administrators edit the definition and role files and save them in one go,
- * and manage the skills its roles bind one at a time.
+ * Fork-only. One factory: a header with its status, name, and tabs, and one view per tab. Each view
+ * saves its own changes; nothing is held across tabs.
  */
-import { FactoryId, parseFactoryId, type Factory } from "@t3tools/contracts/factories";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { FactoryId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { parseFactoryId, type Factory } from "@t3tools/contracts/factories";
+import { useNavigate } from "@tanstack/react-router";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { FactoryIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -15,10 +16,10 @@ import { useEnvironmentQuery } from "../../state/query";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "../ui/empty";
 import { ScrollArea } from "../ui/scroll-area";
 import { SidebarInset } from "../ui/sidebar";
-import { WorkspacePageContainer } from "../WorkspacePageContainer";
-import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { Skeleton } from "../ui/skeleton";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { WorkspacePageContainer } from "../WorkspacePageContainer";
+import { WorkspacePageHeader } from "../WorkspacePageHeader";
 import { NewWorkItemDialogHost } from "./NewWorkItemDialog";
 import { FactoryOverviewTab } from "./FactoryOverviewTab";
 import {
@@ -38,21 +39,20 @@ import {
   type StatusTone,
 } from "./FactoryPageParts";
 import { FactoryRolePage } from "./FactoryRolePage";
+import { FactoryTriggerIssuesPage } from "./FactoryTriggerIssuesPage";
 import { FactoryRolesTab } from "./FactoryRolesTab";
 import { FactorySettingsTab } from "./FactorySettingsTab";
 import { FactorySkillsTab } from "./FactorySkillsTab";
 import { FactoryTriggersTab } from "./FactoryTriggersTab";
 import { FactoryWorkItemsTab } from "./FactoryWorkItemsTab";
-import { useNavigate } from "@tanstack/react-router";
-import { msg, T, useGT, useMessages } from "gt-react";
 
-const TAB_LABELS: Record<FactoryTab, string> = {
-  overview: msg("Overview", { $context: "factory page tab" }),
-  "work-items": msg("Work items", { $context: "factory page tab" }),
-  roles: msg("Roles", { $context: "factory page tab" }),
-  skills: msg("Skills", { $context: "factory page tab" }),
-  triggers: msg("Triggers", { $context: "factory page tab" }),
-  settings: msg("Settings", { $context: "factory page tab" }),
+const TAB_LABELS: Record<FactoryTab, string | Msg> = {
+  overview: msg({ context: "factory page tab" })`Overview`,
+  "work-items": msg({ context: "factory page tab" })`Work items`,
+  roles: msg({ context: "factory page tab" })`Roles`,
+  skills: msg({ context: "factory page tab" })`Skills`,
+  triggers: msg({ context: "factory page tab" })`Triggers`,
+  settings: msg({ context: "factory page tab" })`Settings`,
 };
 
 const STATUS: Record<FactoryStatus, { readonly tone: StatusTone; readonly label: string }> = {
@@ -124,7 +124,7 @@ export function FactoryPage(props: {
           </div>
           {access.canRead && !notFound ? (
             <nav
-              aria-label={gt("Factory tabs")}
+              aria-label={gt`Factory tabs`}
               className="ms-2 flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]"
             >
               <ToggleGroup
@@ -183,7 +183,7 @@ export function FactoryPage(props: {
                 <FactoryCardSkeleton rows={tab === "overview" ? 2 : 4} />
               ) : (
                 <FactoryLoadError
-                  title={gt("Could not load the factory")}
+                  title={gt`Could not load the factory`}
                   message={query.error}
                   onRetry={retry}
                 />
@@ -201,7 +201,15 @@ export function FactoryPage(props: {
             ) : tab === "skills" ? (
               <FactorySkillsTab {...tabProps} />
             ) : tab === "triggers" ? (
-              <FactoryTriggersTab {...tabProps} />
+              search.trigger === undefined ? (
+                <FactoryTriggersTab {...tabProps} />
+              ) : (
+                <FactoryTriggerIssuesPage
+                  key={search.trigger}
+                  {...tabProps}
+                  triggerId={search.trigger}
+                />
+              )
             ) : (
               <FactorySettingsTab {...tabProps} />
             )}
