@@ -63,7 +63,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { msg, T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
+import { msg, T, useGT, useLocale, useMessages, Var, plural, part, type Msg } from "gt-react";
 import { m } from "../../i18n/messages";
 
 import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
@@ -121,6 +121,7 @@ import {
   WebhookFiltersField,
 } from "./scheduledTaskFields";
 import { TriggerTemplatesSection } from "./TriggerTemplatesSettings";
+import { NeutralPollTriggerFields } from "./NeutralPollTriggerFields";
 import { GitLabProjectsTriggerFields } from "./GitLabProjectsTriggerFields";
 import { JiraQueryTriggerFields } from "./JiraQueryTriggerFields";
 import {
@@ -131,7 +132,8 @@ import {
   changeDraftProject,
   JIRA_QUERY_DRAFT_DEFAULTS,
   GITLAB_PROJECTS_DRAFT_DEFAULTS,
-  timeScheduleLabel,
+  isPolledMode,
+  NEUTRAL_POLL_DRAFT_DEFAULTS,
   triggerSourceOfMode,
   triggerSummary,
   isTriggerFilterSource,
@@ -232,6 +234,10 @@ const TRIGGER_SOURCE_DESCRIPTIONS: Record<TriggerFilterSourceKind, string> = {
   slack: "Runs when the Slack integration passes a message to this environment.",
   gitlab_projects:
     "Checks GitLab projects or a group as the host's glab sign-in on this environment and runs when a merge request opens, changes, merges, or closes, or a pipeline finishes. The first check runs for the open merge requests it finds; a later change to the projects only records them.",
+  issues:
+    "Checks the issue trackers this project is connected to, as the Issues page reads them, and runs when an issue opens, closes, or changes state, labels, or assignees. Jira is read as the site's service account.",
+  pull_requests:
+    "Checks the pull requests of this project's repositories, as the Pull requests page reads them, and runs when one opens, changes, merges, closes, or its checks change.",
 };
 
 const EMPTY_DRAFT: DraftState = {
@@ -274,6 +280,7 @@ const EMPTY_DRAFT: DraftState = {
   pollStart: "changes",
   ...JIRA_QUERY_DRAFT_DEFAULTS,
   ...GITLAB_PROJECTS_DRAFT_DEFAULTS,
+  ...NEUTRAL_POLL_DRAFT_DEFAULTS,
   triage: triageDraft(undefined),
 };
 
@@ -323,7 +330,7 @@ function deliveryOutcomeVariant(outcome: string) {
   return "outline";
 }
 
-const RUN_STATUS_LABELS: Record<ScheduledTask["lastRunStatus"], string> = {
+const RUN_STATUS_LABELS: Record<ScheduledTask["lastRunStatus"], string | Msg> = {
   never: msg("Never run"),
   running: msg({ context: "scheduled task run status" })`Running`,
   succeeded: msg("Succeeded"),
@@ -883,7 +890,11 @@ function ScheduledTaskRow({
   const remove = useAtomCommand(serverEnvironment.deleteScheduledTask, {
     label: "scheduled task delete",
   });
-  const polled = task.schedule.type === "jira_query" || task.schedule.type === "gitlab_projects";
+  const polled =
+    task.schedule.type === "jira_query" ||
+    task.schedule.type === "gitlab_projects" ||
+    task.schedule.type === "issues" ||
+    task.schedule.type === "pull_requests";
   const act = async (action: "toggle" | "run" | "fire" | "delete") => {
     if (busy || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
     if (action === "delete") {
@@ -901,7 +912,7 @@ function ScheduledTaskRow({
           ? await run({ environmentId, input: { id: task.id } })
           : action === "fire"
             ? await fire({ environmentId, input: { id: task.id } })
-          : await remove({ environmentId, input: { id: task.id } });
+            : await remove({ environmentId, input: { id: task.id } });
     setBusy(false);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       toastManager.add(
@@ -1529,67 +1540,70 @@ function ScheduledTaskDestination({
         </>
       ) : (
         <>
-      {threadMode !== "new_thread" ? (
-        <Combobox
-          items={items}
-          filteredItems={items}
-          filter={null}
-          autoHighlight
-          open={open && !disabled}
-          onOpenChange={handleOpenChange}
-          value={threadId}
-          onValueChange={(value) => {
-            if (value !== null && value !== threadId) onSelect(value);
-            handleOpenChange(false);
-          }}
-        >
-          <ComboboxTrigger
-            id={
-              onThreadModeChange
-                ? "scheduled-task-destination-thread"
-                : "scheduled-task-destination"
-            }
-            aria-label={onThreadModeChange ? gt`Destination thread` : undefined}
-            disabled={disabled}
-            render={<Button variant="outline" size="sm" />}
-            className="w-full justify-between"
-          >
-            <MessageSquareIcon className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 truncate text-left" dir={textDirection(currentLabel)}>
-              {currentLabel}
-            </span>
-            <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
-          </ComboboxTrigger>
-          <ComboboxPopup align="start" side="bottom" className="w-80">
-            <ComboboxSearchInput
-              aria-label={gt`Search threads`}
-              placeholder={gt`Search all threads...`}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <ComboboxEmpty>
-              <T>No threads found.</T>
-            </ComboboxEmpty>
-            <ComboboxList scrollAreaClassName="max-h-72">
-              {rows.map((row, index) => (
-                <ComboboxItem key={row.id} index={index} value={row.id}>
-                  <span className="block truncate" dir={textDirection(row.title)}>
-                    {row.title}
-                  </span>
-                </ComboboxItem>
-              ))}
-            </ComboboxList>
-          </ComboboxPopup>
-        </Combobox>
-      ) : null}
-      <div className="space-y-1 text-sm">
-        <p className="text-muted-foreground">{detail}</p>
-        {threadMode !== "new_thread" ? (
-          <p className="text-muted-foreground">
-            <T>Deleting the thread also deletes this task.</T>
-          </p>
-        ) : null}
-      </div>
+          {threadMode !== "new_thread" ? (
+            <Combobox
+              items={items}
+              filteredItems={items}
+              filter={null}
+              autoHighlight
+              open={open && !disabled}
+              onOpenChange={handleOpenChange}
+              value={threadId}
+              onValueChange={(value) => {
+                if (value !== null && value !== threadId) onSelect(value);
+                handleOpenChange(false);
+              }}
+            >
+              <ComboboxTrigger
+                id={
+                  onThreadModeChange
+                    ? "scheduled-task-destination-thread"
+                    : "scheduled-task-destination"
+                }
+                aria-label={onThreadModeChange ? gt`Destination thread` : undefined}
+                disabled={disabled}
+                render={<Button variant="outline" size="sm" />}
+                className="w-full justify-between"
+              >
+                <MessageSquareIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                <span
+                  className="min-w-0 flex-1 truncate text-left"
+                  dir={textDirection(currentLabel)}
+                >
+                  {currentLabel}
+                </span>
+                <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
+              </ComboboxTrigger>
+              <ComboboxPopup align="start" side="bottom" className="w-80">
+                <ComboboxSearchInput
+                  aria-label={gt`Search threads`}
+                  placeholder={gt`Search all threads...`}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+                <ComboboxEmpty>
+                  <T>No threads found.</T>
+                </ComboboxEmpty>
+                <ComboboxList scrollAreaClassName="max-h-72">
+                  {rows.map((row, index) => (
+                    <ComboboxItem key={row.id} index={index} value={row.id}>
+                      <span className="block truncate" dir={textDirection(row.title)}>
+                        {row.title}
+                      </span>
+                    </ComboboxItem>
+                  ))}
+                </ComboboxList>
+              </ComboboxPopup>
+            </Combobox>
+          ) : null}
+          <div className="space-y-1 text-sm">
+            <p className="text-muted-foreground">{detail}</p>
+            {threadMode !== "new_thread" ? (
+              <p className="text-muted-foreground">
+                <T>Deleting the thread also deletes this task.</T>
+              </p>
+            ) : null}
+          </div>
         </>
       )}
     </Field>
@@ -2282,9 +2296,14 @@ function ScheduledTaskEditorForm({
                     onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
                   />
                 ) : null}
-                {draft.editingId === null &&
-                (draft.scheduleMode === "jira_query" ||
-                  draft.scheduleMode === "gitlab_projects") ? (
+                {draft.scheduleMode === "issues" || draft.scheduleMode === "pull_requests" ? (
+                  <NeutralPollTriggerFields
+                    kind={draft.scheduleMode}
+                    draft={draft}
+                    onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+                  />
+                ) : null}
+                {draft.editingId === null && isPolledMode(draft.scheduleMode) ? (
                   <PollStartField
                     value={draft.pollStart}
                     onChange={(pollStart) => setDraft((current) => ({ ...current, pollStart }))}
@@ -2507,31 +2526,31 @@ function ScheduledTaskEditorForm({
             </Field>
 
             {workItemTarget ? null : (
-            <Field label={gt`Workspace`} htmlFor="scheduled-task-workspace">
-              <Select
-                value={draft.workspaceMode}
-                onValueChange={(value) =>
-                  setDraft((current) => ({ ...current, workspaceMode: value as WorkspaceMode }))
-                }
-              >
-                <SelectTrigger size="sm" id="scheduled-task-workspace">
+              <Field label={gt`Workspace`} htmlFor="scheduled-task-workspace">
+                <Select
+                  value={draft.workspaceMode}
+                  onValueChange={(value) =>
+                    setDraft((current) => ({ ...current, workspaceMode: value as WorkspaceMode }))
+                  }
+                >
+                  <SelectTrigger size="sm" id="scheduled-task-workspace">
                     <SelectValue>
                       {messages(WORKSPACE_MODE_LABELS[draft.workspaceMode])}
                     </SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  <SelectItem value="worktree">
-                    <T>Create a new worktree</T>
-                  </SelectItem>
-                  <SelectItem value="root">
-                    <T>Use the project checkout</T>
-                  </SelectItem>
-                  <SelectItem value="existing_worktree">
-                    <T>Use a specific checkout</T>
-                  </SelectItem>
-                </SelectPopup>
-              </Select>
-            </Field>
+                  </SelectTrigger>
+                  <SelectPopup>
+                    <SelectItem value="worktree">
+                      <T>Create a new worktree</T>
+                    </SelectItem>
+                    <SelectItem value="root">
+                      <T>Use the project checkout</T>
+                    </SelectItem>
+                    <SelectItem value="existing_worktree">
+                      <T>Use a specific checkout</T>
+                    </SelectItem>
+                  </SelectPopup>
+                </Select>
+              </Field>
             )}
           </div>
 
@@ -2572,55 +2591,55 @@ function ScheduledTaskEditorForm({
           ) : null}
 
           {workItemTarget ? null : (
-          <Field label={gt`Model`}>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <ProviderModelPicker
-                environmentId={environmentId}
-                // The saved selection only seeds new threads; bound runs ignore it.
-                disabled={saving || !connected || draft.threadId !== ""}
-                activeInstanceId={shownInstanceId}
-                model={shownModel}
-                lockedProvider={null}
-                instanceEntries={instanceEntries}
-                modelOptionsByInstance={modelOptionsByInstance}
-                isComposerOwned={false}
-                triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                onInstanceModelChange={(instanceId, model) => {
+            <Field label={gt`Model`}>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <ProviderModelPicker
+                  environmentId={environmentId}
+                  // The saved selection only seeds new threads; bound runs ignore it.
+                  disabled={saving || !connected || draft.threadId !== ""}
+                  activeInstanceId={shownInstanceId}
+                  model={shownModel}
+                  lockedProvider={null}
+                  instanceEntries={instanceEntries}
+                  modelOptionsByInstance={modelOptionsByInstance}
+                  isComposerOwned={false}
+                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                  onInstanceModelChange={(instanceId, model) => {
                     if (
                       instanceId === activeSelection?.instanceId &&
                       model === activeSelection.model
                     )
-                    return;
-                  setDraft((current) => ({
-                    ...current,
-                    modelSelection: createModelSelection(instanceId, model),
-                  }));
-                }}
-              />
-              {!draft.threadId && activeSelection && activeEntry ? (
-                <TraitsPicker
-                  provider={activeEntry.driverKind}
-                  models={activeEntry.models}
-                  model={activeModel}
-                  modelOptions={activeSelection.options ?? []}
-                  allowPromptInjectedEffort={false}
-                  includePlanAgent={selectsPlanAgent(activeSelection.options)}
-                  disabled={saving || !connected}
-                  triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-                  onModelOptionsChange={(options) =>
+                      return;
                     setDraft((current) => ({
                       ...current,
+                      modelSelection: createModelSelection(instanceId, model),
+                    }));
+                  }}
+                />
+                {!draft.threadId && activeSelection && activeEntry ? (
+                  <TraitsPicker
+                    provider={activeEntry.driverKind}
+                    models={activeEntry.models}
+                    model={activeModel}
+                    modelOptions={activeSelection.options ?? []}
+                    allowPromptInjectedEffort={false}
+                    includePlanAgent={selectsPlanAgent(activeSelection.options)}
+                    disabled={saving || !connected}
+                    triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                    onModelOptionsChange={(options) =>
+                      setDraft((current) => ({
+                        ...current,
                         modelSelection: createModelSelection(
                           activeInstanceId,
                           activeModel,
                           options,
                         ),
-                    }))
-                  }
-                />
-              ) : null}
-            </div>
-          </Field>
+                      }))
+                    }
+                  />
+                ) : null}
+              </div>
+            </Field>
           )}
 
           <TriageField
