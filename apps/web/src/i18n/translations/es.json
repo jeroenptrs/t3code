@@ -14706,5 +14706,15 @@
   "598e809696fe21d9": "Bloquear la relación de aspecto del viewport",
   "f015055c5e278657": "Desbloquear la relación de aspecto del viewport",
   "d3e2def23ddae7ad": "Girar el viewport",
-  "03602b7aee75e4b2": "Cerrar la barra de dispositivos"
+  "03602b7aee75e4b2": "Cerrar la barra de dispositivos",
+  "f9fcc101bd2845a3": "Editar en los ajustes del proyecto",
+  "c320f2739e41aaac": "Añade una carpeta en los ajustes de Repositorios del proyecto.",
+  "e10ed6effe778b8e": "El proyecto aún no abarca ningún repositorio.",
+  "b8b75331cacbc11d": "Trabaja en {repositories}",
+  "0b1a8752b2688bbd": "No se pudo crear la Factory.",
+  "79ccb5919e5e1541": "No hay proyectos aquí",
+  "4e240ec5d72ebfd4": "Letras minúsculas, dígitos y guiones. Da nombre a la carpeta.",
+  "067007b4fd5f1b5b": "Crear Factory",
+  "d430c9ca053aa271": "La definición está en el proyecto, en .t3/factories. Empieza con los roles integrados foreman, implement y review.",
+  "cc5d2f5ce8ee576e": "Entorno"
 }

@@ -14444,5 +14444,15 @@
   "598e809696fe21d9": "Lås visningsytans proportioner",
   "f015055c5e278657": "Lås upp visningsytans proportioner",
   "d3e2def23ddae7ad": "Rotera visningsytan",
-  "03602b7aee75e4b2": "Stäng enhetsverktygsfältet"
+  "03602b7aee75e4b2": "Stäng enhetsverktygsfältet",
+  "f9fcc101bd2845a3": "Redigera i projektinställningarna",
+  "c320f2739e41aaac": "Lägg till en mapp i projektets inställningar för repon.",
+  "e10ed6effe778b8e": "Projektet omfattar inga repon än.",
+  "b8b75331cacbc11d": "Arbetar i {repositories}",
+  "0b1a8752b2688bbd": "Factoryn kunde inte skapas.",
+  "79ccb5919e5e1541": "Inga projekt här",
+  "4e240ec5d72ebfd4": "Gemener, siffror och bindestreck. Det blir mappens namn.",
+  "067007b4fd5f1b5b": "Skapa Factory",
+  "d430c9ca053aa271": "Definitionen finns i projektet under .t3/factories. Den börjar med de inbyggda rollerna foreman, implement och review.",
+  "cc5d2f5ce8ee576e": "Miljö"
 }
