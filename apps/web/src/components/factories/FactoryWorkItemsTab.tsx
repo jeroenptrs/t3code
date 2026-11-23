@@ -1,6 +1,9 @@
 import {
   canDropWorkItem,
+  implementationLabel,
   isDismissedFailure,
+  latestImplementation,
+  latestReview,
   runningRoles,
   runningRolesLabel,
   WORK_ITEM_OUTCOME_LABELS,
@@ -96,7 +99,7 @@ function WorkItemStageBadge(props: { readonly item: WorkItemSummary }) {
       </Badge>
       {dismissed ? (
         <span className="text-xs text-muted-foreground">
-          {gt("Dismissed", { $context: "a failed work item a person no longer needs to act on" })}
+          {gt({ context: "a failed work item a person no longer needs to act on" })`Dismissed`}
         </span>
       ) : null}
     </span>
@@ -182,7 +185,7 @@ export function FactoryWorkItemsTab(props: FactoryTabProps) {
       <WorkItemsSkeleton />
     ) : (
       <FactoryLoadError
-        title={gt("Could not load work items")}
+        title={gt`Could not load work items`}
         message={query.error}
         onRetry={() => factoriesEnvironment.refresh(appAtomRegistry, environmentId)}
       />
@@ -212,15 +215,15 @@ export function FactoryWorkItemsTab(props: FactoryTabProps) {
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <FilterSelect
-          label={gt("Stage", { $context: "work item filter" })}
-          allLabel={gt("Any stage")}
+          label={gt({ context: "work item filter" })`Stage`}
+          allLabel={gt`Any stage`}
           value={search.stage}
           options={stageOptions}
           onChange={(stage) => setSearch({ stage })}
         />
         <FilterSelect
-          label={gt("Outcome", { $context: "work item filter" })}
-          allLabel={gt("Any outcome")}
+          label={gt({ context: "work item filter" })`Outcome`}
+          allLabel={gt`Any outcome`}
           value={search.outcome}
           options={outcomeOptions}
           onChange={(outcome) => setSearch({ outcome })}
@@ -229,7 +232,7 @@ export function FactoryWorkItemsTab(props: FactoryTabProps) {
           <Button
             size="icon-xs"
             variant="ghost-muted"
-            aria-label={gt("Refresh work items")}
+            aria-label={gt`Refresh work items`}
             onClick={() => factoriesEnvironment.refresh(appAtomRegistry, environmentId)}
           >
             <RefreshIcon refreshing={query.isPending} />
@@ -256,12 +259,12 @@ export function FactoryWorkItemsTab(props: FactoryTabProps) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{gt("Title", { $context: "work item column" })}</TableHead>
-              <TableHead>{gt("Stage", { $context: "work item column" })}</TableHead>
+              <TableHead>{gt({ context: "work item column" })`Title`}</TableHead>
+              <TableHead>{gt({ context: "work item column" })`Stage`}</TableHead>
               <TableHead className="max-sm:hidden">
-                {gt("Source", { $context: "work item column" })}
+                {gt({ context: "work item column" })`Source`}
               </TableHead>
-              <TableHead>{gt("Updated", { $context: "work item column" })}</TableHead>
+              <TableHead>{gt({ context: "work item column" })`Updated`}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -353,7 +356,7 @@ function WorkItemDetail(props: {
       <>
         <SheetHeader>
           <SheetTitle>
-            {query.error === null ? <Skeleton className="h-6 w-56" /> : gt("Work item")}
+            {query.error === null ? <Skeleton className="h-6 w-56" /> : gt`Work item`}
           </SheetTitle>
         </SheetHeader>
         <div className="flex flex-col gap-3 px-6 pb-6">
@@ -364,7 +367,7 @@ function WorkItemDetail(props: {
             </>
           ) : (
             <FactoryLoadError
-              title={gt("Could not load the work item")}
+              title={gt`Could not load the work item`}
               message={query.error}
               onRetry={query.refresh}
             />
@@ -410,6 +413,7 @@ function WorkItemDetail(props: {
             question={item.gate.question}
           />
         ) : null}
+        <WorkItemResults item={item} />
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-medium">
             <T>Request</T>
@@ -431,10 +435,7 @@ function WorkItemDetail(props: {
                   <span>
                     {transition.from === transition.to
                       ? workItemStageLabel(transition.to, messages)
-                      : gt("{from} to {to}", {
-                          from: workItemStageLabel(transition.from, messages),
-                          to: workItemStageLabel(transition.to, messages),
-                        })}
+                      : gt`${{ from: workItemStageLabel(transition.from, messages) }} to ${{ to: workItemStageLabel(transition.to, messages) }}`}
                   </span>
                   <span className="flex gap-2 text-xs text-muted-foreground">
                     <span>{workItemActorLabel(transition.actor, messages)}</span>
@@ -453,6 +454,76 @@ function WorkItemDetail(props: {
           )}
         </section>
       </div>
+    </>
+  );
+}
+
+/** What the children returned as data: the latest review and the latest implementation. */
+function WorkItemResults(props: { readonly item: WorkItemSummary }) {
+  const gt = useGT();
+  const review = latestReview(props.item);
+  const implementation = latestImplementation(props.item);
+  if (review === null && implementation === null) return null;
+  return (
+    <>
+      {implementation === null ? null : (
+        <section className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium">
+            <T>Implementation</T>
+          </h3>
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-mono text-xs">{implementationLabel(implementation)}</span>
+            <Badge variant={implementation.checksPassed ? "success" : "warning"}>
+              {implementation.checksPassed ? gt`Checks passed` : gt`Checks failed`}
+            </Badge>
+          </p>
+          <p className="text-sm whitespace-pre-wrap text-muted-foreground">
+            {implementation.summary}
+          </p>
+        </section>
+      )}
+      {review === null ? null : (
+        <section className="flex flex-col gap-2">
+          <h3 className="flex items-center gap-2 text-sm font-medium">
+            <T>Review</T>
+            <Badge variant={review.verdict === "approve" ? "success" : "warning"}>
+              {review.verdict === "approve"
+                ? gt({ context: "a review verdict" })`Approved`
+                : gt({ context: "a review verdict" })`Changes requested`}
+            </Badge>
+          </h3>
+          {review.findings.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              <T>No findings</T>
+            </p>
+          ) : (
+            <ol className="flex flex-col gap-2">
+              {review.findings.map((finding) => (
+                <li
+                  key={`${finding.file ?? ""}:${finding.line ?? ""}:${finding.summary}`}
+                  className="flex flex-col gap-0.5 text-sm"
+                >
+                  <span className="whitespace-pre-wrap">{finding.summary}</span>
+                  <span className="flex gap-2 text-xs text-muted-foreground">
+                    {finding.file === undefined ? null : (
+                      <span className="font-mono">
+                        {finding.line === undefined
+                          ? finding.file
+                          : `${finding.file}:${finding.line}`}
+                      </span>
+                    )}
+                    <span>
+                      {finding.blocking
+                        ? gt({ context: "a review finding" })`Blocking`
+                        : gt({ context: "a review finding" })`Not blocking`}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
     </>
   );
 }
@@ -491,12 +562,10 @@ function WorkItemActions(props: {
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
-        title: dismissed
-          ? gt("Could not restore the failure")
-          : gt("Could not dismiss the failure"),
+        title: dismissed ? gt`Could not restore the failure` : gt`Could not dismiss the failure`,
         description: workItemFailureMessage(
           squashAtomCommandFailure(result),
-          gt("The failure could not be updated."),
+          gt`The failure could not be updated.`,
           messages,
         ),
       });
@@ -512,7 +581,7 @@ function WorkItemActions(props: {
           disabled={dismissing}
           onClick={() => void toggleDismissed()}
         >
-          {dismissed ? gt("Restore failure") : gt("Dismiss failure")}
+          {dismissed ? gt`Restore failure` : gt`Dismiss failure`}
         </Button>
       ) : null}
       {canDrop && canDropWorkItem(item) ? (
@@ -522,18 +591,16 @@ function WorkItemActions(props: {
           </Button>
           <FactoryConfirmDialog
             open={confirmingDrop}
-            title={gt("Drop {title}?", { title: item.title })}
-            description={gt(
-              "The item ends as dropped and its Foreman thread is told to stop. This cannot be undone.",
-            )}
-            confirmLabel={gt("Drop item")}
+            title={gt`Drop ${{ title: item.title }}?`}
+            description={gt`The item ends as dropped and its Foreman thread is told to stop. This cannot be undone.`}
+            confirmLabel={gt`Drop item`}
             onClose={() => setConfirmingDrop(false)}
             onConfirm={async () => {
               const result = await drop({ environmentId, input: { workItemId: item.id } });
               if (result._tag === "Success") return null;
               return workItemFailureMessage(
                 squashAtomCommandFailure(result),
-                gt("The item could not be dropped."),
+                gt`The item could not be dropped.`,
                 messages,
               );
             }}
