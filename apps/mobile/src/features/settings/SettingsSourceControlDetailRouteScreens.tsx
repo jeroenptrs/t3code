@@ -266,6 +266,8 @@ function IssueTrackerSettings(props: IssueTrackerParams) {
   const usable = tracker?.connected === true && tracker.account !== null;
   const canAddAccount =
     tracker !== undefined &&
+    // Fork: a server-managed tracker has the one account the server signs in as.
+    tracker.serverManaged !== true &&
     accountId === undefined &&
     (tracker.connected || added.length > 0) &&
     environment?.serverConfig.environment.capabilities.issueTrackerAccounts === true;
@@ -283,13 +285,16 @@ function IssueTrackerSettings(props: IssueTrackerParams) {
       <Text selectable className="px-2 text-sm text-foreground-muted">
         {issueTrackerSummary(tracker, issueTrackerBindings(query.data), messages)}
       </Text>
-      <SettingsSection title={tracker.credential.label}>
-        <IssueTrackerCredentialForm
-          environments={environments}
-          tracker={tracker}
-          disabled={disabled}
-        />
-      </SettingsSection>
+      {/* Fork: the server's configuration signs a server-managed tracker in. */}
+      {tracker.serverManaged === true ? null : (
+        <SettingsSection title={tracker.credential.label}>
+          <IssueTrackerCredentialForm
+            environments={environments}
+            tracker={tracker}
+            disabled={disabled}
+          />
+        </SettingsSection>
+      )}
       {usable && hasIssueTrackerTeams(tracker, issueTrackerBindings(query.data)) ? (
         <SettingsSection
           title={gt`Projects`}
