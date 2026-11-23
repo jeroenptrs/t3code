@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { FactoryId, WorkItemSummary } from "@t3tools/contracts/factories";
+import type { EnvironmentId, ThreadId, FactoryId } from "@t3tools/contracts/baseSchemas";
+import type { WorkItemSummary } from "@t3tools/contracts/factories";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { Link } from "@tanstack/react-router";
@@ -219,14 +219,21 @@ export function FactoryCanvas(props: {
   const gt = useGT();
   const { environmentId } = props;
   const canvas = useAtomValue(factoryCanvasAtom(environmentId)(props.factoryId));
+  const factory = AsyncResult.getOrElse(
+    useAtomValue(
+      factoriesEnvironment.read({ environmentId, input: { factoryId: props.factoryId } }),
+    ),
+    () => null,
+  );
   if (canvas === null) return null;
   const { graph } = canvas;
+  const repositories = factory?.repositories.map((repository) => repository.name) ?? [];
   return (
     <section className="flex flex-col gap-3">
       <svg
         viewBox={`0 0 ${graph.width} ${graph.height}`}
         className="h-auto w-full max-w-4xl"
-        aria-label={gt("How work moves through the factory")}
+        aria-label={gt`How work moves through the factory`}
       >
         {graph.edges.map((edge) => (
           <CanvasEdgeLine
@@ -246,6 +253,11 @@ export function FactoryCanvas(props: {
           />
         ))}
       </svg>
+      <p className="text-xs text-muted-foreground">
+        {repositories.length === 0
+          ? gt`The project covers no repositories yet.`
+          : gt`Works in ${{ repositories: repositories.join(", ") }}`}
+      </p>
     </section>
   );
 }

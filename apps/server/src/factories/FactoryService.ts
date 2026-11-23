@@ -13,7 +13,6 @@ import {
   type FactoryIssue,
   type FactoryListResult,
   FactoryName,
-  type FactoryProject,
   type FactoryRole,
   FactoryRoleName,
   type FactoryRolePath,
@@ -47,6 +46,7 @@ import {
   FACTORY_FOREMAN_ROLE,
   type FactoryRolePreset,
   type WorkItemDropInput,
+  type FactoryRepository,
 } from "@t3tools/contracts/factories";
 import {
   type ProjectId,
@@ -83,7 +83,6 @@ import {
   FACTORY_FILE_NAME,
   renderFactoryJson,
   renderRoleFile,
-  resolveProjects,
   FACTORIES_DIRECTORY,
   availableSkills,
   readFactorySkillNames,
@@ -94,6 +93,7 @@ import {
   roleEnabled,
   type RoleFileEntry,
   roleNameProblem,
+  otherProjectsIssue,
 } from "./factoryFiles.ts";
 import * as FactorySkillStore from "./FactorySkillStore.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
@@ -107,6 +107,7 @@ import {
 } from "./workItems.ts";
 import * as ServerActivation from "../serverActivation.ts";
 import { roleDefaults, rolePresets } from "./roles/index.ts";
+import { projectFolders } from "../workspace/WorkspaceFolders.ts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 
@@ -289,7 +290,6 @@ interface Catalog {
 
 interface OwnedView {
   readonly factory: LoadedFactory;
-  readonly projects: ReadonlyArray<FactoryProject>;
   readonly issues: ReadonlyArray<FactoryIssue>;
   readonly scheduledTaskIds: ReadonlyArray<ScheduledTaskId>;
   readonly threads: ReadonlyArray<FactoryThread>;
@@ -439,6 +439,23 @@ const make = Effect.gen(function* () {
   const factoryDirectory = (project: ProjectRow, name: FactoryName) =>
     path.join(project.workspaceRoot, ...FACTORIES_DIRECTORY, name);
 
+  /**
+   * The project's folder when it is a repository, then what upstream's multi-repo projects say it
+   * covers: the repositories inside it and the folders someone added. Read from disk each time.
+   */
+  const projectRepositories = Effect.fn("FactoryService.projectRepositories")(function* (
+    project: ProjectRow,
+  ) {
+    const rootIsRepository = yield* fileSystem
+      .exists(path.join(project.workspaceRoot, ".git"))
+      .pipe(Effect.orElseSucceed(() => false));
+    const folders = yield* projectFolders(project);
+    return [
+      ...(rootIsRepository ? [{ name: project.title, path: project.workspaceRoot }] : []),
+      ...folders.map((folder) => ({ name: folder.name, path: folder.path })),
+    ] satisfies ReadonlyArray<FactoryRepository>;
+  });
+
   const loadCatalog = Effect.gen(function* () {
     const projects = yield* projectStore.list();
     const providers = yield* providerRegistry.getProviders;
@@ -463,6 +480,7 @@ const make = Effect.gen(function* () {
     const { definition, issues } = files.value;
     const skills = (yield* skillStore.resolve(directory)).map(toFactorySkill);
     const roles = files.value.roles.map((entry) => resolveRole(entry, providers, skills));
+    const projectsIssue = otherProjectsIssue(files.value.listedProjects, project.title);
     return Option.some<LoadedFactory>({
       id: makeFactoryId(project.projectId, name),
       project,
@@ -470,7 +488,11 @@ const make = Effect.gen(function* () {
       definition,
       roles: roles.map((loaded) => loaded.role),
       skills,
-      issues: [...issues, ...roles.flatMap((loaded) => loaded.issues)],
+      issues: [
+        ...issues,
+        ...roles.flatMap((loaded) => loaded.issues),
+        ...(projectsIssue === null ? [] : [projectsIssue]),
+      ],
     });
   });
 
@@ -650,11 +672,9 @@ const make = Effect.gen(function* () {
         if (shell.status === "failed") failedRuns += 1;
         if (shell.pendingRuntimeRequest?.kind === "user_input") questions += 1;
       }
-      const resolved = resolveProjects(factory.definition.projects, catalog.projects);
       return {
         factory,
-        projects: resolved.projects,
-        issues: [...factory.issues, ...resolved.issues],
+        issues: factory.issues,
         scheduledTaskIds,
         threads,
         attention: {
@@ -716,7 +736,7 @@ const make = Effect.gen(function* () {
       projectId: view.factory.project.projectId,
       name: view.factory.name,
       definition: view.factory.definition,
-      projects: view.projects,
+      repositories: yield* projectRepositories(project),
       roles: view.factory.roles,
       rolePresets: ROLE_PRESETS,
       skills: view.factory.skills,
@@ -1187,6 +1207,7 @@ const make = Effect.gen(function* () {
             factoryName: factory.name,
             title: item.title,
             source: item.source,
+            repositories: factory.repositories,
           }),
           attachments: [],
         },
