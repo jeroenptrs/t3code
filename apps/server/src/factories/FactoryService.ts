@@ -1,33 +1,42 @@
 /**
  * Fork-only software factories (docs/internals/factories.md). Reads and writes each factory's
- * definition files in its project's checkout, and reports what the factory owns and what of that
- * needs a person.
+ * definition files in its project's checkout, reports what the factory owns and what of that
+ * needs a person, keeps the work item ledger, and launches each work item's own Foreman thread.
  */
+import type { AuthUserId } from "@t3tools/contracts/authUser";
 import {
+  canTransitionWorkItem,
+  FACTORY_FOREMAN_ROLE,
+  FACTORY_FOREMAN_THREAD_ID_PREFIX,
+  FOREMAN_RESULT_OUTPUT_SCHEMA,
+  ForemanResult,
   type Factory,
   type FactoryAttention,
   type FactoryDefinition,
   type FactoryDeleteResult,
   FactoryError,
-  type FactoryId,
   type FactoryIssue,
   type FactoryListResult,
+  type FactoryOutputSchema,
   FactoryName,
+  type FactoryRepository,
   type FactoryRole,
   FactoryRoleName,
   type FactoryRolePath,
+  type FactoryRolePreset,
   type FactorySaveInput,
+  type FactorySkill,
   type FactoryThread,
+  isTerminalWorkItemStage,
   makeFactoryId,
   parseFactoryId,
-  canTransitionWorkItem,
-  FACTORY_FOREMAN_THREAD_ID_PREFIX,
-  isTerminalWorkItemStage,
   type WorkItem,
   type WorkItemActor,
   WorkItemActor as WorkItemActorSchema,
   type WorkItemAnswerGateInput,
   type WorkItemCreateInput,
+  type WorkItemDismissFailureInput,
+  type WorkItemDropInput,
   WorkItemError,
   WorkItemGate,
   WorkItemId,
@@ -39,31 +48,26 @@ import {
   type WorkItemSummary,
   type WorkItemThread,
   WorkItemTransitionError,
-  type FactorySkill,
-  type WorkItemDismissFailureInput,
-  FACTORY_FOREMAN_ROLE,
-  type FactoryRolePreset,
-  type WorkItemDropInput,
-  type FactoryRepository,
-  FOREMAN_RESULT_OUTPUT_SCHEMA,
-  ForemanResult,
-  type FactoryOutputSchema,
 } from "@t3tools/contracts/factories";
 import {
+  CommandId,
+  FactoryId,
+  MessageId,
   type ProjectId,
+  RunId,
   ScheduledTaskId,
   ThreadId,
-  CommandId,
-  MessageId,
-  RunId,
 } from "@t3tools/contracts/baseSchemas";
-import type { ServerProvider } from "@t3tools/contracts/server";
-import type { AuthUserId } from "@t3tools/contracts/authUser";
 import type { OrchestratorMcpDelegateTaskInput } from "@t3tools/contracts/orchestratorMcp";
-import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
+import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -71,50 +75,44 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
-import * as DateTime from "effect/DateTime";
-import * as Cause from "effect/Cause";
 import * as Stream from "effect/Stream";
 
+import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
+import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
+import * as ServerActivation from "../serverActivation.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import { projectFolders } from "../workspace/WorkspaceFolders.ts";
 import {
   bindingIssues,
   defaultRolePath,
   effectiveBinding,
-  FACTORY_FILE_NAME,
-  renderFactoryJson,
-  renderRoleFile,
   FACTORIES_DIRECTORY,
-  availableSkills,
-  readFactorySkillNames,
-  resolveRoleSkills,
-  toFactorySkill,
+  FACTORY_FILE_NAME,
   factoryRoleNames,
   readFactoryFiles,
+  renderFactoryJson,
+  renderRoleFile,
+  otherProjectsIssue,
+  outputSchemaIssues,
+  resolveRoleSkills,
   roleEnabled,
   type RoleFileEntry,
   roleNameProblem,
-  otherProjectsIssue,
-  outputSchemaIssues,
+  toFactorySkill,
 } from "./factoryFiles.ts";
 import * as FactorySkillStore from "./FactorySkillStore.ts";
-import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
-import * as ServerSettings from "../serverSettings.ts";
-import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import { roleDefaults, rolePresets } from "./roles/index.ts";
 import {
-  renderGateAnswerMessage,
-  renderWorkItemMessage,
   bindDelegation,
   renderDropMessage,
+  renderGateAnswerMessage,
+  renderWorkItemMessage,
 } from "./workItems.ts";
-import * as ServerActivation from "../serverActivation.ts";
-import { roleDefaults, rolePresets } from "./roles/index.ts";
-import { projectFolders } from "../workspace/WorkspaceFolders.ts";
-import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
-import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 
 const ROLE_PRESETS: ReadonlyArray<FactoryRolePreset> = Object.entries(rolePresets).map(
   ([name, preset]) => ({
@@ -476,7 +474,10 @@ const make = Effect.gen(function* () {
     const rootIsRepository = yield* fileSystem
       .exists(path.join(project.workspaceRoot, ".git"))
       .pipe(Effect.orElseSucceed(() => false));
-    const folders = yield* projectFolders(project);
+    const folders = yield* projectFolders(project).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+    );
     return [
       ...(rootIsRepository ? [{ name: project.title, path: project.workspaceRoot }] : []),
       ...folders.map((folder) => ({ name: folder.name, path: folder.path })),
