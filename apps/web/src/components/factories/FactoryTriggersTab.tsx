@@ -11,7 +11,7 @@ import {
   type ScheduledTaskId,
   type Trigger,
 } from "@t3tools/contracts";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { Link } from "@tanstack/react-router";
 import { ChevronDownIcon, ListIcon, PlusIcon, UnlinkIcon } from "lucide-react";
 import { useState } from "react";
@@ -44,15 +44,17 @@ import {
   ROW_LINK_CLASS,
 } from "./FactoryPageParts";
 
-const SOURCE_LABELS: Record<Trigger["source"]["kind"], string> = {
-  schedule: msg("Schedule", { $context: "trigger source" }),
-  webhook: msg("Webhook", { $context: "trigger source" }),
+const SOURCE_LABELS: Record<Trigger["source"]["kind"], string | Msg> = {
+  schedule: msg({ context: "trigger source" })`Schedule`,
+  webhook: msg({ context: "trigger source" })`Webhook`,
   jira: msg("Jira events"),
   gitlab: msg("GitLab events"),
   slack: msg("Slack events"),
   manual: msg("Started by hand"),
   jira_query: msg("Jira query"),
   gitlab_projects: msg("GitLab projects"),
+  issues: msg({ context: "trigger source" })`Issues`,
+  pull_requests: msg({ context: "trigger source" })`Pull requests`,
 };
 
 /** Where a trigger's work comes from, what it filters on, and what a polled one acts on first. */
@@ -62,14 +64,25 @@ function triggerFacts(trigger: Trigger, resolve: MessageResolver): ReadonlyArray
   if (source.kind === "webhook" && filters.length > 0) {
     facts.push(
       resolve(
-        msg("{count, plural, =1 {One filter} other {{count} filters}}", { count: filters.length }),
+        msg`${plural(
+          { count: filters.length },
+          {
+            "=1": "One filter",
+            other: part`${{ count: filters.length }} filters`,
+          },
+        )}`,
       ),
     );
   } else if (isTriggerFilterSource(source.kind) && filters.length > 0) {
     // Field names and values, as the trigger form writes them.
     facts.push(triggerFiltersSummary(source.kind, filters));
   }
-  if (source.kind === "jira_query" || source.kind === "gitlab_projects") {
+  if (
+    source.kind === "jira_query" ||
+    source.kind === "gitlab_projects" ||
+    source.kind === "issues" ||
+    source.kind === "pull_requests"
+  ) {
     facts.push(
       (source.start ?? "changes") === "current"
         ? resolve(msg("First check acts on everything it finds"))
@@ -118,8 +131,8 @@ export function FactoryTriggersTab(props: FactoryTabProps) {
     const failure = await changeTarget(taskId, factory.id);
     toastManager.add(
       failure === null
-        ? { type: "success", title: gt("Trigger attached") }
-        : { type: "error", title: gt("Could not attach the trigger"), description: failure },
+        ? { type: "success", title: gt`Trigger attached` }
+        : { type: "error", title: gt`Could not attach the trigger`, description: failure },
     );
   };
 
@@ -128,7 +141,7 @@ export function FactoryTriggersTab(props: FactoryTabProps) {
       <FactoryCardSkeleton />
     ) : (
       <FactoryLoadError
-        title={gt("Could not load triggers")}
+        title={gt`Could not load triggers`}
         message={query.error}
         onRetry={query.refresh}
       />
@@ -139,7 +152,7 @@ export function FactoryTriggersTab(props: FactoryTabProps) {
   return (
     <>
       <SettingsSection
-        title={gt("Triggers")}
+        title={gt`Triggers`}
         headerAction={
           editable ? (
             <Group>
@@ -154,7 +167,7 @@ export function FactoryTriggersTab(props: FactoryTabProps) {
                     <Button
                       size="icon-xs"
                       variant="outline"
-                      aria-label={gt("Attach an existing trigger")}
+                      aria-label={gt`Attach an existing trigger`}
                     />
                   }
                 >
@@ -191,14 +204,14 @@ export function FactoryTriggersTab(props: FactoryTabProps) {
                     <Button
                       size="icon-xs"
                       variant="ghost-muted"
-                      aria-label={gt("Detach {title}", { title: task.title })}
+                      aria-label={gt`Detach ${{ title: task.title }}`}
                       onClick={() => setDetaching(task.id)}
                     />
                   }
                 >
                   <UnlinkIcon />
                 </TooltipTrigger>
-                <TooltipPopup>{gt("Detach from this factory")}</TooltipPopup>
+                <TooltipPopup>{gt`Detach from this factory`}</TooltipPopup>
               </Tooltip>
             ) : undefined;
             return (
@@ -208,7 +221,7 @@ export function FactoryTriggersTab(props: FactoryTabProps) {
                 meta={
                   <span className="flex flex-wrap gap-x-3">
                     {[
-                      ...(task.enabled ? [] : [gt("Off")]),
+                      ...(task.enabled ? [] : [gt`Off`]),
                       ...triggerFacts(scheduledTaskTrigger(task), messages),
                     ].map((fact) => (
                       <span key={fact}>{fact}</span>
@@ -251,11 +264,9 @@ export function FactoryTriggersTab(props: FactoryTabProps) {
       </SettingsSection>
       <FactoryConfirmDialog
         open={detaching !== null}
-        title={gt("Detach {title}?", { title: detachingTask?.title ?? detaching ?? "" })}
-        description={gt(
-          "The trigger stops sending work to this factory and turns off. It stays in Settings, and you can attach it again.",
-        )}
-        confirmLabel={gt("Detach trigger")}
+        title={gt`Detach ${{ title: detachingTask?.title ?? detaching ?? "" }}?`}
+        description={gt`The trigger stops sending work to this factory and turns off. It stays in Settings, and you can attach it again.`}
+        confirmLabel={gt`Detach trigger`}
         onClose={() => setDetaching(null)}
         onConfirm={() =>
           detaching === null ? Promise.resolve(null) : changeTarget(detaching, null)
