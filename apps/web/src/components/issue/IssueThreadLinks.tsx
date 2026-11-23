@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
-import { AuthOrchestrationOperateScope, threadIssueKeysEqual } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, threadLinksIssue } from "@t3tools/contracts";
 import type {
   EnvironmentId,
   IssueDetail,
@@ -61,9 +61,7 @@ export function IssueThreadLinks({
   const sameEnvThreadRef = threadRef?.environmentId === environmentId ? threadRef : null;
   const linkState = useQuietThreadShellSelector(sameEnvThreadRef, (shell) => {
     if (shell === null) return "missing" as const;
-    return (shell.issues ?? []).some((existing) => threadIssueKeysEqual(existing, key))
-      ? ("linked" as const)
-      : ("unlinked" as const);
+    return threadLinksIssue(shell, key) ? ("linked" as const) : ("unlinked" as const);
   });
   const threadExists = linkState !== "missing";
   const linkedHere = linkState === "linked";
