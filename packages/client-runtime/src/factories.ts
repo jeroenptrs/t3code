@@ -21,9 +21,9 @@ import {
   type WorkItemSummary,
   WorkItemTransitionError,
 } from "@t3tools/contracts";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { msg, type M, type Msg } from "gt-i18n";
 
 import { type EnvironmentThreadShell, threadRuntimeIsActive } from "./state/models.ts";
 
@@ -144,33 +144,33 @@ export function canSaveDefinition(factory: Pick<Factory, "issues">): boolean {
   );
 }
 
-const STAGE_LABELS: Readonly<Record<WorkItemStage, string>> = {
-  new: msg("New", { $context: "work item stage" }),
-  working: msg("Working", { $context: "work item stage, its Foreman has delegated work" }),
-  waiting: msg("Waiting", { $context: "work item stage, a gate holds it for a person" }),
-  done: msg("Done", { $context: "work item stage" }),
-  failed: msg("Failed", { $context: "work item stage" }),
-  dropped: msg("Dropped", { $context: "work item stage" }),
+const STAGE_LABELS: Readonly<Record<WorkItemStage, string | Msg>> = {
+  new: msg({ context: "work item stage" })`New`,
+  working: msg({ context: "work item stage, its Foreman has delegated work" })`Working`,
+  waiting: msg({ context: "work item stage, a gate holds it for a person" })`Waiting`,
+  done: msg({ context: "work item stage" })`Done`,
+  failed: msg({ context: "work item stage" })`Failed`,
+  dropped: msg({ context: "work item stage" })`Dropped`,
 };
 
 export const WORK_ITEM_OUTCOME_LABELS = {
-  active: msg("Active", { $context: "work item outcome, not ended yet" }),
-  done: msg("Done", { $context: "work item stage" }),
-  failed: msg("Failed", { $context: "work item stage" }),
-  dropped: msg("Dropped", { $context: "work item stage" }),
-} as const satisfies Record<WorkItemOutcome, string>;
+  active: msg({ context: "work item outcome, not ended yet" })`Active`,
+  done: msg({ context: "work item stage" })`Done`,
+  failed: msg({ context: "work item stage" })`Failed`,
+  dropped: msg({ context: "work item stage" })`Dropped`,
+} as const satisfies Record<WorkItemOutcome, string | Msg>;
 
-const PRESET_ROLE_LABELS: Readonly<Record<string, string>> = {
-  foreman: msg("Foreman", { $context: "factory role that routes work" }),
-  implement: msg("Implement", { $context: "factory role name" }),
-  review: msg("Review", { $context: "factory role name" }),
+const PRESET_ROLE_LABELS: Readonly<Record<string, string | Msg>> = {
+  foreman: msg({ context: "factory role that routes work" })`Foreman`,
+  implement: msg({ context: "factory role name" })`Implement`,
+  review: msg({ context: "factory role name" })`Review`,
 };
 
 /** A preset role's label; any other role shows as its name. */
-export const factoryRoleLabel = (role: FactoryRoleName, resolve: MFunctionType): string =>
+export const factoryRoleLabel = (role: FactoryRoleName, resolve: M): string =>
   Object.hasOwn(PRESET_ROLE_LABELS, role) ? resolve(PRESET_ROLE_LABELS[role]!) : role;
 
-export const workItemStageLabel = (stage: WorkItemStage, resolve: MFunctionType): string =>
+export const workItemStageLabel = (stage: WorkItemStage, resolve: M): string =>
   resolve(STAGE_LABELS[stage]);
 
 /** Every stage, in the order an item moves through them. */
@@ -215,10 +215,7 @@ export function runningRoles(
 }
 
 /** "Implement ×2, Review": each running role, with a count when more than one child runs it. */
-export const runningRolesLabel = (
-  roles: ReadonlyArray<RunningRole>,
-  resolve: MFunctionType,
-): string =>
+export const runningRolesLabel = (roles: ReadonlyArray<RunningRole>, resolve: M): string =>
   roles
     .map(({ role, threadIds }) =>
       threadIds.length > 1
@@ -227,18 +224,18 @@ export const runningRolesLabel = (
     )
     .join(", ");
 
-export function workItemActorLabel(actor: WorkItemActor, resolve: MFunctionType): string {
+export function workItemActorLabel(actor: WorkItemActor, resolve: M): string {
   if (actor.kind === "foreman") return factoryRoleLabel("foreman", resolve);
   return actor.kind === "user"
-    ? resolve(msg("Person", { $context: "who changed a work item: a human" }))
-    : resolve(msg("Server", { $context: "who changed a work item: the T3 server" }));
+    ? resolve(msg({ context: "who changed a work item: a human" })`Person`)
+    : resolve(msg({ context: "who changed a work item: the T3 server" })`Server`);
 }
 
 /** Why the answer cannot be sent yet, or null. A rejection has to say why. */
 export function gateAnswerError(
   decision: WorkItemGateDecision,
   note: string,
-  resolve: MFunctionType,
+  resolve: M,
 ): string | null {
   return decision === "rejected" && note.trim() === ""
     ? resolve(msg("Add a note to reject."))
@@ -257,18 +254,11 @@ const isWorkItemError = Schema.is(WorkItemError);
 const isWorkItemTransitionError = Schema.is(WorkItemTransitionError);
 
 /** The message to show inline for a failed work item command. */
-export function workItemFailureMessage(
-  error: unknown,
-  fallback: string,
-  resolve: MFunctionType,
-): string {
+export function workItemFailureMessage(error: unknown, fallback: string, resolve: M): string {
   if (isWorkItemError(error)) return error.message;
   if (isWorkItemTransitionError(error)) {
     return resolve(
-      msg("The item cannot move from {from} to {to}.", {
-        from: workItemStageLabel(error.from, resolve).toLowerCase(),
-        to: workItemStageLabel(error.to, resolve).toLowerCase(),
-      }),
+      msg`The item cannot move from ${{ from: workItemStageLabel(error.from, resolve).toLowerCase() }} to ${{ to: workItemStageLabel(error.to, resolve).toLowerCase() }}.`,
     );
   }
   return error instanceof Error && error.message !== "" ? error.message : fallback;
@@ -282,3 +272,55 @@ export const canDropWorkItem = (item: Pick<WorkItemSummary, "stage">): boolean =
 export const isDismissedFailure = (
   item: Pick<WorkItemSummary, "stage" | "failureDismissedAt">,
 ): boolean => item.stage === "failed" && item.failureDismissedAt !== null;
+
+/** What the built-in review role returns. A custom role with the same schema reads the same. */
+const ReviewResult = Schema.Struct({
+  verdict: Schema.Literals(["approve", "changes"]),
+  findings: Schema.Array(
+    Schema.Struct({
+      summary: Schema.String,
+      file: Schema.optionalKey(Schema.String),
+      line: Schema.optionalKey(Schema.Number),
+      blocking: Schema.Boolean,
+    }),
+  ),
+});
+export type ReviewResult = typeof ReviewResult.Type;
+
+/** What the built-in implement role returns. */
+const ImplementResult = Schema.Struct({
+  branch: Schema.String,
+  commit: Schema.NullOr(Schema.String),
+  checksPassed: Schema.Boolean,
+  summary: Schema.String,
+});
+export type ImplementResult = typeof ImplementResult.Type;
+
+const decodeReview = Schema.decodeUnknownOption(ReviewResult);
+const decodeImplement = Schema.decodeUnknownOption(ImplementResult);
+
+/** The newest child output of this shape, by the order the item's threads started in. */
+const latestOutput = <A>(
+  item: Pick<WorkItemSummary, "threads">,
+  decode: (value: unknown) => Option.Option<A>,
+): A | null => {
+  for (const thread of [...item.threads].reverse()) {
+    if (thread.output === undefined) continue;
+    const decoded = decode(thread.output);
+    if (Option.isSome(decoded)) return decoded.value;
+  }
+  return null;
+};
+
+/** The item's latest review verdict and findings, or null before a reviewer returns one. */
+export const latestReview = (item: Pick<WorkItemSummary, "threads">): ReviewResult | null =>
+  latestOutput(item, decodeReview);
+
+/** The item's latest implementation: its branch, commit, and checks. */
+export const latestImplementation = (
+  item: Pick<WorkItemSummary, "threads">,
+): ImplementResult | null => latestOutput(item, decodeImplement);
+
+/** A short commit, or the branch alone when the implementer could not commit. */
+export const implementationLabel = (result: ImplementResult): string =>
+  result.commit === null ? result.branch : `${result.branch} @ ${result.commit.slice(0, 7)}`;
