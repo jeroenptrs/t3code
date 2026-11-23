@@ -4428,6 +4428,20 @@
     ["variable"],
     " を設定してください。"
   ],
+  "76a0e0c752060998": "New",
+  "3cb902afb6abd1d7": "Working",
+  "729733cf40545f2c": "Waiting",
+  "d2c1f7c9f6076451": "Done",
+  "7133daf0dd0f5bcc": "Failed",
+  "afda00744d2b4014": "Dropped",
+  "2d007bd1c72f5f81": "Active",
+  "2bf42ae6fd5ba0bc": "Foreman",
+  "c90421303c0655dc": "Implement",
+  "f6dab2bf00db7729": "Review",
+  "bf0150b33617bafd": "Person",
+  "c2b0178e57378f9c": "Server",
+  "4ca16ad7e0f1c54b": "Add a note to reject.",
+  "b7f7421694ec0fcc": ["The item cannot move from ", ["from"], " to ", ["to"], "."],
   "a279312cbf1d834e": "元のスレッドで待機中",
   "ba8d5d38bac36bdf": "送信済み",
   "d9fb5f81e4193e31": "未送信",
@@ -4512,6 +4526,7 @@
   "1436d705d1050f37": "状態を変更しました",
   "1076a1951e6b3b7a": "このトラッカーに書き込むには、ソース管理の書き込みスコープが必要です。",
   "926484cbb3c88023": "この Issue はどのプロジェクトのスコープにも含まれないため、ここでは読み取り専用です。",
+  "289f048f448b710e": "To comment or change the state as yourself, add your Jira token in the web app under Settings → Account.",
   "9cc3c721b0c8d818": "リンク済みかどうかはまだ不明です",
   "e4a5c813644623b8": "リンク済み",
   "925784e5630d12ab": "このアプリはこのマシンに接続していません",
@@ -5200,6 +5215,186 @@
       }
     ]
   ],
+  "cf47ef1f6516bc31": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listed factories ", ["count"], " time"],
+        "other": ["Listed factories ", ["count"], " times"]
+      }
+    ]
+  ],
+  "a1d27f932cbc7473": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to list factories ", ["count"], " time"],
+        "other": ["Tried to list factories ", ["count"], " times"]
+      }
+    ]
+  ],
+  "0f471464e9bb8657": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " factory"],
+        "other": ["Read ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "e20123befcf26730": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " factory"],
+        "other": ["Tried to read ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "1794f34604f521b4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Saved ", ["count"], " factory"],
+        "other": ["Saved ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "7f0e86067fd1defa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to save ", ["count"], " factory"],
+        "other": ["Tried to save ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "d74594ba6e83abef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listed work items ", ["count"], " time"],
+        "other": ["Listed work items ", ["count"], " times"]
+      }
+    ]
+  ],
+  "ed1a7e305cc11a5b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to list work items ", ["count"], " time"],
+        "other": ["Tried to list work items ", ["count"], " times"]
+      }
+    ]
+  ],
+  "5590d54443fc4a14": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " work item"],
+        "other": ["Read ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "344c951db31fb6c2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " work item"],
+        "other": ["Tried to read ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "20205827810770b8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Created ", ["count"], " work item"],
+        "other": ["Created ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "a0b0ea641f117ce8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to create ", ["count"], " work item"],
+        "other": ["Tried to create ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "e641e80bd6e6ebb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Advanced ", ["count"], " work item"],
+        "other": ["Advanced ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "4e8b7d076f6d2be7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to advance ", ["count"], " work item"],
+        "other": ["Tried to advance ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "1c58297e6b99ccb9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Gated ", ["count"], " work item"],
+        "other": ["Gated ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "244200951e529c6d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to gate ", ["count"], " work item"],
+        "other": ["Tried to gate ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "c24555f9caa02b42": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Deleted ", ["count"], " factory"],
+        "other": ["Deleted ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "0fbc987aacb073b3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to delete ", ["count"], " factory"],
+        "other": ["Tried to delete ", ["count"], " factories"]
+      }
+    ]
+  ],
   "1b6f7ac074eab833": [
     [
       "count",
@@ -5323,6 +5518,248 @@
       "plural",
       {
         "other": [["count"], " 件のレビューガイドを読み取ろうとしました"]
+      }
+    ]
+  ],
+  "8871c25c7dd1641a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Wrote ", ["count"], " diff walkthrough"],
+        "other": ["Wrote ", ["count"], " diff walkthroughs"]
+      }
+    ]
+  ],
+  "ec22d83899c1a283": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to write ", ["count"], " diff walkthrough"],
+        "other": ["Tried to write ", ["count"], " diff walkthroughs"]
+      }
+    ]
+  ],
+  "0b963118267fa4aa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " thread diff"],
+        "other": ["Read ", ["count"], " thread diffs"]
+      }
+    ]
+  ],
+  "39dd6189cbc3ca8c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " thread diff"],
+        "other": ["Tried to read ", ["count"], " thread diffs"]
+      }
+    ]
+  ],
+  "ace6d319e653279b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " diff walkthrough"],
+        "other": ["Read ", ["count"], " diff walkthroughs"]
+      }
+    ]
+  ],
+  "37c0a7efd4d7f41b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " diff walkthrough"],
+        "other": ["Tried to read ", ["count"], " diff walkthroughs"]
+      }
+    ]
+  ],
+  "4202b6f92b397277": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Linked ", ["count"], " Jira issue"],
+        "other": ["Linked ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "30e2e84e9b2f07df": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to link ", ["count"], " Jira issue"],
+        "other": ["Tried to link ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "17687710da5defee": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Unlinked ", ["count"], " Jira issue"],
+        "other": ["Unlinked ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "619d4ee09886a466": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to unlink ", ["count"], " Jira issue"],
+        "other": ["Tried to unlink ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "23ec90f50757586a": "Checked linked Jira issues",
+  "2edc5560f3b6325e": "Tried to check linked Jira issues",
+  "9eff44316feb439d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Checked linked Jira issues ", ["count"], " time"],
+        "other": ["Checked linked Jira issues ", ["count"], " times"]
+      }
+    ]
+  ],
+  "0250b2b32e4618e0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to check linked Jira issues ", ["count"], " time"],
+        "other": ["Tried to check linked Jira issues ", ["count"], " times"]
+      }
+    ]
+  ],
+  "a09e82524106ce36": [
+    [
+      "drafts",
+      "plural",
+      {
+        "one": ["Proposed ", ["drafts"], " Jira issue"],
+        "other": ["Proposed ", ["drafts"], " Jira issues"]
+      }
+    ]
+  ],
+  "152ee24d973cfefd": [
+    [
+      "drafts",
+      "plural",
+      {
+        "one": ["Tried to propose ", ["drafts"], " Jira issue"],
+        "other": ["Tried to propose ", ["drafts"], " Jira issues"]
+      }
+    ]
+  ],
+  "f20f7b4a196e0c90": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Proposed ", ["count"], " Jira comment"],
+        "other": ["Proposed ", ["count"], " Jira comments"]
+      }
+    ]
+  ],
+  "6730c6a8bb1b25e7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to propose ", ["count"], " Jira comment"],
+        "other": ["Tried to propose ", ["count"], " Jira comments"]
+      }
+    ]
+  ],
+  "e3a00dbc4aa6f96c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Proposed ", ["count"], " Jira transition"],
+        "other": ["Proposed ", ["count"], " Jira transitions"]
+      }
+    ]
+  ],
+  "ba75049003aefc66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to propose ", ["count"], " Jira transition"],
+        "other": ["Tried to propose ", ["count"], " Jira transitions"]
+      }
+    ]
+  ],
+  "601a7f19fa4083a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Watched ", ["count"], " Jira issue"],
+        "other": ["Watched ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "c0e784f0fb2a8965": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to watch ", ["count"], " Jira issue"],
+        "other": ["Tried to watch ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "8ba212538772ada1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Stopped watching ", ["count"], " Jira issue"],
+        "other": ["Stopped watching ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "1bc6d5770b10e2f9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to stop watching ", ["count"], " Jira issue"],
+        "other": ["Tried to stop watching ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "88ae54c0a23a2dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Proposed ", ["count"], " Jira label change"],
+        "other": ["Proposed ", ["count"], " Jira label changes"]
+      }
+    ]
+  ],
+  "d9a03b320c49233e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to propose ", ["count"], " Jira label change"],
+        "other": ["Tried to propose ", ["count"], " Jira label changes"]
       }
     ]
   ],
@@ -7324,6 +7761,13 @@
   "bee6095ec0820dd2": "未接続です。Issue を一覧表示するには個人用 API キーを追加してください。",
   "6c9e9697e0097edd": "未接続です。Issue を一覧表示するには API トークンを追加してください。",
   "15054a99a0bf2e22": "保存された資格情報は拒否されました。",
+  "9f5070e82db991a6": [
+    "Connected as ",
+    ["account"],
+    " · no projects linked yet. Pick a ",
+    ["tracker"],
+    " project for each project to list its issues."
+  ],
   "d1b3f4aa69283c36": [
     ["account"],
     " として接続済み · リンクされたプロジェクトはまだありません。Issue を一覧表示するには、プロジェクトを Linear のチームにリンクしてください。"
@@ -7840,6 +8284,16 @@
       {
         "=1": "リンクされたプルリクエストを確認しました",
         "other": ["リンクされたプルリクエストを ", ["count"], " 回確認しました"]
+      }
+    ]
+  ],
+  "119caad3c6d993b1": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Checked linked Jira issues",
+        "other": ["Checked linked Jira issues ", ["count"], " times"]
       }
     ]
   ],
@@ -9859,6 +10313,12 @@
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],
   "816a5b426cba009e": "アーカイブ",
   "16da8b4d8924a6a2": "チャット",
+  "2f8c7afff475f9fa": "Triggers",
+  "46dd64bc4fee4c02": "New trigger",
+  "48b51ccbd68ac426": "Edit trigger",
+  "3b3e92c2b7d50036": "テンプレートを使用",
+  "ce3f8d944ab50a0a": "Factories",
+  "3859db6da9308af9": "Factory",
   "e16a5f04ad34bea6": "スケジュールタスクを編集",
   "fc4d22d805be5987": "アカウント",
   "62a91d7d9601d676": "UI コンポーネント",
@@ -10628,6 +11088,99 @@
   "1dd993097b000338": "差分を表示できませんでした",
   "9f5803fbf9c4c9f2": "差分ビューをもう一度読み込んでください。",
   "6303d25312581389": "差分を再試行",
+  "0749ef5b342c7b94": [
+    [
+      "gates",
+      "plural",
+      {
+        "one": [["gates"], " gate waiting"],
+        "other": [["gates"], " gates waiting"]
+      }
+    ],
+    ", ",
+    [
+      "failed",
+      "plural",
+      {
+        "one": [["failed"], " failed run"],
+        "other": [["failed"], " failed runs"]
+      }
+    ],
+    ", ",
+    [
+      "questions",
+      "plural",
+      {
+        "one": [["questions"], " question"],
+        "other": [["questions"], " questions"]
+      }
+    ]
+  ],
+  "a9a2339d3bffca0b": "No factories",
+  "de448b525cc12adc": "Factories from your connected environments show up here.",
+  "d2789eb733eb2651": "Project default",
+  "fb711652c8dd7a66": "Overview",
+  "29d044bbd9f7990b": "Work items",
+  "a7ec6e2456752f1c": "Roles",
+  "14d64803e12bc236": "New work item",
+  "122e1a7e98c6ef28": "Filter work items",
+  "4a20ad3df50b69df": "Any stage",
+  "ecfa0d651f6466b0": "Any outcome",
+  "58d3ba9f830ff5fd": "No access to factories",
+  "0f4452e35f7a1852": "Factories need an operator or administrator role on this environment.",
+  "61753eb3d6f3430a": "Factory not found",
+  "e090aa8111f3e6ac": "Its folder under .t3/factories was renamed or removed, or its project is gone.",
+  "7eaae63245ecb78f": "Could not load the factory",
+  "55f3656c133b0147": "Refresh factory",
+  "3fa8f2db539948b2": "Loading",
+  "4b4347a583a51a97": "Needs you",
+  "4bf2ba4e0a5616d7": "Could not load work items",
+  "a5054b14cc3e1aaf": "No work items yet",
+  "cb1fef0720ec4768": "Send the factory a request, or attach a trigger that sends them.",
+  "edbf20fd9c940163": "Clear filters",
+  "211630b7866a1451": "Could not turn the role on",
+  "d9d3dfd4287d8cbe": "Could not turn the role off",
+  "c68b4ba14adc661e": "The factory could not be saved.",
+  "5fe9c8f3a4175a57": "Roles",
+  "1b7c783eb8915ad4": "Fix factory.json before saving. It could not be read.",
+  "9a9498927eeb1e68": "今対応が必要なものはありません",
+  "600a52eed07d8c53": "このフィルターに一致する作業項目はありません",
+  "a772a76f7e71075d": "Dismissed",
+  "5861e5478ffeb929": "Work item",
+  "30ac687ca6a14017": "Loading the work item",
+  "f932f388907dace5": "Checks passed",
+  "31267e9436f284dd": "Checks failed",
+  "ce1e4349b36e6721": "Review: approved",
+  "e8d26b5d7fffe069": "Review: changes requested",
+  "b225eaf70d917d2e": "Blocking",
+  "9146bc268b9e181e": "Not blocking",
+  "e1f8ae97bacdd76d": [["from"], " to ", ["to"]],
+  "5ddade4fe685db07": "The answer could not be sent.",
+  "bd5e6a5e2fee67c5": "Note",
+  "0a5bb56e7cec483b": "Optional when you approve",
+  "f574e91662aef3a8": "Reject",
+  "a662c11e30461f87": "Could not restore the failure",
+  "7bd5a0663cc22e04": "Could not dismiss the failure",
+  "7b05764e5898ef80": "The failure could not be updated.",
+  "f18846047cd6dc5d": "Could not drop the item",
+  "bce9a3ee30db4b2b": "The item could not be dropped.",
+  "6e7c9554b4934c8b": "Open run thread",
+  "b291942084a3b052": "Restore failure",
+  "a579074564d542d2": "Dismiss failure",
+  "5ecab76ac953dc55": "Drop item",
+  "5c973bc9f8a8c096": ["Drop ", ["title"], "?"],
+  "3c0629e1bbe46cf1": "The item ends as dropped and its Foreman thread is told to stop. This cannot be undone.",
+  "af98f134cdf6501e": "The work item could not be created.",
+  "56a77ef228ed7571": "Title",
+  "ef53a25087bebe35": "Request",
+  "b5efea82ba7bd51c": "What should the factory do?",
+  "783fedf8b7858d5f": "Create work item",
+  "5d1a5b5b5dd1fa27": "実装",
+  "b74dbfef93591e1e": "指摘なし",
+  "ac4efeadf5233e9e": "リクエスト",
+  "6ebeb52ef415e320": "ステージの履歴",
+  "3ec58a971b514f70": "ステージの変更はまだありません",
+  "2be440682069ca88": "Foreman からの質問",
   "053322d31afcd8d2": "ファイルビューアーで開いています...",
   "cf8945adc42c2347": "ファイルの一部",
   "9aaf46b24c3eeb6f": "プレビューは最初の 1 MB に限られます。全体を読むには、ファイルを保存または共有してください。",
@@ -11258,8 +11811,9 @@
   "29ae57a173db626e": "新しいバージョンはまだありません。",
   "4e75e24839ff0af8": [["name"], " をプロジェクトから削除"],
   "37e80263a4e725ab": "削除",
+  "7d0b77f5a0a6e80e": "Trigger",
   "fb3e47fd490abb12": "スレッドの検索をクリア",
-  "73c444d8a301d049": "先にスケジュールタスクのフォームを開いてください。",
+  "8e89234d6742e19e": "Open a trigger form first.",
   "82d19e72f239570e": "一致するスレッドはありません",
   "bff2cac3aec08574": "ダウンロードしています…",
   "e53efea34895f488": "更新の準備ができました",
@@ -11397,22 +11951,39 @@
   "f6073c3a3b8a7b7a": "1 つのスレッド、新しいセッション",
   "767c5d67fe1a1da5": [["label"], "、", ["value"]],
   "3fd00c81db91d7e3": ["フィルター ", ["number"], " を削除"],
+  "2486c611039a3457": "Search (optional)",
+  "cf0e46a7aed61996": "Free text, such as login",
+  "131855063b34dedc": "Labels it must carry (optional)",
+  "b52f31832769bc7b": "bug, agent",
+  "4000fd4f630392f2": "Minutes between checks",
+  "00e669efa779f9f8": "Check every 5 minutes or more, in whole minutes.",
+  "32372fc4921dd193": "Checks the issue trackers this project is connected to. Jira is read as the site's service account.",
+  "2688b7e310370327": "Checks the pull requests of this project's repositories.",
+  "ab9d0069e5500da2": "Connect an environment to view and create triggers.",
   "88811154ed734369": "これらのフィルターに一致する環境はありません。上のフィルターを変更してください。",
-  "a4a6198c6841fb28": "タスクを保存しています",
-  "2b79cc41a1d0bc6a": "移動する前に、タスクの保存が完了するまでお待ちください。",
+  "54c440973f37fa09": "Saving trigger",
+  "ceff44783f761a7a": "Wait for the trigger to finish saving before leaving.",
   "1019f7f4e0084b01": "変更を破棄しますか？",
   "93ba9bd4e6aea7c1": "保存されていない変更は失われます。",
   "30276660969a337e": "編集を続ける",
   "a96c8598ac960564": "変更を破棄",
-  "ca125bcb6f054c11": "スケジュールタスクを作成するには環境に接続してください。",
+  "8fe8fea40167f061": "Connect an environment to create a trigger.",
   "6736b8861264ef69": "現在のフィルターに一致する環境はありません。タスクを作成するにはフィルターを変更してください。",
+  "dfd8d8712b6e89e3": "Incomplete trigger",
+  "dc23e15f4c6a4acb": "Could not save trigger",
+  "6883a09e40aa2fc6": "Trigger",
   "88371b74f569f3ce": ["時刻、", ["time"], " ", ["zone"]],
   "a274f39c481a4760": ["時刻、", ["time"]],
   "350a8c37a8518226": "繰り返し",
+  "31361888c0812f2c": "Each run adds a work item to this factory. Its Foreman picks the thread, workspace, and model.",
+  "fe5e0a13ca1b25c0": "Work item in factory",
+  "52f50ad4967315bb": "Create trigger",
   "cc181225a24c3e9a": ["日付、", ["date"]],
   "6fd2a4b4beb6fdc4": "タスクは有効です",
   "240d74d5b3cc8755": "Webhook URL をコピー",
   "79d270b92d8840c2": "URL をクリップボードにコピーします",
+  "d35e21ff63f28632": "No triggers yet.",
+  "b5ee706d6163adce": "No triggers in this project.",
   "a856c8aadc52ce1a": "このプロジェクトにタスクはありません。",
   "381a989d1c911bf6": [["title"], " を編集"],
   "8dcb8bfee463ca18": [
@@ -11423,15 +11994,10 @@
     }
   ],
   "1abe7fdace9bed26": "フィルターを追加",
-  "3c5185df378edef9": "すべてのフィルターに一致した場合のみ実行します。それ以外のリクエストはフィルター済みとして記録されます。「いずれかに一致」の値はカンマで区切ってください。値にカンマを含めることはできません。",
-  "d1a74724f70edb0b": "このタスクは存在しません。",
+  "bb3f5a193f3b35e1": "This trigger no longer exists.",
   "c191069dded46bcc": "この環境は切断されています。保存する前に再接続してください。",
-  "0d15db4c81851479": "同じキーのリクエストは 7 日以内に 1 回だけ実行されます。",
-  "a5bbe09b0c89d86c": "集約すると、最初の配信からの期間が終了したときに最新のペイロードで実行します。キーが空の場合は通常どおり実行します。",
-  "0e2233fb297f7c07": "間隔は 1 分以上にする必要があります。保存する前にこの間隔を更新してください。",
-  "5910fee0e62286fd": "このタスクは以前、1 分に複数回実行されていました。保存するには 1 分以上の間隔が必要です。",
   "831c6136a8c83755": "時刻は環境のタイムゾーンを使用します。スマートフォンのタイムゾーンとは異なる場合があります。",
-  "377aa4ea24aa0c3b": "Webhook URL を取得するにはタスクを保存してください。",
+  "207af9f54782b49e": "Save the trigger to get its webhook URL.",
   "b10990191d5d5b76": "署名の確認はデスクトップ/Web で設定されています。",
   "adae883fd7189da7": "タスクを読み込んでいます…",
   "3c2bc9e956ca3e16": [
@@ -11561,6 +12127,8 @@
   "4caa6ffee1092bb4": "読み上げ",
   "546215171deda60b": "音声合成",
   "2146c98fa97a90de": "音声プロバイダー",
+  "d45eaefaaea31167": "scheduled tasks",
+  "2fa02ab595a3f643": "trigger",
   "dc845cca193227bc": "ピン留めしたプロジェクト",
   "4152826c1131416d": "翻訳",
   "ecda66e1e997fa4d": "英語",
@@ -12025,7 +12593,6 @@
   "da64789fe051c23a": "ファイル",
   "bd1803359fc85c16": "添付ファイルを開けませんでした。",
   "61a3d1ef248832b0": [["name"], " をダウンロード"],
-  "3b3e92c2b7d50036": "テンプレートを使用",
   "e67d305ddecc3b56": [["name"], " テンプレートを使用"],
   "de47f523169f904e": "引用元を選択",
   "5d8e9eaa0b66771c": "このテキストは複数箇所にあります。選択した箇所を選んでください。",
@@ -12736,192 +13303,6 @@
       "v": "v"
     }
   ],
-  "1a1beecff68a6e61": "Google アカウントを確認",
-  "99451a5d2d40440f": "{by} が取り下げました。",
-  "3ee30a50b70fffab": "{by} が取り下げました: {reason}",
-  "201490988858b511": "{by} が取り下げ",
-  "46d614fa7b4bf1e5": "ワークフローの実行",
-  "f6cf1627f4acc5ef": "コメントの公開範囲",
-  "eb1fd384ad5919dd": "内部メモ",
-  "b45f0b467e9406d0": "顧客に返信",
-  "15e5597f8f93ce12": "{start}〜{end}",
-  "872bf68b2e05f055": "{count, plural, other {{count} 個の確認済みファイルを非表示}}",
-  "f538b8016f5ca2f3": "確認済みファイルを非表示",
-  "be348514e8486295": "未確認のファイルはまだ読み込まれていません",
-  "6b7765835778dc77": "すべてのファイルが非表示です",
-  "bd2cfcb7be24cd38": "このレビューでは確認済みファイルは非表示です。",
-  "6ae1484aa5bd2bc8": "確認済みファイルを表示",
-  "15db3431c35d4927": "{count, plural, other {{count} 件の確認済みを非表示}}",
-  "2461bdd8e58e0a72": "T3 Connect の環境はここでは名前を変更できません。",
-  "7c0dd5a5a1cd0f95": "エージェントごとに、Web 版またはデスクトップ版の「設定」→「プロバイダー」で変更できます。",
-  "a5120a92dce4546a": "許可しない",
-  "77bc7873d636e9b6": "許可",
-  "b1407315384f1c1b": "使用状況へのアクセスを保存できませんでした",
-  "175fd48b1f788f46": "このエージェントの制限を表示するには、使用状況へのアクセスを許可してください。",
-  "e374560884a7e12b": "{environment} · {detail}",
-  "04ce6b74fccf8b83": "エージェントの使用状況を表示しますか？",
-  "0f599478d23d645d": "T3 Code はシステム全体から各エージェントのこれらの情報を読み取ります。許可するエージェントを選んでください。",
-  "0ef08693f1224444": "セッション履歴とサインイン情報",
-  "bb9866823586b67a": "使用状況データベースと Go キー",
-  "8380d6f1828fe191": "会話履歴",
-  "1f2036cf25caaf16": "Cursor から取得するアカウントの使用状況",
-  "51aa7700c1f967d2": "セッション履歴",
-  "91316984b6b05675": "T3 Code がデータとワークツリーを保存している場所の残りは {free} です。いっぱいになるとエージェントは失敗します。不要になったワークツリーを削除してください。",
-  "a349392bbf6b17e8": "ディスクがいっぱいになるとエージェントは失敗します。不要になったワークツリーを削除してください。",
-  "176aba8a861db321": "{agent}（共有）",
-  "35da0095824a8cc6": "ほとんどの時間、処理がディスクの読み書きを待っているため、エージェントの動作が遅くなっています。",
-  "4eea40e490415662": "システムがメモリを解放する間、エージェントが待たされ続けるため、応答しなくなる可能性があります。最も大きいエージェントを停止すると、他のエージェントが楽になります。",
-  "12ea247d59a97dbd": "{name} でメモリがエージェントの動作を遅くしています",
-  "e0abcc7d6ecd020e": "{count} コア",
-  "9ca8e667746136de": "{name} のディスク容量がほぼありません",
-  "10970ce8145804c6": "{name} が過負荷です",
-  "447d5aeabd07566d": "ディスク容量がほぼありません",
-  "2f2b0cbe90c3cc0e": "ほとんどの時間、処理が空き CPU を待っているため、エージェントとビルドの動作が遅くなっています。",
-  "5d8e1b6fc08d2e87": "{name} を強制停止",
-  "cf9874a4670a6222": "メモリがエージェントの動作を遅くしています",
-  "4ef0839e3ea9a991": "強制停止すると {name} のプロセスを終了し、そのターンを終わらせます。",
-  "84930cd1713e96e5": "マシンが過負荷です",
-  "b2595cc6ae823b8e": "{count} 台のマシンに対応が必要です",
-  "ebf5fc9e10d0ac80": "{count} 台のマシンでメモリがエージェントの動作を遅くしています",
-  "5d9bc70d1cb3b596": "{count} 台のマシンでディスクの空き容量がほとんどありません",
-  "7bb6d3c4fe5cea0f": "{count} 台のマシンが過負荷です",
-  "b48a4b390016a4f0": "メモリがエージェントの動作を遅くしている中で {usage} を使用しています。停止すると他のエージェントが楽になります。",
-  "0d23483df1d6fc87": "このマシンが過負荷の中で {usage} を使用しています。停止すると他のエージェントが楽になります。",
-  "fb6cd0a946911674": "新規",
-  "80acecd742eb5aa7": "待機中",
-  "609f526724853841": "完了",
-  "b710d89c489b1738": "失敗",
-  "1974919ff3b37548": "取り下げ済み",
-  "12fa1b68ca979228": "進行中",
-  "ed5482f556566fe4": "Foreman",
-  "30b9d661fc7f900c": "実装",
-  "37b1780a1f9ac0af": "レビュー",
-  "8df6d63976456e38": "人",
-  "716d7803b27b2204": "サーバー",
-  "a055b9e321fca88f": "却下するにはメモを追加してください。",
-  "6592d50bfdf6b692": "項目を {from} から {to} に移せません。",
-  "818c4f3f0592a0c3": "{gates, plural, other {待機中のゲート {gates} 件}}、{failed, plural, other {失敗した実行 {failed} 件}}、{questions, plural, other {質問 {questions} 件}}",
-  "4c8f8fc53b81dd5c": "Factory",
-  "ce286e4891fbe9e2": "Factory はありません",
-  "4866f9434a797ec7": "接続中の環境の Factory がここに表示されます。",
-  "088c04e66fb28637": "プロジェクトの既定",
-  "93fa576c71d22750": "概要",
-  "42791a0c0b1091a2": "作業項目",
-  "38a64d04722d4e82": "ロール",
-  "e5e6907737716e86": "新しい作業項目",
-  "685fe680246bccc3": "作業項目を絞り込む",
-  "b3706b781a91c490": "すべてのステージ",
-  "59f4f8f6b6b59f99": "すべての結果",
-  "cf9268d074eed99f": "Factory へのアクセス権がありません",
-  "ac6efee542a832ff": "Factory を使うには、この環境でオペレーターまたは管理者のロールが必要です。",
-  "580d734c232083c5": "Factory が見つかりません",
-  "628b1942a3ffbeb8": ".t3/factories 内のフォルダーの名前が変更または削除されたか、プロジェクトがなくなりました。",
-  "c883eb91f1454e30": "Factory を読み込めませんでした",
-  "ca4d6224eabe803c": "Factory を更新",
-  "dfcce8b35ce4fb90": "読み込み中",
-  "d25661576338fcf0": "対応が必要",
-  "7816fb0fd510c46b": "作業項目を読み込めませんでした",
-  "babf6d26f93288cd": "作業項目はまだありません",
-  "fdf6a561c7671e03": "Factory にリクエストを送るか、リクエストを送るトリガーを関連付けてください。",
-  "fb4e2a3ef3e189e9": "フィルターをクリア",
-  "01114aad4542f71e": "ロールを有効にできませんでした",
-  "5670361cc4d61011": "ロールを無効にできませんでした",
-  "15685c71790e0fcb": "Factory を保存できませんでした。",
-  "3a8ffc4722287317": "ロール",
-  "bfe44f1d9015ce82": "保存する前に factory.json を修正してください。読み込めませんでした。",
-  "9a9498927eeb1e68": "今対応が必要なものはありません",
-  "600a52eed07d8c53": "このフィルターに一致する作業項目はありません",
-  "f85d012f56ee8e23": "無視済み",
-  "79ab158b9fae3bdf": "作業項目",
-  "3843e2edca8469eb": "作業項目を読み込んでいます",
-  "4d869aca3c6b1c4d": "{from} から {to}",
-  "f6b343b1122da1a3": "回答を送信できませんでした。",
-  "e75ed3e453833683": "メモ",
-  "1f26a4161a793648": "承認する場合は任意",
-  "6b48d2a4b5ca9667": "却下",
-  "56a591b82f9db22d": "失敗を元に戻せませんでした",
-  "0d9ab7076158fe6a": "失敗を無視できませんでした",
-  "9923147967f589d0": "失敗の状態を更新できませんでした。",
-  "de7fcf86809909e1": "項目を取り下げられませんでした",
-  "395e4807a653fb5f": "項目を取り下げられませんでした。",
-  "15b6fc7a18cd771f": "実行スレッドを開く",
-  "563e4478fe91a497": "無視を取り消す",
-  "5faac35b21638e8c": "失敗を無視",
-  "cf7987f7ee4b860d": "項目を取り下げ",
-  "c1eca2b3cf7b1527": "{title} を取り下げますか？",
-  "bb882c760a31bdf7": "項目は取り下げ済みとして終了し、その Foreman スレッドに停止が指示されます。この操作は元に戻せません。",
-  "78078193c8e3b804": "作業項目を作成できませんでした。",
-  "0570dfede4077c55": "タイトル",
-  "1b180b280dce3145": "リクエスト",
-  "59781f264de57a30": "Factory に何をさせますか？",
-  "5cd4ed05407959ac": "作業項目を作成",
-  "ac4efeadf5233e9e": "リクエスト",
-  "6ebeb52ef415e320": "ステージの履歴",
-  "3ec58a971b514f70": "ステージの変更はまだありません",
-  "2be440682069ca88": "Foreman からの質問",
-  "19be644bc942c37f": "ファクトリー",
-  "b462588e4e40009c": "作業中",
-  "8d712e3b01096e79": "詳細",
-  "2c53eb892bac43e3": "解消するまで",
-  "e8ee3c10be8c2336": "1時間",
-  "cf52a36d7e3addbc": "通知を閉じる",
-  "81de0adddff2d3a4": "モバイルに動的ワークフローを追加",
-  "f30147073745a8ba": "スタジオの Mac",
-  "8590c25e2fb59544": "サイドバーについてちょっと質問",
-  "7f60e881b6341c25": "プレビュー",
-  "64204d71f9eb506e": "サンプルのスレッド",
-  "49fd67d9ed90b907": "レイアウト",
-  "b64e830e528ac506": "スペーサーを追加",
-  "bc2af17bfddd7e14": "行の高さ",
-  "b2ecc86db46d9e00": "スレッドごとに合わせる",
-  "ab51869d6f9de537": "同じ高さ",
-  "7514746d2bd43a1c": "スレッドのタイトル",
-  "56e37b85027e8431": "プロジェクトのアイコン",
-  "cad7e919311efc25": "ブランチとワークツリー",
-  "df74c436e01b97ff": "実行中のターミナル",
-  "da16af47eff38ae9": "プルリクエスト",
-  "b935e8d2dad4d8ba": "リンクされた Issue",
-  "df7ebb6a9956b51f": "スペーサー",
-  "7ed4b240d6dc2e5c": "スレッドの行",
-  "aafbce4042e5cabd": "上",
-  "59bc5f98b7de5589": "中",
-  "cadcaab3ec7bbe66": "下",
-  "fdaf7dc502b40e37": "非表示",
-  "16518a5cf08c16cd": "ここに項目をドラッグすると非表示になります。",
-  "180ffa2cbe5208ea": "ここに項目をドラッグします。",
-  "385eba8e00b74e12": "{item} を前へ移動",
-  "273a3f582a02f1e9": "{item} を後ろへ移動",
-  "aa50048419a8c1cb": "{item}を{line}へ移動",
-  "3cc677ff77fd0bbc": "{item}を削除",
-  "e72ad3064cfd7940": "{item}を非表示",
-  "a2af8b308068156a": "デフォルトに戻す",
-  "01ff0cfe851d0741": "スレッド一覧",
-  "bded62aa68811f8c": "レイアウト",
-  "f7ca8220d04e4523": "ブランチ",
-  "c511023c0b21cb0a": "プロジェクト名",
-  "8d429e0d56ba1d4f": "行の高さ",
-  "c367bda93b4b1629": "{item}の表示方法",
-  "6f135da403c837bd": "アイコンのみ",
-  "864dd84b7fce0f84": "アイコンと名前",
-  "dd9b6fa871d8a923": "時間とステータス",
-  "82af6641c9b4d27c": "不安定なデプロイチェックを修正",
-  "1cdb35ff9bb7715d": "プロバイダー",
-  "7385ca17ce898a69": "実行中のサブエージェント",
-  "f1fe5ff1f4c8bef4": "項目を長押しして別の行にドラッグするか、「非表示」にドラッグして隠します。タイトル、ブランチ、環境をタップすると表示方法を変更できます。",
-  "0d42104c6921fb4a": "1行",
-  "c799f2ecb8c6429a": "2行まで折り返す",
-  "4a791f69eb18bcd7": "このスレッドは制限付きリンク経由でここに移動されました",
-  "50f243621ea03356": "通常のスレッドにするまで、エージェントは {origin} がここで開始したものしか変更できず、このマシンのリンクも使えません。",
-  "c9df28d0ed60a48e": "通常のスレッドにできませんでした",
-  "028a5f6cf861a4da": "通常のスレッドにする",
-  "5aa50c97d1573919": "クローンを開始できませんでした。",
-  "38785e57e9d383b9": "プロジェクトを追加して移動",
-  "ebf7cdb4da8f6c59": "このマシンには利用できるプロジェクトがありません。",
-  "a0e0e2640219f1b0": "プロジェクトを選択",
-  "f8cfb0a4af931a49": "お気に入り",
-  "47d674b1232b75b5": "{count, plural, =1 {プルリクエストを検索しました} other {プルリクエストを{count}回検索しました}}",
-  "bd9130b2a7ca2500": "{count, plural, =1 {プルリクエストの検索を試みました} other {プルリクエストの検索を{count}回試みました}}",
-  "f0dd2a6ab5be5bf0": "{status, select, inProgress {プルリクエストを検索中} completed {プルリクエストを検索しました} failed {プルリクエストの検索に失敗しました} declined {プルリクエストの検索が拒否されました} stopped {プルリクエストの検索を停止しました} other {プルリクエストを検索中}}",
   "3cfe94b56a7f1e0a": "コミットする変更ファイルはありません。",
   "615c79bda1e1db07": [
     [
@@ -18496,8 +18877,6 @@
   "83919488c0173782": "チェック失敗",
   "390cd0e62326e8bb": "ブロッキング",
   "ab571ece47715cfe": "非ブロッキング",
-  "5d1a5b5b5dd1fa27": "実装",
-  "b74dbfef93591e1e": "指摘なし",
   "f27dfe23ebe57670": "レビュー: 承認",
   "6ce25c253cc09a3f": "レビュー: 変更を依頼",
   "206e7ded56e57bd0": "写真に保存しました",
