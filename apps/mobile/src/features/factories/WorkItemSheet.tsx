@@ -3,7 +3,10 @@ import {
   canDropWorkItem,
   gateAnswerError,
   gateAnswerInput,
+  implementationLabel,
   isDismissedFailure,
+  latestImplementation,
+  latestReview,
   runningRoles,
   runningRolesLabel,
   workItemActorLabel,
@@ -81,7 +84,7 @@ export function WorkItemStageText(props: {
       </Text>
       {isDismissedFailure(props.item) ? (
         <Text textRole="footnote" className="text-foreground-muted">
-          {gt("Dismissed", { $context: "a failed work item a person no longer needs to act on" })}
+          {gt({ context: "a failed work item a person no longer needs to act on" })`Dismissed`}
         </Text>
       ) : null}
       {props.item.stage === "working" && props.item.threads.length > 0 ? (
@@ -108,7 +111,7 @@ export function WorkItemSheet(props: {
   );
   const item = query.data;
   return (
-    <Sheet title={item?.title ?? gt("Work item")} onClose={props.onClose}>
+    <Sheet title={item?.title ?? gt`Work item`} onClose={props.onClose}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
@@ -127,13 +130,13 @@ export function WorkItemSheet(props: {
               {query.error}
             </Text>
             <View className="self-start">
-              <Button label={gt("Retry")} size="compact" onPress={query.refresh} />
+              <Button label={gt`Retry`} size="compact" onPress={query.refresh} />
             </View>
           </View>
         ) : (
           <View
             className="gap-3"
-            accessibilityLabel={gt("Loading the work item")}
+            accessibilityLabel={gt`Loading the work item`}
             accessibilityState={{ busy: true }}
           >
             <View className="h-4 w-1/3 rounded bg-subtle-strong" />
@@ -142,6 +145,77 @@ export function WorkItemSheet(props: {
         )}
       </ScrollView>
     </Sheet>
+  );
+}
+
+/** What the children returned as data: the latest implementation and the latest review. */
+function WorkItemResults(props: { readonly item: Pick<WorkItem, "threads"> }) {
+  const gt = useGT();
+  const review = latestReview(props.item);
+  const implementation = latestImplementation(props.item);
+  return (
+    <>
+      {implementation === null ? null : (
+        <View className="gap-1">
+          <Text textRole="footnote" className="font-t3-medium text-foreground">
+            <T>Implementation</T>
+          </Text>
+          <Text selectable textRole="footnote" className="font-mono text-foreground">
+            {implementationLabel(implementation)}
+          </Text>
+          <Text
+            textRole="label"
+            className={
+              implementation.checksPassed ? "text-foreground-muted" : "text-danger-foreground"
+            }
+          >
+            {implementation.checksPassed ? gt`Checks passed` : gt`Checks failed`}
+          </Text>
+          <Text selectable textRole="footnote" className="text-foreground-muted">
+            {implementation.summary}
+          </Text>
+        </View>
+      )}
+      {review === null ? null : (
+        <View className="gap-2">
+          <Text textRole="footnote" className="font-t3-medium text-foreground">
+            {review.verdict === "approve"
+              ? gt({ context: "a review verdict" })`Review: approved`
+              : gt({ context: "a review verdict" })`Review: changes requested`}
+          </Text>
+          {review.findings.length === 0 ? (
+            <Text textRole="footnote" className="text-foreground-muted">
+              <T>No findings</T>
+            </Text>
+          ) : (
+            review.findings.map((finding) => (
+              <View
+                key={`${finding.file ?? ""}:${finding.line ?? ""}:${finding.summary}`}
+                className="gap-0.5"
+              >
+                <Text selectable textRole="footnote" className="text-foreground">
+                  {finding.summary}
+                </Text>
+                <Text textRole="label" className="text-foreground-muted">
+                  {[
+                    finding.file === undefined
+                      ? null
+                      : finding.line === undefined
+                        ? finding.file
+                        : `${finding.file}:${finding.line}`,
+                    finding.blocking
+                      ? gt({ context: "a review finding" })`Blocking`
+                      : gt({ context: "a review finding" })`Not blocking`,
+                  ]
+                    .filter((part) => part !== null)
+                    .join(" · ")}
+                </Text>
+              </View>
+            ))
+          )}
+        </View>
+      )}
+    </>
   );
 }
 
@@ -168,6 +242,7 @@ function WorkItemDetail(props: {
         item={item}
         onOpenThread={props.onOpenThread}
       />
+      <WorkItemResults item={item} />
       <View className="gap-2">
         <Text textRole="footnote" className="font-t3-medium text-foreground">
           <T>Request</T>
@@ -190,10 +265,7 @@ function WorkItemDetail(props: {
               <Text textRole="footnote" className="text-foreground">
                 {transition.from === transition.to
                   ? workItemStageLabel(transition.to, messages)
-                  : gt("{from} to {to}", {
-                      from: workItemStageLabel(transition.from, messages),
-                      to: workItemStageLabel(transition.to, messages),
-                    })}
+                  : gt`${{ from: workItemStageLabel(transition.from, messages) }} to ${{ to: workItemStageLabel(transition.to, messages) }}`}
               </Text>
               <Text textRole="label" className="text-foreground-muted">
                 {workItemActorLabel(transition.actor, messages)}{" "}
@@ -246,7 +318,7 @@ function GateAnswer(props: {
       setError(
         workItemFailureMessage(
           squashAtomCommandFailure(result),
-          gt("The answer could not be sent."),
+          gt`The answer could not be sent.`,
           messages,
         ),
       );
@@ -264,8 +336,8 @@ function GateAnswer(props: {
       {canAnswer ? (
         <>
           <TextInput
-            accessibilityLabel={gt("Note", { $context: "gate answer note" })}
-            placeholder={gt("Optional when you approve")}
+            accessibilityLabel={gt({ context: "gate answer note" })`Note`}
+            placeholder={gt`Optional when you approve`}
             multiline
             editable={sending === null}
             value={note}
@@ -280,7 +352,7 @@ function GateAnswer(props: {
           )}
           <View className="flex-row gap-2">
             <Button
-              label={gt("Approve")}
+              label={gt`Approve`}
               tone="primary"
               size="compact"
               loading={sending === "approved"}
@@ -288,7 +360,7 @@ function GateAnswer(props: {
               onPress={() => void submit("approved")}
             />
             <Button
-              label={gt("Reject")}
+              label={gt`Reject`}
               size="compact"
               loading={sending === "rejected"}
               disabled={sending !== null}
@@ -336,10 +408,10 @@ function WorkItemActions(props: {
     setBusy(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       Dialog.alert(
-        dismissed ? gt("Could not restore the failure") : gt("Could not dismiss the failure"),
+        dismissed ? gt`Could not restore the failure` : gt`Could not dismiss the failure`,
         workItemFailureMessage(
           squashAtomCommandFailure(result),
-          gt("The failure could not be updated."),
+          gt`The failure could not be updated.`,
           messages,
         ),
       );
@@ -352,10 +424,10 @@ function WorkItemActions(props: {
     setBusy(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       Dialog.alert(
-        gt("Could not drop the item"),
+        gt`Could not drop the item`,
         workItemFailureMessage(
           squashAtomCommandFailure(result),
-          gt("The item could not be dropped."),
+          gt`The item could not be dropped.`,
           messages,
         ),
       );
@@ -365,12 +437,12 @@ function WorkItemActions(props: {
   if (item.foremanThreadId === null && !showDismiss && !showDrop) return null;
   const rows = [
     item.foremanThreadId === null ? null : (
-      <ListActionRow key="thread" label={gt("Open run thread")} onPress={props.onOpenThread} />
+      <ListActionRow key="thread" label={gt`Open run thread`} onPress={props.onOpenThread} />
     ),
     showDismiss ? (
       <ListActionRow
         key="dismiss"
-        label={dismissed ? gt("Restore failure") : gt("Dismiss failure")}
+        label={dismissed ? gt`Restore failure` : gt`Dismiss failure`}
         loading={busy === "dismiss"}
         disabled={busy !== null}
         onPress={() => void toggleDismissed()}
@@ -380,16 +452,14 @@ function WorkItemActions(props: {
       <ListActionRow
         key="drop"
         tone="danger"
-        label={gt("Drop item")}
+        label={gt`Drop item`}
         loading={busy === "drop"}
         disabled={busy !== null}
         onPress={() =>
           Dialog.confirm({
-            title: gt("Drop {title}?", { title: item.title }),
-            message: gt(
-              "The item ends as dropped and its Foreman thread is told to stop. This cannot be undone.",
-            ),
-            confirmText: gt("Drop item"),
+            title: gt`Drop ${{ title: item.title }}?`,
+            message: gt`The item ends as dropped and its Foreman thread is told to stop. This cannot be undone.`,
+            confirmText: gt`Drop item`,
             destructive: true,
             onConfirm: () => void dropItem(),
           })
@@ -435,7 +505,7 @@ export function NewWorkItemSheet(props: {
       setError(
         workItemFailureMessage(
           squashAtomCommandFailure(result),
-          gt("The work item could not be created."),
+          gt`The work item could not be created.`,
           messages,
         ),
       );
@@ -445,7 +515,7 @@ export function NewWorkItemSheet(props: {
   };
 
   return (
-    <Sheet title={gt("New work item")} onClose={props.onClose} dismissDisabled={creating}>
+    <Sheet title={gt`New work item`} onClose={props.onClose} dismissDisabled={creating}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
@@ -453,10 +523,10 @@ export function NewWorkItemSheet(props: {
       >
         <View className="gap-1.5">
           <Text textRole="footnote" className="font-t3-medium text-foreground-muted">
-            {gt("Title", { $context: "work item title" })}
+            {gt({ context: "work item title" })`Title`}
           </Text>
           <TextInput
-            accessibilityLabel={gt("Title", { $context: "work item title" })}
+            accessibilityLabel={gt({ context: "work item title" })`Title`}
             value={title}
             maxLength={200}
             autoFocus
@@ -469,11 +539,11 @@ export function NewWorkItemSheet(props: {
         </View>
         <View className="gap-1.5">
           <Text textRole="footnote" className="font-t3-medium text-foreground-muted">
-            {gt("Request", { $context: "what a work item asks for" })}
+            {gt({ context: "what a work item asks for" })`Request`}
           </Text>
           <TextInput
-            accessibilityLabel={gt("Request", { $context: "what a work item asks for" })}
-            placeholder={gt("What should the factory do?")}
+            accessibilityLabel={gt({ context: "what a work item asks for" })`Request`}
+            placeholder={gt`What should the factory do?`}
             value={text}
             multiline
             editable={!creating}
@@ -488,7 +558,7 @@ export function NewWorkItemSheet(props: {
           </Text>
         )}
         <Button
-          label={gt("Create work item")}
+          label={gt`Create work item`}
           tone="primary"
           loading={creating}
           disabled={!ready}

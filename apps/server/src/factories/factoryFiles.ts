@@ -1,39 +1,42 @@
 /**
  * The factory definition files: parsing them into what the service reports, rendering them back,
- * and checking role bindings against the provider catalog. Pure functions; the service does I/O.
+ * resolving role skills, and checking role bindings against the provider catalog. Pure functions,
+ * apart from reading one level's skill directories; the services do the rest of the I/O.
  */
 import {
+  FACTORY_FOREMAN_ROLE,
   FactoryDefinition,
   type FactoryEffectiveBinding,
   FactoryIsolation,
   type FactoryIssue,
   FactoryName,
+  FactoryOutputSchema,
   FactoryRoleBinding,
-  type FactoryRoleName,
+  FactoryRoleDescription,
+  FactoryRoleName,
+  FactoryRolePath,
   type FactorySkill,
   FactorySkillName,
   type FactorySkillSource,
-  FACTORY_FOREMAN_ROLE,
-  FactoryRolePath,
   isReservedFactoryRoleName,
-  FactoryRoleDescription,
 } from "@t3tools/contracts/factories";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
-import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
 import type { ServerProvider } from "@t3tools/contracts/server";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
+import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
 import type * as PlatformError from "effect/PlatformError";
+import * as Schema from "effect/Schema";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
-/** Where factories live in a project's checkout. */
+import { outputRequestProblem } from "../orchestration-v2/runOutput.ts";
 import { builtinSkills } from "./skills/index.ts";
 
+/** Where factories live in a project's checkout. */
 export const FACTORIES_DIRECTORY = [".t3", "factories"] as const;
 
 export const FACTORY_FILE_NAME = "factory.json";
@@ -215,6 +218,10 @@ const bindingFields: Record<
   },
   skills: { decode: decodeNames, expected: "a list of skill names" },
   tools: { decode: decodeNames, expected: "a list of tool names" },
+  outputSchema: {
+    decode: Schema.decodeUnknownOption(Schema.NullOr(FactoryOutputSchema)),
+    expected: "a JSON Schema object, or null for none",
+  },
 };
 
 const isBindingField = (key: string): key is keyof typeof bindingFields =>
@@ -316,7 +323,32 @@ export const effectiveBinding = (
   isolation: file.isolation ?? defaults.isolation,
   skills: file.skills ?? defaults.skills,
   tools: file.tools ?? defaults.tools,
+  outputSchema: file.outputSchema === undefined ? defaults.outputSchema : file.outputSchema,
 });
+
+/**
+ * What is wrong with a role's output schema: one the server cannot check a result against, or
+ * one on the Foreman, whose result is fixed.
+ */
+export function outputSchemaIssues(
+  role: FactoryRoleName,
+  binding: FactoryEffectiveBinding,
+): ReadonlyArray<FactoryIssue> {
+  const schema = binding.outputSchema;
+  if (schema === null) return [];
+  if (role === FACTORY_FOREMAN_ROLE) {
+    return [
+      issue(
+        "invalid_binding",
+        role,
+        "outputSchema",
+        "The Foreman always returns done, failed, dropped, or needs a person, so its outputSchema is ignored.",
+      ),
+    ];
+  }
+  const problem = outputRequestProblem(schema, { text: "result" });
+  return problem === null ? [] : [issue("invalid_binding", role, "outputSchema", problem)];
+}
 
 /**
  * A SKILL.md: the frontmatter's `name` and `description`, and what follows it. `problem` says why
