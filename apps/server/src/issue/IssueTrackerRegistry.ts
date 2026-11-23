@@ -11,6 +11,9 @@ import {
   type StandaloneIssueTrackerApi,
 } from "@t3tools/source-control-core/server/IssueTracker";
 
+import * as JiraApi from "../jira/JiraApi.ts";
+import * as JiraIdentities from "../jira/JiraIdentities.ts";
+import * as JiraIssueTracker from "../jira/JiraIssueTracker.ts";
 import * as BuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import * as IssueTrackerHostLive from "./IssueTrackerHostLive.ts";
 
@@ -55,19 +58,36 @@ const make = Effect.gen(function* () {
       timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero),
     },
   );
+  // Fork: Jira reads as the server's reader identity, so it registers only where one is configured,
+  // and then replaces upstream's per-user Jira tracker, which shares its kind.
+  const forkTrackers = new Map(
+    (yield* JiraIssueTracker.registered).map((tracker) => [tracker.kind, tracker] as const),
+  );
+  const standaloneTracker = (kind: IssueTrackerKind) => {
+    const fork = forkTrackers.get(kind);
+    return fork === undefined ? Cache.get(trackers, kind) : Effect.succeed(fork);
+  };
   return IssueTrackerRegistry.of({
     get: Effect.fn("IssueTrackerRegistry.get")((kind) =>
       STANDALONE_TRACKERS.has(kind)
-        ? Cache.get(trackers, kind)
+        ? standaloneTracker(kind)
         : drivers
             .get(SourceControlProviderKind.make(kind))
             .pipe(Effect.map((instance) => instance?.issues ?? null)),
     ),
-    standalone: Effect.forEach(standaloneKinds, (kind) => Cache.get(trackers, kind)),
+    standalone: Effect.forEach(standaloneKinds, standaloneTracker),
     standaloneKinds,
   });
 });
 
 export const layer = Layer.effect(IssueTrackerRegistry, make).pipe(
-  Layer.provide(Layer.merge(BuiltInDrivers.layer, IssueTrackerHostLive.layer)),
+  Layer.provide(
+    Layer.mergeAll(
+      BuiltInDrivers.layer,
+      IssueTrackerHostLive.layer,
+      // Fork: the same instances the Jira services build, by layer memoization.
+      JiraApi.layer,
+      JiraIdentities.layer,
+    ),
+  ),
 );
