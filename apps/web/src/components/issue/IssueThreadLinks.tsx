@@ -4,7 +4,8 @@ import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { threadIssueKeysEqual, type IssueDetail, type IssueRef } from "@t3tools/contracts/issue";
+import { type IssueDetail, type IssueRef } from "@t3tools/contracts/issue";
+import { threadLinksIssue } from "@t3tools/contracts/jira";
 import { Link2Icon, Link2OffIcon, MessageSquareIcon } from "lucide-react";
 import { useMessages, msg, T, useGT, plural, part } from "gt-react";
 import { useRef, useState } from "react";
@@ -57,9 +58,7 @@ export function IssueThreadLinks({
   const sameEnvThreadRef = threadRef?.environmentId === environmentId ? threadRef : null;
   const linkState = useQuietThreadShellSelector(sameEnvThreadRef, (shell) => {
     if (shell === null) return "missing" as const;
-    return (shell.issues ?? []).some((existing) => threadIssueKeysEqual(existing, key))
-      ? ("linked" as const)
-      : ("unlinked" as const);
+    return threadLinksIssue(shell, key) ? ("linked" as const) : ("unlinked" as const);
   });
   const threadExists = linkState !== "missing";
   const linkedHere = linkState === "linked";
