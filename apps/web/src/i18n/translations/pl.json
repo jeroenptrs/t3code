@@ -145,6 +145,20 @@
     ["variable"],
     " na serwerze."
   ],
+  "76a0e0c752060998": "New",
+  "3cb902afb6abd1d7": "Working",
+  "729733cf40545f2c": "Waiting",
+  "d2c1f7c9f6076451": "Done",
+  "7133daf0dd0f5bcc": "Failed",
+  "afda00744d2b4014": "Dropped",
+  "2d007bd1c72f5f81": "Active",
+  "2bf42ae6fd5ba0bc": "Foreman",
+  "c90421303c0655dc": "Implement",
+  "f6dab2bf00db7729": "Review",
+  "bf0150b33617bafd": "Person",
+  "c2b0178e57378f9c": "Server",
+  "4ca16ad7e0f1c54b": "Add a note to reject.",
+  "b7f7421694ec0fcc": ["The item cannot move from ", ["from"], " to ", ["to"], "."],
   "a279312cbf1d834e": "Oczekiwanie w pierwotnym wątku",
   "ba8d5d38bac36bdf": "Wysłano",
   "d9fb5f81e4193e31": "Nie wysłano",
@@ -248,6 +262,7 @@
   "1436d705d1050f37": "zmienił stan",
   "1076a1951e6b3b7a": "Zapisywanie w tym trackerze wymaga zakresu zapisu do kontroli wersji.",
   "926484cbb3c88023": "To zgłoszenie wykracza poza zakres każdego projektu, więc tutaj jest tylko do odczytu.",
+  "289f048f448b710e": "To comment or change the state as yourself, add your Jira token in the web app under Settings → Account.",
   "9cc3c721b0c8d818": "Jeszcze nie wiadomo, czy jest powiązane",
   "e4a5c813644623b8": "Już powiązane",
   "925784e5630d12ab": "Ta aplikacja nie jest z nią połączona",
@@ -1107,6 +1122,186 @@
       }
     ]
   ],
+  "cf47ef1f6516bc31": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listed factories ", ["count"], " time"],
+        "other": ["Listed factories ", ["count"], " times"]
+      }
+    ]
+  ],
+  "a1d27f932cbc7473": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to list factories ", ["count"], " time"],
+        "other": ["Tried to list factories ", ["count"], " times"]
+      }
+    ]
+  ],
+  "0f471464e9bb8657": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " factory"],
+        "other": ["Read ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "e20123befcf26730": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " factory"],
+        "other": ["Tried to read ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "1794f34604f521b4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Saved ", ["count"], " factory"],
+        "other": ["Saved ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "7f0e86067fd1defa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to save ", ["count"], " factory"],
+        "other": ["Tried to save ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "d74594ba6e83abef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listed work items ", ["count"], " time"],
+        "other": ["Listed work items ", ["count"], " times"]
+      }
+    ]
+  ],
+  "ed1a7e305cc11a5b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to list work items ", ["count"], " time"],
+        "other": ["Tried to list work items ", ["count"], " times"]
+      }
+    ]
+  ],
+  "5590d54443fc4a14": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " work item"],
+        "other": ["Read ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "344c951db31fb6c2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " work item"],
+        "other": ["Tried to read ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "20205827810770b8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Created ", ["count"], " work item"],
+        "other": ["Created ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "a0b0ea641f117ce8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to create ", ["count"], " work item"],
+        "other": ["Tried to create ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "e641e80bd6e6ebb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Advanced ", ["count"], " work item"],
+        "other": ["Advanced ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "4e8b7d076f6d2be7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to advance ", ["count"], " work item"],
+        "other": ["Tried to advance ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "1c58297e6b99ccb9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Gated ", ["count"], " work item"],
+        "other": ["Gated ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "244200951e529c6d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to gate ", ["count"], " work item"],
+        "other": ["Tried to gate ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "c24555f9caa02b42": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Deleted ", ["count"], " factory"],
+        "other": ["Deleted ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "0fbc987aacb073b3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to delete ", ["count"], " factory"],
+        "other": ["Tried to delete ", ["count"], " factories"]
+      }
+    ]
+  ],
   "1b6f7ac074eab833": [
     [
       "count",
@@ -1272,6 +1467,248 @@
         "many": ["Próbowano odczytać ", ["count"], " przewodników przeglądu"],
         "one": ["Próbowano odczytać ", ["count"], " przewodnik przeglądu"],
         "other": ["Próbowano odczytać ", ["count"], " przewodników przeglądu"]
+      }
+    ]
+  ],
+  "8871c25c7dd1641a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Wrote ", ["count"], " diff walkthrough"],
+        "other": ["Wrote ", ["count"], " diff walkthroughs"]
+      }
+    ]
+  ],
+  "ec22d83899c1a283": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to write ", ["count"], " diff walkthrough"],
+        "other": ["Tried to write ", ["count"], " diff walkthroughs"]
+      }
+    ]
+  ],
+  "0b963118267fa4aa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " thread diff"],
+        "other": ["Read ", ["count"], " thread diffs"]
+      }
+    ]
+  ],
+  "39dd6189cbc3ca8c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " thread diff"],
+        "other": ["Tried to read ", ["count"], " thread diffs"]
+      }
+    ]
+  ],
+  "ace6d319e653279b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " diff walkthrough"],
+        "other": ["Read ", ["count"], " diff walkthroughs"]
+      }
+    ]
+  ],
+  "37c0a7efd4d7f41b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " diff walkthrough"],
+        "other": ["Tried to read ", ["count"], " diff walkthroughs"]
+      }
+    ]
+  ],
+  "4202b6f92b397277": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Linked ", ["count"], " Jira issue"],
+        "other": ["Linked ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "30e2e84e9b2f07df": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to link ", ["count"], " Jira issue"],
+        "other": ["Tried to link ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "17687710da5defee": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Unlinked ", ["count"], " Jira issue"],
+        "other": ["Unlinked ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "619d4ee09886a466": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to unlink ", ["count"], " Jira issue"],
+        "other": ["Tried to unlink ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "23ec90f50757586a": "Checked linked Jira issues",
+  "2edc5560f3b6325e": "Tried to check linked Jira issues",
+  "9eff44316feb439d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Checked linked Jira issues ", ["count"], " time"],
+        "other": ["Checked linked Jira issues ", ["count"], " times"]
+      }
+    ]
+  ],
+  "0250b2b32e4618e0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to check linked Jira issues ", ["count"], " time"],
+        "other": ["Tried to check linked Jira issues ", ["count"], " times"]
+      }
+    ]
+  ],
+  "a09e82524106ce36": [
+    [
+      "drafts",
+      "plural",
+      {
+        "one": ["Proposed ", ["drafts"], " Jira issue"],
+        "other": ["Proposed ", ["drafts"], " Jira issues"]
+      }
+    ]
+  ],
+  "152ee24d973cfefd": [
+    [
+      "drafts",
+      "plural",
+      {
+        "one": ["Tried to propose ", ["drafts"], " Jira issue"],
+        "other": ["Tried to propose ", ["drafts"], " Jira issues"]
+      }
+    ]
+  ],
+  "f20f7b4a196e0c90": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Proposed ", ["count"], " Jira comment"],
+        "other": ["Proposed ", ["count"], " Jira comments"]
+      }
+    ]
+  ],
+  "6730c6a8bb1b25e7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to propose ", ["count"], " Jira comment"],
+        "other": ["Tried to propose ", ["count"], " Jira comments"]
+      }
+    ]
+  ],
+  "e3a00dbc4aa6f96c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Proposed ", ["count"], " Jira transition"],
+        "other": ["Proposed ", ["count"], " Jira transitions"]
+      }
+    ]
+  ],
+  "ba75049003aefc66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to propose ", ["count"], " Jira transition"],
+        "other": ["Tried to propose ", ["count"], " Jira transitions"]
+      }
+    ]
+  ],
+  "601a7f19fa4083a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Watched ", ["count"], " Jira issue"],
+        "other": ["Watched ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "c0e784f0fb2a8965": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to watch ", ["count"], " Jira issue"],
+        "other": ["Tried to watch ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "8ba212538772ada1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Stopped watching ", ["count"], " Jira issue"],
+        "other": ["Stopped watching ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "1bc6d5770b10e2f9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to stop watching ", ["count"], " Jira issue"],
+        "other": ["Tried to stop watching ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "88ae54c0a23a2dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Proposed ", ["count"], " Jira label change"],
+        "other": ["Proposed ", ["count"], " Jira label changes"]
+      }
+    ]
+  ],
+  "d9a03b320c49233e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to propose ", ["count"], " Jira label change"],
+        "other": ["Tried to propose ", ["count"], " Jira label changes"]
       }
     ]
   ],
@@ -4006,6 +4443,13 @@
   "bee6095ec0820dd2": "Nie połączono. Dodaj swój osobisty klucz API, aby wyświetlić jego zgłoszenia.",
   "6c9e9697e0097edd": "Nie połączono. Dodaj swój token API, aby wyświetlić jego zgłoszenia.",
   "15054a99a0bf2e22": "Zapisane poświadczenie zostało odrzucone.",
+  "9f5070e82db991a6": [
+    "Connected as ",
+    ["account"],
+    " · no projects linked yet. Pick a ",
+    ["tracker"],
+    " project for each project to list its issues."
+  ],
   "d1b3f4aa69283c36": [
     "Połączono jako ",
     ["account"],
@@ -4603,6 +5047,16 @@
       {
         "=1": "Sprawdzono powiązane pull requesty",
         "other": ["Sprawdzono powiązane pull requesty ", ["count"], " razy"]
+      }
+    ]
+  ],
+  "119caad3c6d993b1": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Checked linked Jira issues",
+        "other": ["Checked linked Jira issues ", ["count"], " times"]
       }
     ]
   ],
@@ -11441,7 +11895,7 @@
   "b2ca78e944d7f42b": "Nie udało się zaktualizować automatyzacji",
   "31e1de387cb2bfdf": "Nie udało się uruchomić automatyzacji",
   "78807d2cfb173b59": "Automatyzacje",
-  "3077560fdab78024": "Zarządzaj zaplanowanymi zadaniami",
+  "07e2144a8f93b0b0": "Manage triggers",
   "381a989d1c911bf6": ["Edytuj ", ["title"]],
   "c45431083208136c": ["Uruchom ", ["title"], " teraz"],
   "f5c63577e3b049cb": ["Wstrzymaj ", ["title"]],
@@ -11454,7 +11908,7 @@
     }
   ],
   "768f1e16f55ea307": "wstrzymane",
-  "ac242b57dbfa5259": "Zarządzaj zaplanowanymi zadaniami",
+  "ad76e37c72d7cd9e": "Manage triggers",
   "d93c0db04f4c8e46": "Edytuj automatyzację",
   "3fe420ed9b5bdb75": "Uruchom teraz",
   "8fb82cd39825c13e": [
@@ -12340,7 +12794,9 @@
   "bc3eb65b3b8e1dd9": "Pochodzenie",
   "ae019410a77801db": "Zadania agenta",
   "8adb8d5bf0dd8021": "Obciążenie maszyny",
+  "7368048b3ec53a5c": "Jira issues",
   "65ffeb57c792abf4": "Pochodzenie i czaty poboczne",
+  "4e11749d477daa23": "Started by",
   "be81ceabbb653b72": ["Edytowanie ", ["label"]],
   "42f51f3ddf0d05fa": ["Wyszukiwanie ", ["label"], " w internecie"],
   "d5e49858274cf431": ["Wyszukiwanie ", ["label"]],
@@ -13247,6 +13703,7 @@
   "3c36a7c887389a2b": "Nie udało się przechwycić zrzutu ekranu. Spróbuj ponownie.",
   "d42b8c628ac8a27d": "Nieoczekiwana odpowiedź Androida na polecenie złożenia.",
   "c586847a4804bd0e": ["Polecenie złożenia nie powiodło się (", ["status"], ")."],
+  "3e8600bbd366d3b6": "Kopiuj link",
   "f3722f25e8b86480": "Usuń komentarz",
   "af7899e312a4e8a6": "Dodaj komentarz…",
   "2460963f1dc69e20": ["Skomentuj wiersze ", ["rangeLabel"]],
@@ -13260,6 +13717,304 @@
   "da8a86d407f89058": "Rozwiń wszystkie foldery",
   "7e23a7462deca63c": "Usunięte",
   "9aea542ec6a53fc9": "Dodane",
+  "7a32735d4314f818": "Factory deleted",
+  "3b9da6c72dbecbaa": "Delete factory",
+  "54cc409f4767ddae": ["Delete ", ["name"], "?"],
+  "78b926809086135f": "Usuwanie…",
+  "75e6a4841e86695a": [
+    "This removes .t3/factories/",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "/ with its roles and skills, and drops its work items. Its threads move back to Home. This cannot be undone."
+  ],
+  "fd268008419cee5d": "Its triggers stay. Delete them in Settings if you no longer need them.",
+  "062a4d1c5db96aa1": "Manual",
+  "46be2db5ae221aec": "Gate",
+  "0e8fcf54df5105ec": "Output",
+  "fcec2af28d2309e2": [["count"], " działa"],
+  "d9d9a3d7a0cf8739": ["PR #", ["number"]],
+  "2917ecd11f7542c9": "Branch or PR",
+  "b4df380bb1d83387": "How work moves through the factory",
+  "73712b997c08c97c": "The project covers no repositories yet.",
+  "146d1a537bf5cd78": ["Works in ", ["repositories"]],
+  "6794b228f38fbb9e": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "A problem in this file",
+        "other": [["count"], " problems in this file"]
+      }
+    ]
+  ],
+  "4b4347a583a51a97": "Needs you",
+  "4bf2ba4e0a5616d7": "Could not load work items",
+  "9a9498927eeb1e68": "Nothing needs you right now",
+  "fb711652c8dd7a66": "Overview",
+  "29d044bbd9f7990b": "Work items",
+  "a7ec6e2456752f1c": "Roles",
+  "5656482f2154abe3": "Skills",
+  "832ffd91cfd64a15": "Triggers",
+  "71897264ecc60bf6": "Settings",
+  "50e066091ecd73e5": "The definition has problems",
+  "6ebf47962d715619": "Work waits on you",
+  "2a1adc374948a52f": "Nothing needs you",
+  "544cd0f52b305274": "Factory tabs",
+  "7eaae63245ecb78f": "Could not load the factory",
+  "a53218ac974e8e6b": "No access to factories",
+  "19cb73c5bdc43ed1": "Factories need an operator or administrator role on this environment.",
+  "225d98527c5824f5": "Factory not found",
+  "e315f749ec877376": "Its folder under .t3/factories was renamed or removed, or its project is gone.",
+  "cb29d234ba436f85": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "One problem",
+        "other": [["count"], " problems"]
+      }
+    ]
+  ],
+  "1b7c783eb8915ad4": "Fix factory.json before saving. It could not be read.",
+  "c68b4ba14adc661e": "The factory could not be saved.",
+  "5a175e07a463e63c": "Discard",
+  "bfea440b9c1f4c9d": "Zapisz zmiany",
+  "1548ba93b143785e": "Build",
+  "703049a87deab1fb": "Plan",
+  "40c306c1398a9180": "Project checkout",
+  "6b0b7bd863d42fd6": "Own worktree",
+  "d2789eb733eb2651": "Project default",
+  "c64ab020a8d1c210": "Model",
+  "83a68f8910fd3f76": "Runtime mode",
+  "3edad2fe9b8fdb3d": "Interaction mode",
+  "2dd8fbd7afa69519": "Works in",
+  "c5fe25efaefc4b60": ["This factory has no role named ", ["role"], "."],
+  "bca78036a58b8fae": "Role saved",
+  "df0b30f554d367eb": "Description",
+  "dcbd1e365d162d11": "Blank keeps the preset's description, or none for a new role.",
+  "2747fc85d69cad1b": "One line on what this role does.",
+  "6f9bf0e9d7ea4bae": "One line on what this role does. The Foreman reads it to decide what to send here.",
+  "0e41d5b23fff4d46": "Instrukcje",
+  "299a1cfb87878855": "Blank keeps the preset's instructions, or none for a new role.",
+  "7b767b1256cca8b8": ["Remove ", ["skill"]],
+  "1cfece9cc82cb233": "Binding",
+  "24242fc102fe2291": "Danger zone",
+  "cfad7ea07c473b34": "Remove role",
+  "95705afbf1799113": "Takes the role out of this factory and deletes its file.",
+  "34ce9d569f2b89e5": ["Remove ", ["role"], "?"],
+  "fbfa7f4370fe68d5": "The Foreman can no longer route work to it, and its file is deleted. This cannot be undone.",
+  "e250cd2f1259f5d3": "Role removed",
+  "8ec0442c1c7acd4b": "Add skill",
+  "d4008b7aab9414fe": "Every skill is bound",
+  "fe1321439ae0ba77": "Used as written. Edit in Skills.",
+  "d95bb1cd5cdf67d8": "Not found",
+  "1c2e3a3fd1fdc9e7": "This role has problems",
+  "ca0ce2bc964edb6f": "Off",
+  "6095a31d1d13f7dc": "On",
+  "863281f9d69f8af2": ["Enable ", ["role"]],
+  "211630b7866a1451": "Could not turn the role on",
+  "d9d3dfd4287d8cbe": "Could not turn the role off",
+  "5fe9c8f3a4175a57": "Roles",
+  "7b421fa00833aeca": "Podaj nazwę.",
+  "3ef4370b5b50230c": "Use 64 characters or fewer.",
+  "85660e76daa864bc": "Use lowercase letters, digits, and single hyphens, such as triage.",
+  "14cb987b7113cbcb": "This name is a work item stage. Pick another.",
+  "0412e7027f0e0fa5": "This factory already has a role with this name.",
+  "d69b62ef3f90dcc7": ["Preset ", ["role"]],
+  "20e73f4c6c47008c": "From scratch",
+  "3b94d82f15ad72df": "Role added",
+  "d526afbfc034126e": "Name",
+  "8f884f76c9a89ee7": "Start from",
+  "4787ac087908ba5a": "Add role",
+  "dcbc3335a0af62ca": "Add role",
+  "c3375f16e1346c77": "Lowercase letters, digits, and hyphens.",
+  "cdb08f8dd33a4d97": "The new role gets a copy of the preset's instructions and settings.",
+  "6b84c5ce720d0955": "Add a folder in the project's Repositories settings.",
+  "edf20b7a1172d84a": "Foreman saved",
+  "05f8f2d769175643": "Removes its folder with its roles and skills, and drops its work items.",
+  "f9fcc101bd2845a3": "Edit in project settings",
+  "9a4325006579f72e": "Built-in",
+  "ad072412d02bf259": "Home",
+  "16de98d2a838a8ef": "This factory",
+  "c7ec3398b0969516": [
+    "Every factory on this server without its own ",
+    ["name"],
+    " skill loses the home skill ",
+    ["name"],
+    "."
+  ],
+  "80f1e40ae25e8639": ["This deletes this factory's skill ", ["name"], "."],
+  "6f72f515ec69eeed": ["Roles that bind ", ["name"], " then go without it."],
+  "50f82cf666c69692": "The home skill of that name applies instead.",
+  "5a2ebd81f8ab8eca": "The built-in skill of that name applies instead.",
+  "f8d9daf92f3640a8": "Only this factory's roles see it.",
+  "fc2e22f889c09ef1": "Every project on this server sees it, unless a factory has its own.",
+  "fff353d409c258d8": ["Used by ", ["roles"]],
+  "3f8aae42996f2165": "Use lowercase letters, digits, and single hyphens, such as run-checks.",
+  "342f8c70d545dae5": "The skill could not be saved.",
+  "fe946584c1dcdf65": "Skill saved",
+  "1c3502410de7989a": "New skill",
+  "4b4dc6078daef233": [
+    "Saving makes a copy at the level you pick. The ",
+    ["level"],
+    " skill stays as it is."
+  ],
+  "3b82633acb9f4bf4": "Name",
+  "396716b9d4cc1d0f": "Save to",
+  "39a4a8353437f584": "Delete skill",
+  "b6c7569e42cf7519": "The skill could not be deleted.",
+  "5b7b8acedd83114b": "Skill deleted",
+  "f67f77307f7b1c45": "Save copy",
+  "c8fcce8132f6bac4": "Save skill",
+  "188008e0210539e9": "New skill",
+  "b14fc1c3b772507f": "No skills yet. A new skill is a SKILL.md roles can bind.",
+  "4d68bc3a548a3867": "Delete skill",
+  "1db2d5dac991a0ed": "Could not check the trigger",
+  "a96a2512ab9fc55a": "Could not load triggers",
+  "b9ca3b9eb6b5ba04": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "One matching issue",
+        "other": [["count"], " matching issues"]
+      }
+    ]
+  ],
+  "4a0c8ae47a6e0044": "This factory has no Jira query trigger here.",
+  "fc05a3512bf05489": "Sprawdzanie…",
+  "ff7d5cdc159712f0": "Check now",
+  "be0d6e2278f155e4": [
+    "Checked ",
+    {
+      "i": 1,
+      "v": "rt"
+    },
+    "."
+  ],
+  "0f2bab6cba839c2a": "Not checked yet.",
+  "918c7371a401b651": "The trigger is off, so a check acts on nothing.",
+  "a99487dbb40b9546": "No check has run yet",
+  "0b0546510939d6a8": "No issues match",
+  "cbe6bc7494c3be66": "Check now to read the issues the query finds.",
+  "ca104de3c0366745": "The last check found nothing for this query.",
+  "bddb114a76770759": "A check reads the first 500 issues, so there may be more.",
+  "85e94b8721c5e68a": "Schedule",
+  "214334be3ceffede": "Webhook",
+  "a6470f7cf38a5e38": "Jira events",
+  "59f33fbfc3b6b658": "GitLab events",
+  "57f5b68ce2699ccc": "Slack events",
+  "e92a3cb2189e1ae6": "Jira query",
+  "c9e79fa6a09c1d0d": "GitLab projects",
+  "f9a7c6f481da9fa5": "Issues",
+  "555842d86d14cbc6": "Pull requests",
+  "a65015a99e880584": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "One filter",
+        "other": [["count"], " filters"]
+      }
+    ]
+  ],
+  "8524eccbb78d7367": "First check acts on everything it finds",
+  "92a88e909fa4a653": "First check acts on changes after it",
+  "7711ea37147e8adf": "Trigger attached",
+  "22750931d5af33e9": "Could not attach the trigger",
+  "2f8c7afff475f9fa": "Triggers",
+  "d663adab98fd893c": "Attach an existing trigger",
+  "fc6c82e6922a9600": ["Detach ", ["title"]],
+  "79314ebb07ec3af8": "Detach from this factory",
+  "30744965b7824336": "Wyłączone",
+  "74e30a2aa70aa93b": ["Detach ", ["title"], "?"],
+  "665a519216a26041": "The trigger stops sending work to this factory and turns off. It stays in Settings, and you can attach it again.",
+  "3a6e313aac2cb6ad": "Detach trigger",
+  "b721bd58f0342841": "Add trigger",
+  "9a87ef3c72a45eb1": "No other triggers in this project",
+  "ce09c6f704afe335": "No triggers. Work arrives only when someone sends it.",
+  "24303a7d08e18647": "Zgłoszenia",
+  "a772a76f7e71075d": "Dismissed",
+  "d389124cb412cab0": "Stage",
+  "4a20ad3df50b69df": "Any stage",
+  "dfe176385c03368d": "Outcome",
+  "ecfa0d651f6466b0": "Any outcome",
+  "4f53d732e17070b4": "Refresh work items",
+  "debe146108b61d80": "Title",
+  "ff66eeb4f82249b2": "Stage",
+  "0e4c59fe645a980f": "Source",
+  "75b74b10a302246c": "Updated",
+  "5861e5478ffeb929": "Work item",
+  "cba30cfab588c5c1": "Could not load the work item",
+  "e1f8ae97bacdd76d": [["from"], " to ", ["to"]],
+  "f932f388907dace5": "Checks passed",
+  "31267e9436f284dd": "Checks failed",
+  "ef1e460007601ac2": "Approved",
+  "3ce7fd61f31d6c0c": "Changes requested",
+  "b225eaf70d917d2e": "Blocking",
+  "9146bc268b9e181e": "Not blocking",
+  "a662c11e30461f87": "Could not restore the failure",
+  "7bd5a0663cc22e04": "Could not dismiss the failure",
+  "7b05764e5898ef80": "The failure could not be updated.",
+  "b291942084a3b052": "Restore failure",
+  "a579074564d542d2": "Dismiss failure",
+  "5c973bc9f8a8c096": ["Drop ", ["title"], "?"],
+  "3c0629e1bbe46cf1": "The item ends as dropped and its Foreman thread is told to stop. This cannot be undone.",
+  "5ecab76ac953dc55": "Drop item",
+  "bce9a3ee30db4b2b": "The item could not be dropped.",
+  "700b83e0de90853f": "New work item",
+  "7aaefa4d298eae7a": "No work items yet",
+  "154c571e04e97f65": "Send the factory a request, or attach a trigger that sends them.",
+  "600a52eed07d8c53": "No work items match these filters",
+  "3fe9728594a7340c": "Clear filters",
+  "a02acfff3c8ff451": "Open run thread",
+  "ac4efeadf5233e9e": "Request",
+  "6ebeb52ef415e320": "Stage history",
+  "3ec58a971b514f70": "No stage changes yet",
+  "5d1a5b5b5dd1fa27": "Implementation",
+  "e39a57514be028e9": "Przegląd",
+  "b74dbfef93591e1e": "No findings",
+  "d3f0e7c7c03067ba": "Drop item",
+  "797b79c0f05fed42": "The factory could not be created.",
+  "123989354e448925": "No projects here",
+  "5a373e15d98b2961": "Lowercase letters, digits, and hyphens. It names the folder.",
+  "83415d81aad5dbb9": "Tworzenie…",
+  "6524da3cd6aa5328": "Create factory",
+  "4bae6f80acb530ed": "New factory",
+  "d430c9ca053aa271": "The definition lives in the project under .t3/factories. It starts with the built-in foreman, implement, and review roles.",
+  "cc5d2f5ce8ee576e": "Environment",
+  "80d58a3fd4e4212a": "Projekt",
+  "7c71c0c7530e975f": "Work item sent to the Foreman",
+  "af98f134cdf6501e": "The work item could not be created.",
+  "56a77ef228ed7571": "Title",
+  "ef53a25087bebe35": "Request",
+  "b5efea82ba7bd51c": "What should the factory do?",
+  "783fedf8b7858d5f": "Create work item",
+  "4076193778d9b0c3": "The item runs in its own Foreman thread, which routes it to the factory's roles.",
+  "25b881bf37d0ab05": "No factories yet. Create one to run a project's work items through its own roles.",
+  "6ce39ff30dc6589a": "No factories yet",
+  "110209c8e9018347": ["New work item in ", ["factory"]],
+  "99b071f396bd6c0f": "No runs or triggers yet",
+  "08f2140589569de5": [
+    "New work item in ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "ee472412152463a7": ["Hide what ", ["factory"], " owns"],
+  "7fc251524b8373a7": ["Show what ", ["factory"], " owns"],
+  "5ddade4fe685db07": "The answer could not be sent.",
+  "bd5e6a5e2fee67c5": "Note",
+  "0a5bb56e7cec483b": "Optional when you approve",
+  "1b57f2b815ad90ad": "Rejecting…",
+  "f574e91662aef3a8": "Reject",
+  "2be440682069ca88": "The Foreman asks",
+  "f82624d5b29c0b06": "Use lowercase letters, digits, and single hyphens, such as nightly-triage.",
+  "35dd21cdaaf2d223": "This project already has a factory with this name.",
+  "7fb67bd2033ffe8f": "Scheduled task",
   "3f2254956e8df58c": "Pokaż źródło Mermaid",
   "c7734d64c9da374f": "Pokaż wyrenderowany diagram",
   "2677b2dcc81ecb76": "Pokaż źródło",
@@ -14395,7 +15150,6 @@
   "7b10d40dd15938e5": "Twój telefon ma dostęp do tego komputera. Zaloguj się do aplikacji tym samym kontem.",
   "8330812e7b81f020": "T3 Connect jest włączone dla tego komputera. Zaloguj się do aplikacji tym samym kontem.",
   "b625d6ba3be34a56": "Zaloguj się do T3 Connect tutaj, a następnie w aplikacji tym samym kontem.",
-  "fc05a3512bf05489": "Sprawdzanie…",
   "8ea6b18a95b11d41": [
     "Uruchom",
     " ",
@@ -14903,8 +15657,6 @@
   "1ddeb314d934b01f": "Nie udało się opublikować odpowiedzi",
   "19c3c08757f09562": "Nie udało się zapisać komentarza",
   "c2debe4f557551bb": "Nie udało się zaktualizować rozmowy",
-  "641d6a11f72881e1": "Zmienione",
-  "95bf8e3208cb4785": "Przeglągnięte",
   "3f3738530c034958": "Napraw w wątku",
   "8f15be5e1d187898": "Wczytywanie kolejnych plików...",
   "7629a52e715e3b44": "Dodaj do przeglądu",
@@ -14992,9 +15744,6 @@
   "74edce5ae54a0c49": "Różnice zbyt duże do wyświetlenia.",
   "ba3461d203c55cc3": "Wczytywanie...",
   "eeae993d86e0ba3b": "Wczytaj różnice",
-  "c12888742e7bd0ce": "Do tego pliku ktoś wykonał push od momentu oznaczenia jako przeglągnięty.",
-  "d4ccbc96f4d05950": "Zmienione",
-  "6594b013f63d2a3a": "Przeglągnięte",
   "687f81dd084a5ab0": "Nie udało się wczytać pozostałej części tych różnic.",
   "cf44cf4e3479ea7a": "Wszystkie commity",
   "d27b1db7f856ec3a": "Ten host nie przechowuje wspólnego zapisu, które pliki przeczytałeś, więc te znaczniki są przechowywane przez to środowisko. Towarzyszą Ci między aplikacjami z nim połączonymi, ale własny interfejs webowy hosta nie będzie ich wyświetlał.",
@@ -15286,6 +16035,7 @@
   "024ec064a9f0b185": "Przewodnik",
   "74e3163daa24f352": "Oś czasu",
   "260d3f90ee2189e8": "Kod",
+  "3c42fa848404df18": "Walkthrough",
   "2b93a48530141456": "Nie udało się skopiować polecenia checkout",
   "3024842038c65a19": [
     "Clipboard API jest niedostępne podczas kopiowania referencji ",
@@ -16587,7 +17337,6 @@
   "15a560968264b0ed": "Otwarte",
   "a4e0e1e0bad3dcd8": "Brak powiązanych pull requestów",
   "973b668999e33451": "Pull requesty otwierane przez agenta z tego wątku trafiają tutaj. Powiąż sam któryś z adresu URL albo numeru.",
-  "24303a7d08e18647": "Zgłoszenia",
   "c90f05b0ffda7189": [
     "zsynchronizowano",
     " ",
@@ -16667,7 +17416,6 @@
   "a47b852425d1385a": "Scalone",
   "1b604ba15b1939c0": "Otwórz na hoście",
   "90affb45e8855742": ["Otwórz na ", ["host"]],
-  "3e8600bbd366d3b6": "Kopiuj link",
   "6a3ad942ccef649c": "Nie udało się skopiować linku",
   "aa33f1bf18961089": "Zażądano przeglądu",
   "01ae2533bad86ff9": "Autorstwo",
@@ -17225,7 +17973,6 @@
   "d8b7199edb364a4e": "Standardowe",
   "b9a29a7513949379": "Polecenia terminala mogą odczytywać lub zmieniać pliki w ramach uprawnień konta serwera.",
   "cd904b1454c70227": "Ten klient może zmieniać, kto może wystawiać dane parowania.",
-  "83415d81aad5dbb9": "Tworzenie…",
   "d15bc134303f23f2": "Domyślne",
   "814f90c6276141ed": "Konfiguracja",
   "deac3ea8d60804a3": "Wyłącz",
@@ -18831,6 +19578,10 @@
   "b9dfc7a0e0eda610": "Ponownie otwórz zamkniętą kartę",
   "e18fd44f484b3828": "Podgląd: Przejdź do adresu URL",
   "12d674360d35e41c": "Podgląd: Znajdź na stronie",
+  "f5e4b3fdfdf1007a": "Walkthrough: Previous Section",
+  "817312fdda081c1e": "Walkthrough: Next Section",
+  "3df97aee6b136d0e": "Walkthrough: Mark Reviewed and Continue",
+  "d7e818936c62d39f": "Home: Open",
   "1ff0e38c0910f5b9": ["Wątek: Przejdź do: ", ["n"]],
   "e4578896f73e2944": ["Selektor modeli: Przejdź do: ", ["n"]],
   "c173c8bbc749f2b9": ["Uruchom skrypt: ", ["name"]],
@@ -18882,7 +19633,6 @@
   "d3866ead082d14e5": "Dodaj skrót klawiszowy",
   "d4345c90894a3220": "Otwórz keybindings.json",
   "e56a8d51219efaa0": "Żaden skrót nie pasuje do Twojego wyszukiwania.",
-  "30744965b7824336": "Wyłączone",
   "67b629d0f2dcabdb": "Kiedy o to poproszę",
   "7649181bd2173f19": "Automatyczne",
   "a0027242afc82925": "Agenci nie wysyłają zespołowi T3 żadnych informacji zwrotnych.",
@@ -19196,6 +19946,12 @@
       "c": "Więcej informacji"
     }
   ],
+  "2486c611039a3457": "Search (optional)",
+  "cf0e46a7aed61996": "Free text, such as login",
+  "131855063b34dedc": "Labels it must carry (optional)",
+  "b52f31832769bc7b": "bug, agent",
+  "010800e7b2bb4a49": "Check every",
+  "cb20a44dabc40ee5": "minutes",
   "b98758fde5f1896b": "Alerty systemowe, gdy wątek się zakończy, zakończy się niepowodzeniem albo wymaga danych lub zatwierdzenia. Dotyczy tego urządzenia, gdy T3 Code jest otwarty.",
   "8f3543ce0f2efc8f": "Powiadomienia wymagają obsługiwanej przeglądarki przez HTTPS lub aplikacji pulpitowej. Sam dźwięk nadal jest dostępny.",
   "ef17f1556922239b": "Powiadomienia są niedostępne w tej przeglądarce. Sam dźwięk nadal jest dostępny.",
@@ -19255,7 +20011,6 @@
   "ac497701853768ee": [["provider"], " jest wyłączony."],
   "200ff55eaf23c2f1": [["provider"], " jest niedostępny."],
   "97c143e17621f8a1": "Nie zapisano domyślnego modelu",
-  "c64ab020a8d1c210": "Model",
   "3ff3dc70aa94787d": "Model nowych wątków w tym projekcie.",
   "d7aedaf2fd73c419": "Domyślny model nowych wątków, wybierany automatycznie. Projekty mogą go nadpisać.",
   "da6b32170d640ab8": "Domyślny model nowych wątków. Projekty mogą go nadpisać.",
@@ -19295,6 +20050,7 @@
   "af52f21d4bb04853": "Resetuj do ostatnio wybranego",
   "2d16a9e7dc76fa4f": "Domyślna metoda scalania pull requestów",
   "6654edf7c3238f59": "Ostatnio wybrane",
+  "fa2f9cf601160962": "Reset automatic walkthroughs to off",
   "79f4de2e5f7f5a95": "Jak nowe worktree w tym projekcie wypełniają submoduły gita.",
   "f57d3bd76279358a": "Jak nowe worktree wypełniają submoduły gita. Projekty i ich t3.json mogą to nadpisać.",
   "cd0d6666e9f8a577": "Resetuj submoduły worktree do wartości domyślnej",
@@ -20061,10 +20817,10 @@
   "378f789d43adaa4f": "Utwórz nowy worktree",
   "5d09342051320986": "Użyj checkoutu projektu",
   "38db643a287cc150": "Użyj konkretnego checkoutu",
-  "5ed7367e1d3779cb": ["Nie połączono: ", ["environments"]],
-  "0f484a0f0e6fd385": ["Ładowanie zaplanowanych zadań na ", ["environments"]],
-  "b8a4f85c2d1fe38e": ["Nie udało się wczytać zaplanowanych zadań: ", ["environments"]],
-  "8e9ec7138b378b59": ["Brak zadań na ", ["environments"]],
+  "de69e08283668ef3": "Not connected: {environments}",
+  "b00e0a1017e35f21": "Loading triggers on {environments}",
+  "3fc3bfd30192f7b1": "Could not load scheduled tasks: {environments}",
+  "66373d2dace75ce6": "No tasks on {environments}",
   "ee29435a561b86a5": "Nie zaplanowano",
   "91c0fe1419e4a850": "za niecałą minutę",
   "7137f6f0bd5b92f5": ["za ", ["minutes"], " min"],
@@ -20079,10 +20835,6 @@
   "e0aa6fd386bfdbbc": "Nowy wątek przy każdym uruchomieniu",
   "3f3e607fd236906e": "Jeden wątek, kontynuacja rozmowy",
   "e02b499dff691cd8": "Jeden wątek, nowa sesja przy każdym uruchomieniu",
-  "94b464736e552420": ["Ścieżka filtra ", ["number"]],
-  "3fd00c81db91d7e3": ["Usuń filtr ", ["number"]],
-  "0b55e124bf2b5da8": ["Test filtra ", ["number"]],
-  "19b2368587d9f9dc": ["Wartość filtra ", ["number"]],
   "73bdcde8e15c5551": "Niedostępny wybór",
   "6127c8cf5b30f592": "Zadanie niedostępne",
   "3061e50bc3dcb4ed": "To zadanie zostało usunięte lub należy do innego projektu. Sprawdź filtr projektów.",
@@ -20110,9 +20862,15 @@
   "6b8a454421a668d0": ["Połącz ponownie ", ["label"], ", aby wyświetlić jego zaplanowane zadania."],
   "fc29cdce9f0c7403": "Nie udało się wczytać zaplanowanych zadań",
   "cb7082b43eca91e3": "Ładowanie zaplanowanych zadań…",
+  "21a5bd702763f5e9": "Trigger unavailable",
+  "4bf971de5d4b9391": "This trigger was deleted or belongs to a different project. Check your project filter.",
+  "30b3020d0e32a156": "No triggers",
+  "946a2210cd7e0039": "No triggers match this environment and project selection.",
+  "e644a28abdaa9222": ["Reconnect ", ["label"], " to view its triggers."],
+  "110218654cf2ceef": "Loading triggers…",
   "5c31830a0107114a": ["Usunąć „", ["title"], "”?"],
   "916cac37cfe13e64": "Tego nie można cofnąć.",
-  "b0526919863fa87e": "Nie udało się zaktualizować zaplanowanego zadania",
+  "91fb97cb5f9cf7fd": "Could not update trigger",
   "93efe2d31392f93f": "Wstrzymano",
   "1c4e8f979f5fe1f0": "Nasłuchiwanie",
   "9eef6c4b1c023fee": ["Włącz ", ["title"]],
@@ -20153,10 +20911,11 @@
   "245d7f75e82193d6": "Każde uruchomienie kontynuuje tę rozmowę, w swoim workspace i z bieżącym modelem.",
   "a75a0689bcb3fae9": "Każde uruchomienie rozpoczyna nową sesję w tym wątku, bez kontekstu wcześniejszych uruchomień.",
   "1a1bbef01a4c2aaf": "Miejsce docelowe",
+  "fe5e0a13ca1b25c0": "Work item in factory",
   "5c4e7c23312b0d86": "Wątek docelowy",
   "8b479a8cc85ec5d8": "Szukaj w wątkach",
   "93b04434101c9bf1": "Szukaj we wszystkich wątkach...",
-  "541e21fa1e96b792": "Zaplanowane zadanie jest niekompletne",
+  "f7d1c9733e83ac7c": "Trigger is incomplete",
   "e27927a14d0cbb8a": "Dodaj tytuł, prompt, projekt i model.",
   "a401b88ac0ef40f3": "Nieprawidłowy filtr",
   "c41d78e668dd462a": "Sekret podpisu jest wymagany",
@@ -20164,22 +20923,19 @@
   "4f24fa4f183c947d": "Nieprawidłowy interwał",
   "20ff7cde5d7004c3": "Podaj interwał wynoszący co najmniej minutę.",
   "5e234c337a1af33b": "Jednorazowo nie jest tutaj dostępne",
-  "5c0fceefa6b12b2c": "To środowisko uruchamia starszy T3 Code. Zaktualizuj go, aby zaplanować zadanie jednorazowe, lub wybierz inny harmonogram.",
+  "79ceea8131adb6fd": "This environment runs an older T3 Code. Update it to schedule a one-time trigger, or pick another schedule.",
   "99799e968e7056d2": "Ścieżka checkoutu jest wymagana",
   "cab08d42617e77cc": "Podaj ścieżkę checkoutu, w którym uruchamiać.",
-  "e9cb2528597b7ea5": "Nie udało się zapisać zaplanowanego zadania",
-  "9c285087ff3b7120": "Edytuj zadanie",
-  "0bb229440fb631b5": "Nowe zadanie",
+  "dc23e15f4c6a4acb": "Could not save trigger",
+  "48b51ccbd68ac426": "Edit trigger",
+  "46dd64bc4fee4c02": "New trigger",
   "54a91ff60df73f67": "Uruchamia się na",
   "38a217dd7e45602f": "Niedostępne środowisko",
   "7fb7c49543b38696": "np. Sprawdź zgłoszenia Sentry",
-  "fcc3128b08de70fe": "Wybierz projekt",
-  "855b8ea5de8616f2": "Ścieżka checkoutu",
-  "86d681e02962bb29": "Prompt",
-  "e5e19dc51cb59522": "Co agent ma robić przy każdym uruchomieniu?",
-  "01782108a7ae1111": [
+  "180a160f89d51b43": "Source",
+  "cdc545a7aeafaaf2": [
     ["webhookDenial"],
-    " Przełącz to zadanie na godzinę lub interwał albo je wyłącz, aby je zapisać."
+    " Switch this trigger to a schedule, or turn it off, to save it."
   ],
   "a8803e28c879f5a2": [
     "Każde żądanie uruchamia prompt. Użyj w prompcie ",
@@ -20221,13 +20977,11 @@
       }
     ]
   ],
-  "663236966ce34e4c": "Zapisz zadanie",
-  "732147fca729ea83": "Utwórz zadanie",
-  "5baf27d764acc26d": "Uruchamiaj tylko, gdy wszystkie filtry pasują. Pozostałe żądania są rejestrowane jako odfiltrowane. Oddziel wartości „należy do” przecinkami; wartość nie może zawierać przecinka.",
-  "1abe7fdace9bed26": "Dodaj filtr",
-  "ce5c81a41b72193a": "Nowe zadanie",
+  "555ea6d69a34e024": "Save trigger",
+  "52f50ad4967315bb": "Create trigger",
+  "295196d9ef486341": "New trigger",
   "58d9625d53534eab": "Brak dostępnych środowisk",
-  "5a8eb023f363e0d8": "Połącz środowisko, aby zarządzać zaplanowanymi zadaniami.",
+  "e77c02016fafe6c2": "Connect an environment to manage triggers.",
   "8273d53bd6a6f665": [
     "Następne uruchomienie ",
     {
@@ -20254,18 +21008,10 @@
   "3c09847599f21f92": "Zmień w sekcji Udostępnianie i dostęp",
   "e5ba045957d50f0e": "Nie znaleziono wątków.",
   "3099b310230e538b": "Usunięcie wątku usuwa również to zadanie.",
-  "f225597751185044": "Uruchamiaj prompt automatycznie w interwałach, o stałej godzinie, jednorazowo w konkretnej dacie lub po wywołaniu webhooka.",
   "fa1c2d60bf41ddc8": "Połącz ponownie to środowisko przed zapisaniem.",
-  "28cb9f31f17a303f": "To zaplanowane zadanie już nie istnieje.",
-  "5a3f881a6bc1c4ff": "Utwórz nowy worktree",
-  "3b91d2c532294f88": "Użyj checkoutu projektu",
-  "08dfe6dcf5ae8c40": "Użyj konkretnego checkoutu",
+  "bb3f5a193f3b35e1": "This trigger no longer exists.",
   "038b86fd8ba9a6aa": "To zadanie używa starszego interwału poniżej minuty. Zapisanie zaktualizuje go do co najmniej minuty.",
-  "2f3f300a16007bd8": "Harmonogram",
-  "ce1b005dfc83db03": "O stałej godzinie",
-  "dac46f3c9d007f8b": "Jednorazowo",
-  "3a851981dc1fdfc4": "Co interwał",
-  "dff69f5877b71ab0": "Przy webhooku",
+  "c317fa79a76d4963": "Source",
   "0d15db4c81851479": "Żądania z tym samym kluczem uruchamiają się tylko raz w ciągu 7 dni.",
   "a844a27ea5562bea": "Scalanie uruchamia najnowszy ładunek raz, po zamknięciu okna liczonym od pierwszej dostawy. Puste klucze działają normalnie.",
   "3251afd79525a3fd": "Wymagaj podpisu",
@@ -20275,16 +21021,14 @@
   "06c1387ed52a09c7": "w",
   "c252355a8f2e8f2d": "Uruchamiaj co",
   "a64cd4ce499fb678": "Włączone",
-  "a8fad08ceff4e04f": "Wyłączone zadania pozostają zapisane, ale się nie uruchamiają.",
+  "9cf66f526ba5756e": "Disabled triggers stay saved but do not run.",
   "defe064067aaf23a": "Zapisany sekret, wprowadź nową wartość, aby go zastąpić",
   "baae238d32303934": "Nie ustawiono",
-  "7b421fa00833aeca": "Podaj nazwę.",
   "ee817488b5716bc0": "Podaj konto 1Password.",
   "75302d75e5939d6a": "Dostawca sekretów o tej nazwie już istnieje.",
   "96f46fc6fb6f61f4": ["Edytuj ", ["label"]],
   "a6163bffd6001d73": "Dodaj dostawcę 1Password",
   "bb3d45845cb2f870": "Osobiste",
-  "bfea440b9c1f4c9d": "Zapisz zmiany",
   "8fce5b783b71ed3f": [
     "Zmienne dostawcy w ",
     {
@@ -20655,7 +21399,6 @@
   "3f03f3e80b3c8c28": "Jak postępujemy z Twoimi danymi, w tym z pseudonimowymi danymi o użytkowaniu produktu, które zbiera T3 Code.",
   "839480a750be0623": ["Jak przetwarzamy Twoje dane. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Uwagi o zależnościach, zasobach i opcjonalnych narzędziach używanych przez T3 Code.",
-  "e39a57514be028e9": "Przegląd",
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
   "0dde92a0e2d0258a": "Najnowsza",
@@ -21473,13 +22216,13 @@
   "d368f8bcfca38fdd": "Niestandardowe instrukcje commitów i pull requestów",
   "dbfe853f1c951250": "Dodaje zakładkę Przewodnik do pull requestów. Agent wyjaśnia zmiany i wskazuje decyzje wymagające przeglądu.",
   "1376d0133ea47960": "Przewodniki przeglądu",
-  "d5369c73812d6bce": "Musi to być agent kodujący: czyta pull request wieloma krokami. Opcja Wył. używa modelu zapisu albo Codex lub Claude, jeśli ten model jest generatorem tekstu.",
-  "dec43e2a35a7a286": "Model przewodnika przeglądu",
-  "6250776b73dd2d26": "Nie zapisano modelu przewodnika przeglądu",
-  "74892f6cb1b355a4": "Użyj osobnego modelu przewodnika przeglądu",
-  "d1f96a83a6c484a2": "Twoje preferencje dotyczące przewodników przeglądu: co pokazać najpierw, na czym się skupić, a co pominąć. Format i zakres przewodnika pozostają bez zmian.",
-  "4b3db949f2222922": "Zresetuj instrukcje przewodnika przeglądu do domyślnych",
-  "4d26c41ab19b17bb": "Instrukcje przewodnika przeglądu",
+  "adc205a06c9a4374": "Model that writes review guides and walkthroughs. Must be a coding agent: it reads the change over many steps. Off uses the writer model, or Codex or Claude if that model is a text generator.",
+  "12fdb4a28d18c0ae": "Guide and walkthrough model",
+  "233d5348a91b2e84": "Guide and walkthrough model not saved",
+  "20f01d886f6b5710": "Use a separate guide and walkthrough model",
+  "54b37f6e534b1853": "Your preferences for guides and walkthroughs: what to show first, dwell on, or skip. Their format and coverage stay the same.",
+  "4393997d834450e7": "Reset guide and walkthrough instructions to default",
+  "a2833a8e84076cce": "Guide and walkthrough instructions",
   "e9ac4ff71923dfa0": "Pokazuj interfejsy usług przed implementacjami. Pomijaj pliki testowe, chyba że zmieniają zachowanie. Ogranicz podsumowania do dwóch zdań.",
   "a1cdf339b1317c22": "Używaj szablonu pull requestów repozytorium, jeśli go ma.",
   "851cfdd5c0526192": "Zresetuj szablony pull requestów do domyślnych",
@@ -21490,7 +22233,7 @@
   "3bf1007d65221692": "Użyj osobnego modelu agenta zapisu kontroli wersji",
   "a126620439bdc9f2": "Zastosuj instrukcje do wszystkich",
   "ce81a3fa832af18f": "Napisz niestandardowe instrukcje dla wszystkich",
-  "244bfc546988eb5f": "Połącz środowisko, aby wybrać jego model przewodnika przeglądu.",
+  "fb52f6dc426d7139": "Connect an environment to choose its guide and walkthrough model.",
   "61c697969348e228": "Połącz środowisko, aby wybrać jego model agenta zapisu kontroli wersji.",
   "367d6eada6cd6d2e": "Automatyczne wykrywanie",
   "84e474aeafa24ef5": [["language"], " niedostępny"],
@@ -21633,7 +22376,6 @@
   "f6c8a58623c3a00c": ["Nie udało się uruchomić czyszczenia na ", ["label"]],
   "9672487a555c8e95": "Czyszczenie",
   "412ef0a0a8c7d228": "Włącz regułę czyszczenia, aby tego użyć.",
-  "78b926809086135f": "Usuwanie…",
   "13d078f8b571281a": "Usuń teraz",
   "658e08b27c9e0eeb": "Ostatnie uruchomienie",
   "4b2f52e1b5de48cb": "Zaktualizuj wybrane środowiska, aby używały czyszczenia pamięci, albo wybierz komputer, który je obsługuje.",
@@ -21664,7 +22406,6 @@
   "bd4222786f070821": "Usuwaj zapisane przechwyty przeglądarki po tylu dniach. Starsze linki do przechwytów już się nie otworzą.",
   "2c7c50c2fa083703": "Usuwaj stare rotowane logi",
   "9b4cb2120752a649": "Usuwaj nieaktywne rotowane pliki logów po tylu dniach. Bieżące logi są zachowywane.",
-  "80d58a3fd4e4212a": "Projekt",
   "de770505be25f1ff": "Folder",
   "ada7b9a4d96959d2": "Wątek",
   "3c0300c97b7abfeb": [
@@ -22384,7 +23125,6 @@
   "4aff6a945816a99f": "Nazwy i terminy zapisywane po Twojemu, zapisane na tym urządzeniu.",
   "745975a3581da25c": "Czyszczenie transkrypcji",
   "5d9225bd1bc83965": "Domyślnie wyłączone. Wysyła transkrypcję i pobliski tekst szkicu, nigdy audio, do modelu czyszczenia.",
-  "0e41d5b23fff4d46": "Instrukcje",
   "ce53e96e7b145637": "Twoje własne instrukcje czyszczenia.",
   "0c21176a74dca79a": "Poprawia interpunkcję, liczby, listy i mówione poprawki.",
   "4ce02140c8e4c830": "Instrukcje czyszczenia",
@@ -22517,8 +23257,17 @@
   "84f8299ec3ca6406": "Dostępna aktualizacja: zainstaluj najnowszą wersję dostawcy.",
   "34eb59d0956c8bd9": "Przy webhooku",
   "2b216db27a077978": ["Jednorazowo, ", ["time"]],
-  "40373ae98a848e74": ["Co ", ["minutes"], " min"],
-  "e072db7a156409f6": ["Co ", ["seconds"], " s"],
+  "afd8567e13770ce8": [
+    [
+      "minutes",
+      "plural",
+      {
+        "=1": "Every minute",
+        "other": ["Every ", ["minutes"], " minutes"]
+      }
+    ]
+  ],
+  "c97fef1e676b8e04": ["Every ", ["seconds"], " seconds"],
   "6b3d4217064fa954": ["Codziennie o ", ["time"]],
   "362df710a2391084": ["Codziennie o ", ["time"], " ", ["zone"]],
   "9b383f94f8f2773c": ["W dni robocze o ", ["time"]],
@@ -22585,11 +23334,14 @@
   "65be55ab7a5695a0": "Laboratorium",
   "b9048fe222bb7936": "O aplikacji",
   "c9fdb65e43b1029c": "Głos",
+  "2664385eb6bbe7ed": "Users",
+  "f4384ad7b06dd387": "Insights",
   "b9bb3d505fb6423f": "Kontrola wersji i zgłoszenia",
   "b5833e5aa46f8faa": "Udostępnianie i dostęp",
   "aba29d437ae25c42": "Preferencje",
   "6eefc4a4a2fea182": "Kod",
   "b35682794f0edef1": "Połączenia",
+  "541f22051d4f0ba2": "Portal",
   "b9ffed6cd6a28aed": ["Konta i token ", ["label"]],
   "867dca6444e71536": ["Dane logowania ", ["label"]],
   "02c2801b9dccd002": "każde lokalne pliki niezacommitowane zmiany edytowane pliki śledzone pliki ignorowane środowisko wyniki kompilacji czyszczenie",
@@ -22763,8 +23515,8 @@
   "415cc4ee0699084f": "nadpisz generowane commit change request pr tytuły opisy gałąź zakładka",
   "832b284d4c15ebee": "Przewodniki przeglądu (beta)",
   "6dcb9d27a381bc78": "pull request pr prowadzony przegląd przewodnik oprowadzanie beta eksperymentalne",
-  "e8e2f9a0ecbe0493": "pull request pr prowadzony przegląd przewodnik skrót opiekun",
-  "2188f8c4a49df39f": "pull request pr prowadzony przegląd przewodnik preferencje gust prompt własne",
+  "264988a01f0a6d76": "pull request pr guided review guide diff walkthrough brief maintainer",
+  "d245b0bd46daa4d9": "pull request pr guided review guide diff walkthrough preferences taste prompt custom",
   "461a015c5a76d153": "komendy skrypty konfiguracja uruchom serwer dev checkout worktree t3.json import",
   "fa837fdbe5649031": "śledzone foldery multi repo obszar roboczy code-workspace przeskanuj ponownie dodaj folder",
   "56530cce23d87a06": "Ikona środowiska",
@@ -22901,6 +23653,17 @@
   "975137f883225ea8": "Tylko foldery można dodawać jako projekty",
   "b1334089f58d4000": "Upuść pliki na wątek, aby je załączyć.",
   "ba96aa0a018ba351": "Upuść foldery, aby dodać projekty",
+  "9440a93941cd8f94": "Konfigurowanie",
+  "9d97a7f9e1151ede": "Cel",
+  "a64bf8a49e0b84ca": "Pracuje",
+  "9842880493c5d4b3": "Czeka",
+  "4e36ecfa529e06a6": "Zatwierdzenie",
+  "853f8ef3cf7eddc8": "Wejście",
+  "6a2627f2d443b9d1": "Żądanie",
+  "4e2cda7e59c8b279": "Ograniczone",
+  "f2c2d92538d121a6": "Niepowodzenie",
+  "615d2fdc0a93bb24": "Obudzony",
+  "3289313a9cc92802": "Gotowe",
   "48fd5559566d388a": "Odrzuć powiadomienie",
   "8331636ba4228be0": [["agent"], " (współdzielony)"],
   "c153f5c952ec25fd": [
@@ -23027,17 +23790,6 @@
   ],
   "5b43574dce682f85": "Wystąpił błąd",
   "f923e3ed6cf7fd31": "Uśpij wątek",
-  "9440a93941cd8f94": "Konfigurowanie",
-  "9d97a7f9e1151ede": "Cel",
-  "a64bf8a49e0b84ca": "Pracuje",
-  "9842880493c5d4b3": "Czeka",
-  "4e36ecfa529e06a6": "Zatwierdzenie",
-  "853f8ef3cf7eddc8": "Wejście",
-  "6a2627f2d443b9d1": "Żądanie",
-  "4e2cda7e59c8b279": "Ograniczone",
-  "f2c2d92538d121a6": "Niepowodzenie",
-  "615d2fdc0a93bb24": "Obudzony",
-  "3289313a9cc92802": "Gotowe",
   "915c92ecde05b381": "Oczekujące",
   "231c9f85d96ddef0": ["Zgłoszenie ", ["key"], ": ", ["title"], ", ", ["state"]],
   "aa39617918698ec0": [
@@ -24207,7 +24959,6 @@
   "16001dc86b606203": "Co się stało",
   "7ac83c5d3de4625e": [["names"], " i jeszcze ", ["count"]],
   "2b2b26d531b9208f": [["count"], " równolegle"],
-  "fcec2af28d2309e2": [["count"], " działa"],
   "d705a8ecb8581a52": "Pyta Cię",
   "59242bf7656eda70": "Wstrzymane",
   "8abb35a2b7c99f0a": "Kroki do tej pory",
