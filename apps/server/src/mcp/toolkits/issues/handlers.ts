@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import * as IssueService from "../../../issue/IssueService.ts";
+import { refuseAgentJiraWrite } from "../../../jira/agentWriteRefusal.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import * as ThreadIssueService from "../../../orchestration-v2/ThreadIssueService.ts";
 import { endedNote } from "../../../sourceControl/mergedListPage.ts";
@@ -279,6 +280,8 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         yield* requireTrackerWrite;
         const scope = yield* requireProjectScope(input.projectId, { scope: input.scope });
+        // Fork: a Jira write is a proposal a user approves, never a direct call.
+        yield* refuseAgentJiraWrite(scope.tracker, "create");
         const created = yield* issues.create({
           ...scope,
           title: input.title,
@@ -298,6 +301,7 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         yield* requireTrackerWrite;
         const target = yield* resolveTarget(input);
+        yield* refuseAgentJiraWrite(target.tracker, "comment");
         yield* issues.comment({ ...refOf(target), body: input.body, audience: input.audience });
         return identityOf(target);
       }),
@@ -306,6 +310,7 @@ const make = Effect.gen(function* () {
       Effect.gen(function* () {
         yield* requireTrackerWrite;
         const target = yield* resolveTarget(input);
+        yield* refuseAgentJiraWrite(target.tracker, "setState");
         yield* issues.setState({
           ...refOf(target),
           state: input.state,
