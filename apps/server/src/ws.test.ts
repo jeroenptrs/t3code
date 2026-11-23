@@ -33,6 +33,7 @@ import {
   EnvironmentId,
   EventId,
   GitManagerError,
+  IssueTrackerKind,
   VcsProcessSpawnError,
   MessageId,
   mcpClientScopes,
@@ -319,6 +320,25 @@ it("records the session's user as who linked a Jira issue, never the client's cl
   };
   assert.propertyVal(withSessionUserAttribution(watch, ada), "linkedByUserId", ada);
   assert.notProperty(withSessionUserAttribution(watch, null), "linkedByUserId");
+
+  // A neutral link to a Jira issue is stored as a Jira link, so it records the user too.
+  const neutral: OrchestrationV2Command = {
+    type: "thread.issue.link",
+    commandId: CommandId.make("neutral-link"),
+    threadId: ThreadId.make("thread:new"),
+    tracker: IssueTrackerKind.make("jira"),
+    host: "acme.atlassian.net",
+    scope: "ABC",
+    key: "ABC-1",
+    projectId: ProjectId.make("project-1"),
+    url: "https://acme.atlassian.net/browse/ABC-1",
+    displayKey: "ABC-1",
+    title: "Ship it",
+    source: "manual",
+    linkedByUserId: AuthUserId.make("user-spoofed"),
+  };
+  assert.propertyVal(withSessionUserAttribution(neutral, ada), "linkedByUserId", ada);
+  assert.notProperty(withSessionUserAttribution(neutral, null), "linkedByUserId");
 });
 
 it("sameProvidersIgnoringCheckedAt ignores volatile check stamps but catches real and legacy snapshot changes", () => {
@@ -2361,7 +2381,7 @@ it.effect(
             yield* ServerBrowser.ServerBrowser,
             () => Effect.void,
             { secretReferences: true },
-          ).pipe(Layer.provide(configRpcServices)),
+          ).pipe(Layer.provide(forkWsServiceMocks), Layer.provide(configRpcServices)),
         ),
       );
       const requestId = RpcMessage.RequestId("config-delta");
@@ -3262,7 +3282,7 @@ it.effect(
             yield* ServerBrowser.ServerBrowser,
             () => Effect.void,
             { secretReferences: true },
-          ).pipe(Layer.provide(configRpcServices)),
+          ).pipe(Layer.provide(forkWsServiceMocks), Layer.provide(configRpcServices)),
         ),
       );
 
@@ -3443,6 +3463,9 @@ it.effect(
           Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
           Layer.mock(ServerEnvironment.ServerEnvironment)({}),
           Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+          Layer.mock(WorkspaceReadAccess.WorkspaceReadAccess)({}),
+          Layer.mock(DiffWalkthroughWriter.DiffWalkthroughWriter)({}),
+          Layer.mock(DiffWalkthroughRunService.DiffWalkthroughRunService)({}),
         );
         const server = yield* RpcServer.makeNoSerialization(WsCoreRpcGroup, {
           ...WS_RPC_SERVER_OPTIONS,
@@ -3534,6 +3557,9 @@ it.effect(
           Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
           Layer.mock(ServerEnvironment.ServerEnvironment)({}),
           Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+          Layer.mock(WorkspaceReadAccess.WorkspaceReadAccess)({}),
+          Layer.mock(DiffWalkthroughWriter.DiffWalkthroughWriter)({}),
+          Layer.mock(DiffWalkthroughRunService.DiffWalkthroughRunService)({}),
         );
         const server = yield* RpcServer.makeNoSerialization(WsCoreRpcGroup, {
           ...WS_RPC_SERVER_OPTIONS,
@@ -5097,6 +5123,9 @@ const makeAcpRegistryClient = Effect.fn("test.makeAcpRegistryClient")(function* 
     Layer.mock(ThreadWorkspaceService.ThreadWorkspaceService)({}),
     Layer.mock(ServerEnvironment.ServerEnvironment)({}),
     Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
+    Layer.mock(WorkspaceReadAccess.WorkspaceReadAccess)({}),
+    Layer.mock(DiffWalkthroughWriter.DiffWalkthroughWriter)({}),
+    Layer.mock(DiffWalkthroughRunService.DiffWalkthroughRunService)({}),
     ServerSettings.layerTest({}, options.managedPolicy),
     Layer.mock(AcpRegistrySupport.AcpRegistryCatalog)({
       prepare: ({ agentId }) =>
@@ -5194,16 +5223,23 @@ it.effect("a session that can only read sees a workflow run but cannot steer it"
   }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 
+// Fork services layerWsRpc needs that upstream's tests do not provide.
+const forkWsServiceMocks = Layer.mergeAll(
+  Layer.mock(WorkspaceReadAccess.WorkspaceReadAccess)({ ensureReadable: () => Effect.void }),
+  Layer.mock(DiffWalkthroughWriter.DiffWalkthroughWriter)({}),
+  Layer.mock(DiffWalkthroughRunService.DiffWalkthroughRunService)({}),
+);
+
 const omittableShellTags = [
   ORCHESTRATION_V2_WS_METHODS.getThreadFamily,
   ORCHESTRATION_V2_WS_METHODS.getWorktreeThreadIds,
 ] as const;
-const omittableShellRpcs = WsRpcGroup.omit(
-  ...[...WsRpcGroup.requests.keys()].filter(
+const omittableShellRpcs = WsCoreRpcGroup.omit(
+  ...[...WsCoreRpcGroup.requests.keys()].filter(
     (
       tag,
     ): tag is Exclude<
-      keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+      RpcGroup.Rpcs<typeof WsCoreRpcGroup>["_tag"],
       (typeof omittableShellTags)[number]
     > => !(omittableShellTags as ReadonlyArray<string>).includes(tag),
   ),
@@ -5364,7 +5400,11 @@ const makeOmittableShellWireCaller = Effect.fn("test.makeOmittableShellWireCalle
         yield* ServerBrowser.ServerBrowser,
         () => Effect.void,
         { secretReferences: true },
-      ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+      ).pipe(
+        Layer.provide(forkWsServiceMocks),
+        Layer.provide(services),
+        Layer.merge(RpcAuthorization.layer(scopes)),
+      ),
     ),
     Effect.provideService(RpcServer.Protocol, protocol),
     Effect.forkScoped,
@@ -5573,12 +5613,12 @@ const compactConfigTags = [
   WS_METHODS.serverUpsertKeybinding,
   WS_METHODS.serverRemoveKeybinding,
 ] as const;
-const compactConfigRpcs = WsRpcGroup.omit(
-  ...[...WsRpcGroup.requests.keys()].filter(
+const compactConfigRpcs = WsCoreRpcGroup.omit(
+  ...[...WsCoreRpcGroup.requests.keys()].filter(
     (
       tag,
     ): tag is Exclude<
-      keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+      RpcGroup.Rpcs<typeof WsCoreRpcGroup>["_tag"],
       (typeof compactConfigTags)[number]
     > => !(compactConfigTags as ReadonlyArray<string>).includes(tag),
   ),
@@ -5831,7 +5871,11 @@ it.effect(
             yield* ServerBrowser.ServerBrowser,
             () => Effect.void,
             { secretReferences: true },
-          ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+          ).pipe(
+            Layer.provide(forkWsServiceMocks),
+            Layer.provide(services),
+            Layer.merge(RpcAuthorization.layer(scopes)),
+          ),
         ),
       );
 
@@ -6202,7 +6246,11 @@ it.effect(
             yield* ServerBrowser.ServerBrowser,
             () => Effect.void,
             { secretReferences: true },
-          ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+          ).pipe(
+            Layer.provide(forkWsServiceMocks),
+            Layer.provide(services),
+            Layer.merge(RpcAuthorization.layer(scopes)),
+          ),
         ),
       );
 
@@ -6358,12 +6406,12 @@ const txCleanupTags = [
   ORCHESTRATION_V2_WS_METHODS.searchThreadStream,
   WS_METHODS.serverGetConfig,
 ] as const;
-const txCleanupRpcs = WsRpcGroup.omit(
-  ...[...WsRpcGroup.requests.keys()].filter(
+const txCleanupRpcs = WsCoreRpcGroup.omit(
+  ...[...WsCoreRpcGroup.requests.keys()].filter(
     (
       tag,
     ): tag is Exclude<
-      keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+      RpcGroup.Rpcs<typeof WsCoreRpcGroup>["_tag"],
       (typeof txCleanupTags)[number]
     > => !(txCleanupTags as ReadonlyArray<string>).includes(tag),
   ),
@@ -6711,6 +6759,7 @@ it.effect(
             () => Effect.void,
             { secretReferences: true },
           ).pipe(
+            Layer.provide(forkWsServiceMocks),
             Layer.provide(services),
             Layer.merge(RpcAuthorization.layer([AuthOrchestrationReadScope])),
           ),
@@ -7042,6 +7091,7 @@ it.effect(
             () => Effect.void,
             { secretReferences: true },
           ).pipe(
+            Layer.provide(forkWsServiceMocks),
             Layer.provide(services),
             Layer.merge(RpcAuthorization.layer([AuthOrchestrationReadScope])),
           ),
@@ -7091,12 +7141,12 @@ it.effect(
     }).pipe(Effect.provide(layerWorkflowRpcTest), Effect.scoped),
 );
 
-const vcsRefreshStatusRpcs = WsRpcGroup.omit(
-  ...[...WsRpcGroup.requests.keys()].filter(
+const vcsRefreshStatusRpcs = WsCoreRpcGroup.omit(
+  ...[...WsCoreRpcGroup.requests.keys()].filter(
     (
       tag,
     ): tag is Exclude<
-      keyof typeof RpcAuthorization.RPC_REQUIRED_SCOPES,
+      RpcGroup.Rpcs<typeof WsCoreRpcGroup>["_tag"],
       typeof WS_METHODS.vcsRefreshStatus
     > => tag !== WS_METHODS.vcsRefreshStatus,
   ),
@@ -7161,7 +7211,11 @@ it.effect("vcs.refreshStatus omits the full status payload when omitResult is tr
           yield* ServerBrowser.ServerBrowser,
           () => Effect.void,
           { secretReferences: true },
-        ).pipe(Layer.provide(services), Layer.merge(RpcAuthorization.layer(scopes))),
+        ).pipe(
+          Layer.provide(forkWsServiceMocks),
+          Layer.provide(services),
+          Layer.merge(RpcAuthorization.layer(scopes)),
+        ),
       ),
     );
 
