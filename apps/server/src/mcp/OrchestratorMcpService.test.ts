@@ -76,7 +76,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
-import { liveThreadShell } from "./McpToolAccess.testkit.ts";
+import { idleThreadProjection, liveThreadShell } from "./McpToolAccess.testkit.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { resolveRuntimeMode } from "./delegatedTaskModes.ts";
 import type { ProjectionRecordFilter } from "../orchestration-v2/ProjectionStore.ts";
@@ -132,6 +132,7 @@ describe("OrchestratorMcpService", () => {
             ...(followup ? { delegatedTaskId: taskId } : {}),
             ordinal: 1,
             status: "completed",
+            output: { value: { verdict: "approve" }, submittedAt: "2026-10-03T10:09:00.000Z" },
             startedAt: DateTime.makeUnsafe("2026-10-03T10:00:00Z"),
             ...(failedBeforeStart || queued
               ? { ordinal: 3, status: failedBeforeStart ? "failed" : "queued", startedAt: null }
@@ -257,21 +258,21 @@ describe("OrchestratorMcpService", () => {
           return;
         }
         if (!failedBeforeStart) {
-        const pending = yield* service.taskStatus(scope, taskId);
-        assert.equal(pending.status, "running");
-        assert.equal(pending.workState, "waiting_for_children");
-        assert.isNull(pending.summary);
-        assert.isNull(pending.resultContextTransferId);
-        assert.equal(yield* Ref.get(acknowledgementAttempts), 0);
-        hasNestedWork = false;
+          const pending = yield* service.taskStatus(scope, taskId);
+          assert.equal(pending.status, "running");
+          assert.equal(pending.workState, "waiting_for_children");
+          assert.isNull(pending.summary);
+          assert.isNull(pending.resultContextTransferId);
+          assert.equal(yield* Ref.get(acknowledgementAttempts), 0);
+          hasNestedWork = false;
         }
         const error = yield* service.taskStatus(scope, taskId).pipe(Effect.flip);
         assert.equal(error.code, "orchestration_error");
 
         if (!failedBeforeStart) {
-        // Completion lands after task selection, before the remaining parent/child reads.
-        hasNestedWork = true;
-        settleAfterTaskRead = true;
+          // Completion lands after task selection, before the remaining parent/child reads.
+          hasNestedWork = true;
+          settleAfterTaskRead = true;
         }
         const result = yield* service.taskStatus(scope, taskId);
         if (failedBeforeStart) {
@@ -281,6 +282,8 @@ describe("OrchestratorMcpService", () => {
         }
         assert.equal(result.status, "completed");
         assert.equal(result.summary, "terminal result");
+        // A child asked for a result as data reports it beside its prose.
+        assert.deepStrictEqual(result.output, { verdict: "approve" });
         assert.equal(result.latestTerminalRunId, childRunId);
         assert.equal(result.latestTerminalStatus, "completed");
         assert.equal(result.resultContextTransferId, resultTransferId);
@@ -2706,12 +2709,12 @@ describe("OrchestratorMcpService provider resolution", () => {
 
   it.effect(
     "lets a delegate_task call from a woken turn through once its continuation run commits",
-    () => wokenTurnCall("delegate_task"),
+    () => wokenTurnCall("delegate_task").pipe(Effect.provide(NodeCrypto.layer)),
   );
 
   it.effect(
     "lets a t3_thread_send call from a woken turn through once its continuation run commits",
-    () => wokenTurnCall("t3_thread_send"),
+    () => wokenTurnCall("t3_thread_send").pipe(Effect.provide(NodeCrypto.layer)),
   );
 
   it.effect("driver-only delegation skips an instance the project turned off", () =>

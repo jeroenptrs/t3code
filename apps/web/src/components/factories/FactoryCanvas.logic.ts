@@ -1,4 +1,8 @@
-import { factoryRoleLabel } from "@t3tools/client-runtime/factories";
+import {
+  factoryRoleLabel,
+  implementationLabel,
+  latestImplementation,
+} from "@t3tools/client-runtime/factories";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import {
@@ -81,7 +85,7 @@ export function factoryGraph(input: FactoryGraphInput): FactoryGraph {
       id: triggerNodeId(taskId),
       label: input.scheduledTasks?.find((task) => task.id === taskId)?.title ?? taskId,
     })),
-    { id: MANUAL_TRIGGER_NODE, label: m(msg("Manual", { $context: "work started by hand" })) },
+    { id: MANUAL_TRIGGER_NODE, label: m(msg({ context: "work started by hand" })`Manual`) },
   ];
   const layers: ReadonlyArray<ReadonlyArray<Omit<CanvasNode, "layer" | "x" | "y">>> = [
     triggers.map((trigger) => ({ ...trigger, kind: "trigger" as const, role: null })),
@@ -103,7 +107,7 @@ export function factoryGraph(input: FactoryGraphInput): FactoryGraph {
       {
         id: "gate",
         kind: "gate",
-        label: m(msg("Gate", { $context: "work item gate" })),
+        label: m(msg({ context: "work item gate" })`Gate`),
         role: null,
       },
     ],
@@ -111,7 +115,7 @@ export function factoryGraph(input: FactoryGraphInput): FactoryGraph {
       {
         id: "output",
         kind: "output",
-        label: m(msg("Output", { $context: "what a factory produces" })),
+        label: m(msg({ context: "what a factory produces" })`Output`),
         role: null,
       },
     ],
@@ -218,6 +222,15 @@ function outputThreadOf(items: ReadonlyArray<WorkItemSummary>): ThreadId | null 
   for (const item of items) {
     const implementer = item.threads.find((thread) => thread.role === "implement");
     if (implementer !== undefined) return implementer.threadId;
+  }
+  return null;
+}
+
+/** The implementation the output node names: the first item's that has one. */
+function outputImplementationOf(items: ReadonlyArray<WorkItemSummary>) {
+  for (const item of items) {
+    const implemented = latestImplementation(item);
+    if (implemented !== null) return implemented;
   }
   return null;
 }
@@ -340,10 +353,7 @@ function buildState(
         nodes.set(node.id, {
           lit: running.length > 0,
           threadId: running[0] ?? null,
-          detail:
-            running.length > 1
-              ? m(msg("{count} running", { count: String(running.length) }))
-              : null,
+          detail: running.length > 1 ? m(msg`${{ count: String(running.length) }} running`) : null,
         });
         break;
       }
@@ -356,13 +366,17 @@ function buildState(
         break;
       case "output": {
         const threadId = outputThreadOf(items);
+        // What the implementer returned beats its thread's branch, which a task can leave wrong.
+        const implemented = outputImplementationOf(items);
         nodes.set(node.id, {
           lit: false,
           threadId,
           detail:
             activity.outputPullRequest !== null
-              ? m(msg("PR #{number}", { number: String(activity.outputPullRequest) }))
-              : (activity.outputBranch ?? m(msg("Branch or PR"))),
+              ? m(msg`PR #${{ number: String(activity.outputPullRequest) }}`)
+              : implemented !== null
+                ? implementationLabel(implemented)
+                : (activity.outputBranch ?? m(msg("Branch or PR"))),
         });
         break;
       }
