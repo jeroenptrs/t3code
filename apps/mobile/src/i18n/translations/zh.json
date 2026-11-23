@@ -4297,6 +4297,20 @@
     ["variable"],
     "。"
   ],
+  "76a0e0c752060998": "New",
+  "3cb902afb6abd1d7": "Working",
+  "729733cf40545f2c": "Waiting",
+  "d2c1f7c9f6076451": "Done",
+  "7133daf0dd0f5bcc": "Failed",
+  "afda00744d2b4014": "Dropped",
+  "2d007bd1c72f5f81": "Active",
+  "2bf42ae6fd5ba0bc": "Foreman",
+  "c90421303c0655dc": "Implement",
+  "f6dab2bf00db7729": "Review",
+  "bf0150b33617bafd": "Person",
+  "c2b0178e57378f9c": "Server",
+  "4ca16ad7e0f1c54b": "Add a note to reject.",
+  "b7f7421694ec0fcc": ["The item cannot move from ", ["from"], " to ", ["to"], "."],
   "a279312cbf1d834e": "正在原始对话中等待",
   "ba8d5d38bac36bdf": "已发送",
   "d9fb5f81e4193e31": "未发送",
@@ -4377,6 +4391,7 @@
   "1436d705d1050f37": "更改了状态",
   "1076a1951e6b3b7a": "写入此跟踪器需要版本控制写入权限范围。",
   "926484cbb3c88023": "此 issue 不在任何项目自身的范围内，因此在这里为只读。",
+  "289f048f448b710e": "To comment or change the state as yourself, add your Jira token in the web app under Settings → Account.",
   "9cc3c721b0c8d818": "尚不清楚是否已关联",
   "e4a5c813644623b8": "已关联",
   "925784e5630d12ab": "此应用未连接到该机器",
@@ -5025,6 +5040,186 @@
       }
     ]
   ],
+  "cf47ef1f6516bc31": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listed factories ", ["count"], " time"],
+        "other": ["Listed factories ", ["count"], " times"]
+      }
+    ]
+  ],
+  "a1d27f932cbc7473": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to list factories ", ["count"], " time"],
+        "other": ["Tried to list factories ", ["count"], " times"]
+      }
+    ]
+  ],
+  "0f471464e9bb8657": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " factory"],
+        "other": ["Read ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "e20123befcf26730": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " factory"],
+        "other": ["Tried to read ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "1794f34604f521b4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Saved ", ["count"], " factory"],
+        "other": ["Saved ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "7f0e86067fd1defa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to save ", ["count"], " factory"],
+        "other": ["Tried to save ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "d74594ba6e83abef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listed work items ", ["count"], " time"],
+        "other": ["Listed work items ", ["count"], " times"]
+      }
+    ]
+  ],
+  "ed1a7e305cc11a5b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to list work items ", ["count"], " time"],
+        "other": ["Tried to list work items ", ["count"], " times"]
+      }
+    ]
+  ],
+  "5590d54443fc4a14": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " work item"],
+        "other": ["Read ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "344c951db31fb6c2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " work item"],
+        "other": ["Tried to read ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "20205827810770b8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Created ", ["count"], " work item"],
+        "other": ["Created ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "a0b0ea641f117ce8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to create ", ["count"], " work item"],
+        "other": ["Tried to create ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "e641e80bd6e6ebb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Advanced ", ["count"], " work item"],
+        "other": ["Advanced ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "4e8b7d076f6d2be7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to advance ", ["count"], " work item"],
+        "other": ["Tried to advance ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "1c58297e6b99ccb9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Gated ", ["count"], " work item"],
+        "other": ["Gated ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "244200951e529c6d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to gate ", ["count"], " work item"],
+        "other": ["Tried to gate ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "c24555f9caa02b42": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Deleted ", ["count"], " factory"],
+        "other": ["Deleted ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "0fbc987aacb073b3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to delete ", ["count"], " factory"],
+        "other": ["Tried to delete ", ["count"], " factories"]
+      }
+    ]
+  ],
   "1b6f7ac074eab833": [
     [
       "count",
@@ -5148,6 +5343,248 @@
       "plural",
       {
         "other": ["尝试读取 ", ["count"], " 份审查导览"]
+      }
+    ]
+  ],
+  "8871c25c7dd1641a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Wrote ", ["count"], " diff walkthrough"],
+        "other": ["Wrote ", ["count"], " diff walkthroughs"]
+      }
+    ]
+  ],
+  "ec22d83899c1a283": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to write ", ["count"], " diff walkthrough"],
+        "other": ["Tried to write ", ["count"], " diff walkthroughs"]
+      }
+    ]
+  ],
+  "0b963118267fa4aa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " thread diff"],
+        "other": ["Read ", ["count"], " thread diffs"]
+      }
+    ]
+  ],
+  "39dd6189cbc3ca8c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " thread diff"],
+        "other": ["Tried to read ", ["count"], " thread diffs"]
+      }
+    ]
+  ],
+  "ace6d319e653279b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " diff walkthrough"],
+        "other": ["Read ", ["count"], " diff walkthroughs"]
+      }
+    ]
+  ],
+  "37c0a7efd4d7f41b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " diff walkthrough"],
+        "other": ["Tried to read ", ["count"], " diff walkthroughs"]
+      }
+    ]
+  ],
+  "4202b6f92b397277": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Linked ", ["count"], " Jira issue"],
+        "other": ["Linked ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "30e2e84e9b2f07df": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to link ", ["count"], " Jira issue"],
+        "other": ["Tried to link ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "17687710da5defee": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Unlinked ", ["count"], " Jira issue"],
+        "other": ["Unlinked ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "619d4ee09886a466": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to unlink ", ["count"], " Jira issue"],
+        "other": ["Tried to unlink ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "23ec90f50757586a": "Checked linked Jira issues",
+  "2edc5560f3b6325e": "Tried to check linked Jira issues",
+  "9eff44316feb439d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Checked linked Jira issues ", ["count"], " time"],
+        "other": ["Checked linked Jira issues ", ["count"], " times"]
+      }
+    ]
+  ],
+  "0250b2b32e4618e0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to check linked Jira issues ", ["count"], " time"],
+        "other": ["Tried to check linked Jira issues ", ["count"], " times"]
+      }
+    ]
+  ],
+  "a09e82524106ce36": [
+    [
+      "drafts",
+      "plural",
+      {
+        "one": ["Proposed ", ["drafts"], " Jira issue"],
+        "other": ["Proposed ", ["drafts"], " Jira issues"]
+      }
+    ]
+  ],
+  "152ee24d973cfefd": [
+    [
+      "drafts",
+      "plural",
+      {
+        "one": ["Tried to propose ", ["drafts"], " Jira issue"],
+        "other": ["Tried to propose ", ["drafts"], " Jira issues"]
+      }
+    ]
+  ],
+  "f20f7b4a196e0c90": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Proposed ", ["count"], " Jira comment"],
+        "other": ["Proposed ", ["count"], " Jira comments"]
+      }
+    ]
+  ],
+  "6730c6a8bb1b25e7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to propose ", ["count"], " Jira comment"],
+        "other": ["Tried to propose ", ["count"], " Jira comments"]
+      }
+    ]
+  ],
+  "e3a00dbc4aa6f96c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Proposed ", ["count"], " Jira transition"],
+        "other": ["Proposed ", ["count"], " Jira transitions"]
+      }
+    ]
+  ],
+  "ba75049003aefc66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to propose ", ["count"], " Jira transition"],
+        "other": ["Tried to propose ", ["count"], " Jira transitions"]
+      }
+    ]
+  ],
+  "601a7f19fa4083a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Watched ", ["count"], " Jira issue"],
+        "other": ["Watched ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "c0e784f0fb2a8965": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to watch ", ["count"], " Jira issue"],
+        "other": ["Tried to watch ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "8ba212538772ada1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Stopped watching ", ["count"], " Jira issue"],
+        "other": ["Stopped watching ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "1bc6d5770b10e2f9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to stop watching ", ["count"], " Jira issue"],
+        "other": ["Tried to stop watching ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "88ae54c0a23a2dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Proposed ", ["count"], " Jira label change"],
+        "other": ["Proposed ", ["count"], " Jira label changes"]
+      }
+    ]
+  ],
+  "d9a03b320c49233e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to propose ", ["count"], " Jira label change"],
+        "other": ["Tried to propose ", ["count"], " Jira label changes"]
       }
     ]
   ],
@@ -7026,6 +7463,13 @@
   "bee6095ec0820dd2": "未连接。添加你的个人 API 密钥即可列出其 issue。",
   "6c9e9697e0097edd": "未连接。添加你的 API 令牌即可列出其 issue。",
   "15054a99a0bf2e22": "保存的凭据被拒绝。",
+  "9f5070e82db991a6": [
+    "Connected as ",
+    ["account"],
+    " · no projects linked yet. Pick a ",
+    ["tracker"],
+    " project for each project to list its issues."
+  ],
   "d1b3f4aa69283c36": [
     "已连接为 ",
     ["account"],
@@ -7513,6 +7957,16 @@
       {
         "=1": "已检查关联的 pull request ",
         "other": ["已检查关联的 pull request ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "119caad3c6d993b1": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Checked linked Jira issues",
+        "other": ["Checked linked Jira issues ", ["count"], " times"]
       }
     ]
   ],
@@ -9515,6 +9969,12 @@
   "ef8e07afd76da1f0": ["↻ ", ["duration"]],
   "816a5b426cba009e": "归档",
   "16da8b4d8924a6a2": "聊天",
+  "2f8c7afff475f9fa": "Triggers",
+  "46dd64bc4fee4c02": "New trigger",
+  "48b51ccbd68ac426": "Edit trigger",
+  "3b3e92c2b7d50036": "使用模板",
+  "ce3f8d944ab50a0a": "Factories",
+  "3859db6da9308af9": "Factory",
   "e16a5f04ad34bea6": "编辑定时任务",
   "fc4d22d805be5987": "账户",
   "62a91d7d9601d676": "UI 组件",
@@ -10254,6 +10714,61 @@
   "1dd993097b000338": "无法显示差异",
   "9f5803fbf9c4c9f2": "请尝试重新加载差异视图。",
   "6303d25312581389": "重试差异",
+  "0749ef5b342c7b94": [
+    [
+      "gates",
+      "plural",
+      {
+        "one": [["gates"], " gate waiting"],
+        "other": [["gates"], " gates waiting"]
+      }
+    ],
+    ", ",
+    [
+      "failed",
+      "plural",
+      {
+        "one": [["failed"], " failed run"],
+        "other": [["failed"], " failed runs"]
+      }
+    ],
+    ", ",
+    [
+      "questions",
+      "plural",
+      {
+        "one": [["questions"], " question"],
+        "other": [["questions"], " questions"]
+      }
+    ]
+  ],
+  "a9a2339d3bffca0b": "No factories",
+  "de448b525cc12adc": "Factories from your connected environments show up here.",
+  "d2789eb733eb2651": "Project default",
+  "fb711652c8dd7a66": "Overview",
+  "29d044bbd9f7990b": "Work items",
+  "a7ec6e2456752f1c": "Roles",
+  "14d64803e12bc236": "New work item",
+  "122e1a7e98c6ef28": "Filter work items",
+  "4a20ad3df50b69df": "Any stage",
+  "ecfa0d651f6466b0": "Any outcome",
+  "58d3ba9f830ff5fd": "No access to factories",
+  "0f4452e35f7a1852": "Factories need an operator or administrator role on this environment.",
+  "61753eb3d6f3430a": "Factory not found",
+  "e090aa8111f3e6ac": "Its folder under .t3/factories was renamed or removed, or its project is gone.",
+  "7eaae63245ecb78f": "Could not load the factory",
+  "55f3656c133b0147": "Refresh factory",
+  "3fa8f2db539948b2": "Loading",
+  "4b4347a583a51a97": "Needs you",
+  "4bf2ba4e0a5616d7": "Could not load work items",
+  "a5054b14cc3e1aaf": "No work items yet",
+  "cb1fef0720ec4768": "Send the factory a request, or attach a trigger that sends them.",
+  "edbf20fd9c940163": "Clear filters",
+  "211630b7866a1451": "Could not turn the role on",
+  "d9d3dfd4287d8cbe": "Could not turn the role off",
+  "c68b4ba14adc661e": "The factory could not be saved.",
+  "5fe9c8f3a4175a57": "Roles",
+  "1b7c783eb8915ad4": "Fix factory.json before saving. It could not be read.",
   "053322d31afcd8d2": "正在文件查看器中打开...",
   "cf8945adc42c2347": "部分文件",
   "9aaf46b24c3eeb6f": "仅预览前 1 MB。保存或分享文件以完整阅读。",
@@ -10891,8 +11406,9 @@
   "29ae57a173db626e": "尚无更新的版本。",
   "4e75e24839ff0af8": ["从项目中移除 ", ["name"]],
   "37e80263a4e725ab": "移除",
+  "7d0b77f5a0a6e80e": "Trigger",
   "fb3e47fd490abb12": "清除会话搜索",
-  "73c444d8a301d049": "请先打开定时任务表单。",
+  "8e89234d6742e19e": "Open a trigger form first.",
   "82d19e72f239570e": "没有匹配的会话",
   "bff2cac3aec08574": "正在下载…",
   "e53efea34895f488": "更新已就绪",
@@ -11033,22 +11549,39 @@
   "f6073c3a3b8a7b7a": "同一会话，全新上下文",
   "767c5d67fe1a1da5": [["label"], "，", ["value"]],
   "3fd00c81db91d7e3": ["移除筛选条件 ", ["number"]],
+  "2486c611039a3457": "Search (optional)",
+  "cf0e46a7aed61996": "Free text, such as login",
+  "131855063b34dedc": "Labels it must carry (optional)",
+  "b52f31832769bc7b": "bug, agent",
+  "4000fd4f630392f2": "Minutes between checks",
+  "00e669efa779f9f8": "Check every 5 minutes or more, in whole minutes.",
+  "32372fc4921dd193": "Checks the issue trackers this project is connected to. Jira is read as the site's service account.",
+  "2688b7e310370327": "Checks the pull requests of this project's repositories.",
+  "ab9d0069e5500da2": "Connect an environment to view and create triggers.",
   "88811154ed734369": "没有与这些筛选条件匹配的环境。请更改上方的筛选。",
-  "a4a6198c6841fb28": "正在保存任务",
-  "2b79cc41a1d0bc6a": "离开前请等待任务保存完成。",
+  "54c440973f37fa09": "Saving trigger",
+  "ceff44783f761a7a": "Wait for the trigger to finish saving before leaving.",
   "1019f7f4e0084b01": "放弃更改？",
   "93ba9bd4e6aea7c1": "你未保存的更改将丢失。",
   "30276660969a337e": "继续编辑",
   "a96c8598ac960564": "放弃更改",
-  "ca125bcb6f054c11": "连接一个环境以创建定时任务。",
+  "8fe8fea40167f061": "Connect an environment to create a trigger.",
   "6736b8861264ef69": "没有与当前筛选条件匹配的环境。请更改筛选条件以创建任务。",
+  "dfd8d8712b6e89e3": "Incomplete trigger",
+  "dc23e15f4c6a4acb": "Could not save trigger",
+  "6883a09e40aa2fc6": "Trigger",
   "88371b74f569f3ce": ["时间，", ["time"], " ", ["zone"]],
   "a274f39c481a4760": ["时间，", ["time"]],
   "350a8c37a8518226": "重复",
+  "31361888c0812f2c": "Each run adds a work item to this factory. Its Foreman picks the thread, workspace, and model.",
+  "fe5e0a13ca1b25c0": "Work item in factory",
+  "52f50ad4967315bb": "Create trigger",
   "cc181225a24c3e9a": ["日期，", ["date"]],
   "6fd2a4b4beb6fdc4": "任务已启用",
   "240d74d5b3cc8755": "复制 webhook URL",
   "79d270b92d8840c2": "将 URL 复制到剪贴板",
+  "d35e21ff63f28632": "No triggers yet.",
+  "b5ee706d6163adce": "No triggers in this project.",
   "a856c8aadc52ce1a": "此项目中没有任务。",
   "381a989d1c911bf6": ["编辑 ", ["title"]],
   "8dcb8bfee463ca18": [
@@ -11059,15 +11592,10 @@
     }
   ],
   "1abe7fdace9bed26": "添加筛选条件",
-  "3c5185df378edef9": "仅在所有筛选条件都匹配时运行。其他请求会记录为已筛除。“属于其中之一”的多个值用逗号分隔；单个值不能包含逗号。",
-  "d1a74724f70edb0b": "此任务已不存在。",
+  "bb3f5a193f3b35e1": "This trigger no longer exists.",
   "c191069dded46bcc": "此环境已断开连接。保存前请重新连接。",
-  "0d15db4c81851479": "键相同的请求在 7 天内只运行一次。",
-  "a5bbe09b0c89d86c": "合并会在自首次投递起的窗口结束时，用最新的负载运行。空键正常运行。",
-  "0e2233fb297f7c07": "间隔必须至少为 1 分钟。保存前请更新此间隔。",
-  "5910fee0e62286fd": "此任务之前每分钟运行不止一次。保存时要求间隔至少为 1 分钟。",
   "831c6136a8c83755": "时间使用环境的时区，可能与你手机的时区不同。",
-  "377aa4ea24aa0c3b": "保存任务以获取其 webhook URL。",
+  "207af9f54782b49e": "Save the trigger to get its webhook URL.",
   "b10990191d5d5b76": "签名检查已在桌面端/网页端配置。",
   "adae883fd7189da7": "正在加载任务…",
   "3c2bc9e956ca3e16": [
@@ -11188,6 +11716,8 @@
   "4caa6ffee1092bb4": "朗读",
   "546215171deda60b": "文字转语音",
   "2146c98fa97a90de": "语音提供方",
+  "d45eaefaaea31167": "scheduled tasks",
+  "2fa02ab595a3f643": "trigger",
   "dc845cca193227bc": "置顶项目",
   "4152826c1131416d": "翻译",
   "ecda66e1e997fa4d": "英语",
@@ -11650,7 +12180,6 @@
   "da64789fe051c23a": "文件",
   "bd1803359fc85c16": "无法打开附件。",
   "61a3d1ef248832b0": ["下载 ", ["name"]],
-  "3b3e92c2b7d50036": "使用模板",
   "e67d305ddecc3b56": ["使用 ", ["name"], " 模板"],
   "de47f523169f904e": "选择引用来源",
   "5d8e9eaa0b66771c": "这段文字出现了多次。请选择你选中的那一段。",
@@ -12382,6 +12911,38 @@
   "bfe44f1d9015ce82": "请先修正 factory.json 再保存。该文件无法读取。",
   "9a9498927eeb1e68": "目前没有需要你处理的事项",
   "600a52eed07d8c53": "没有符合这些筛选条件的工作项",
+  "a772a76f7e71075d": "Dismissed",
+  "5861e5478ffeb929": "Work item",
+  "30ac687ca6a14017": "Loading the work item",
+  "f932f388907dace5": "Checks passed",
+  "31267e9436f284dd": "Checks failed",
+  "ce1e4349b36e6721": "Review: approved",
+  "e8d26b5d7fffe069": "Review: changes requested",
+  "b225eaf70d917d2e": "Blocking",
+  "9146bc268b9e181e": "Not blocking",
+  "e1f8ae97bacdd76d": [["from"], " to ", ["to"]],
+  "5ddade4fe685db07": "The answer could not be sent.",
+  "bd5e6a5e2fee67c5": "Note",
+  "0a5bb56e7cec483b": "Optional when you approve",
+  "f574e91662aef3a8": "Reject",
+  "a662c11e30461f87": "Could not restore the failure",
+  "7bd5a0663cc22e04": "Could not dismiss the failure",
+  "7b05764e5898ef80": "The failure could not be updated.",
+  "f18846047cd6dc5d": "Could not drop the item",
+  "bce9a3ee30db4b2b": "The item could not be dropped.",
+  "6e7c9554b4934c8b": "Open run thread",
+  "b291942084a3b052": "Restore failure",
+  "a579074564d542d2": "Dismiss failure",
+  "5ecab76ac953dc55": "Drop item",
+  "5c973bc9f8a8c096": ["Drop ", ["title"], "?"],
+  "3c0629e1bbe46cf1": "The item ends as dropped and its Foreman thread is told to stop. This cannot be undone.",
+  "af98f134cdf6501e": "The work item could not be created.",
+  "56a77ef228ed7571": "Title",
+  "ef53a25087bebe35": "Request",
+  "b5efea82ba7bd51c": "What should the factory do?",
+  "783fedf8b7858d5f": "Create work item",
+  "5d1a5b5b5dd1fa27": "实现",
+  "b74dbfef93591e1e": "无发现",
   "f85d012f56ee8e23": "已忽略",
   "79ab158b9fae3bdf": "工作项",
   "3843e2edca8469eb": "正在加载工作项",
@@ -18124,8 +18685,6 @@
   "83919488c0173782": "检查未通过",
   "390cd0e62326e8bb": "阻塞",
   "ab571ece47715cfe": "不阻塞",
-  "5d1a5b5b5dd1fa27": "实现",
-  "b74dbfef93591e1e": "无发现",
   "f27dfe23ebe57670": "审查：已批准",
   "6ce25c253cc09a3f": "审查：已请求修改",
   "206e7ded56e57bd0": "已保存到照片",
