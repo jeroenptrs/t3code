@@ -111,6 +111,20 @@
     ["variable"],
     "。"
   ],
+  "76a0e0c752060998": "New",
+  "3cb902afb6abd1d7": "Working",
+  "729733cf40545f2c": "Waiting",
+  "d2c1f7c9f6076451": "Done",
+  "7133daf0dd0f5bcc": "Failed",
+  "afda00744d2b4014": "Dropped",
+  "2d007bd1c72f5f81": "Active",
+  "2bf42ae6fd5ba0bc": "Foreman",
+  "c90421303c0655dc": "Implement",
+  "f6dab2bf00db7729": "Review",
+  "bf0150b33617bafd": "Person",
+  "c2b0178e57378f9c": "Server",
+  "4ca16ad7e0f1c54b": "Add a note to reject.",
+  "b7f7421694ec0fcc": ["The item cannot move from ", ["from"], " to ", ["to"], "."],
   "a279312cbf1d834e": "正在原始对话中等待",
   "ba8d5d38bac36bdf": "已发送",
   "d9fb5f81e4193e31": "未发送",
@@ -193,6 +207,7 @@
   "1436d705d1050f37": "更改了状态",
   "1076a1951e6b3b7a": "写入此跟踪器需要版本控制写入权限范围。",
   "926484cbb3c88023": "此 issue 不在任何项目自身的范围内，因此在这里为只读。",
+  "289f048f448b710e": "To comment or change the state as yourself, add your Jira token in the web app under Settings → Account.",
   "9cc3c721b0c8d818": "尚不清楚是否已关联",
   "e4a5c813644623b8": "已关联",
   "925784e5630d12ab": "此应用未连接到该机器",
@@ -821,6 +836,186 @@
       }
     ]
   ],
+  "cf47ef1f6516bc31": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listed factories ", ["count"], " time"],
+        "other": ["Listed factories ", ["count"], " times"]
+      }
+    ]
+  ],
+  "a1d27f932cbc7473": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to list factories ", ["count"], " time"],
+        "other": ["Tried to list factories ", ["count"], " times"]
+      }
+    ]
+  ],
+  "0f471464e9bb8657": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " factory"],
+        "other": ["Read ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "e20123befcf26730": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " factory"],
+        "other": ["Tried to read ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "1794f34604f521b4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Saved ", ["count"], " factory"],
+        "other": ["Saved ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "7f0e86067fd1defa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to save ", ["count"], " factory"],
+        "other": ["Tried to save ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "d74594ba6e83abef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listed work items ", ["count"], " time"],
+        "other": ["Listed work items ", ["count"], " times"]
+      }
+    ]
+  ],
+  "ed1a7e305cc11a5b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to list work items ", ["count"], " time"],
+        "other": ["Tried to list work items ", ["count"], " times"]
+      }
+    ]
+  ],
+  "5590d54443fc4a14": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " work item"],
+        "other": ["Read ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "344c951db31fb6c2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " work item"],
+        "other": ["Tried to read ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "20205827810770b8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Created ", ["count"], " work item"],
+        "other": ["Created ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "a0b0ea641f117ce8": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to create ", ["count"], " work item"],
+        "other": ["Tried to create ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "e641e80bd6e6ebb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Advanced ", ["count"], " work item"],
+        "other": ["Advanced ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "4e8b7d076f6d2be7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to advance ", ["count"], " work item"],
+        "other": ["Tried to advance ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "1c58297e6b99ccb9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Gated ", ["count"], " work item"],
+        "other": ["Gated ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "244200951e529c6d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to gate ", ["count"], " work item"],
+        "other": ["Tried to gate ", ["count"], " work items"]
+      }
+    ]
+  ],
+  "c24555f9caa02b42": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Deleted ", ["count"], " factory"],
+        "other": ["Deleted ", ["count"], " factories"]
+      }
+    ]
+  ],
+  "0fbc987aacb073b3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to delete ", ["count"], " factory"],
+        "other": ["Tried to delete ", ["count"], " factories"]
+      }
+    ]
+  ],
   "1b6f7ac074eab833": [
     [
       "count",
@@ -944,6 +1139,248 @@
       "plural",
       {
         "other": ["尝试读取 ", ["count"], " 份审查导览"]
+      }
+    ]
+  ],
+  "8871c25c7dd1641a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Wrote ", ["count"], " diff walkthrough"],
+        "other": ["Wrote ", ["count"], " diff walkthroughs"]
+      }
+    ]
+  ],
+  "ec22d83899c1a283": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to write ", ["count"], " diff walkthrough"],
+        "other": ["Tried to write ", ["count"], " diff walkthroughs"]
+      }
+    ]
+  ],
+  "0b963118267fa4aa": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " thread diff"],
+        "other": ["Read ", ["count"], " thread diffs"]
+      }
+    ]
+  ],
+  "39dd6189cbc3ca8c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " thread diff"],
+        "other": ["Tried to read ", ["count"], " thread diffs"]
+      }
+    ]
+  ],
+  "ace6d319e653279b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read ", ["count"], " diff walkthrough"],
+        "other": ["Read ", ["count"], " diff walkthroughs"]
+      }
+    ]
+  ],
+  "37c0a7efd4d7f41b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read ", ["count"], " diff walkthrough"],
+        "other": ["Tried to read ", ["count"], " diff walkthroughs"]
+      }
+    ]
+  ],
+  "4202b6f92b397277": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Linked ", ["count"], " Jira issue"],
+        "other": ["Linked ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "30e2e84e9b2f07df": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to link ", ["count"], " Jira issue"],
+        "other": ["Tried to link ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "17687710da5defee": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Unlinked ", ["count"], " Jira issue"],
+        "other": ["Unlinked ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "619d4ee09886a466": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to unlink ", ["count"], " Jira issue"],
+        "other": ["Tried to unlink ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "23ec90f50757586a": "Checked linked Jira issues",
+  "2edc5560f3b6325e": "Tried to check linked Jira issues",
+  "9eff44316feb439d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Checked linked Jira issues ", ["count"], " time"],
+        "other": ["Checked linked Jira issues ", ["count"], " times"]
+      }
+    ]
+  ],
+  "0250b2b32e4618e0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to check linked Jira issues ", ["count"], " time"],
+        "other": ["Tried to check linked Jira issues ", ["count"], " times"]
+      }
+    ]
+  ],
+  "a09e82524106ce36": [
+    [
+      "drafts",
+      "plural",
+      {
+        "one": ["Proposed ", ["drafts"], " Jira issue"],
+        "other": ["Proposed ", ["drafts"], " Jira issues"]
+      }
+    ]
+  ],
+  "152ee24d973cfefd": [
+    [
+      "drafts",
+      "plural",
+      {
+        "one": ["Tried to propose ", ["drafts"], " Jira issue"],
+        "other": ["Tried to propose ", ["drafts"], " Jira issues"]
+      }
+    ]
+  ],
+  "f20f7b4a196e0c90": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Proposed ", ["count"], " Jira comment"],
+        "other": ["Proposed ", ["count"], " Jira comments"]
+      }
+    ]
+  ],
+  "6730c6a8bb1b25e7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to propose ", ["count"], " Jira comment"],
+        "other": ["Tried to propose ", ["count"], " Jira comments"]
+      }
+    ]
+  ],
+  "e3a00dbc4aa6f96c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Proposed ", ["count"], " Jira transition"],
+        "other": ["Proposed ", ["count"], " Jira transitions"]
+      }
+    ]
+  ],
+  "ba75049003aefc66": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to propose ", ["count"], " Jira transition"],
+        "other": ["Tried to propose ", ["count"], " Jira transitions"]
+      }
+    ]
+  ],
+  "601a7f19fa4083a7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Watched ", ["count"], " Jira issue"],
+        "other": ["Watched ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "c0e784f0fb2a8965": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to watch ", ["count"], " Jira issue"],
+        "other": ["Tried to watch ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "8ba212538772ada1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Stopped watching ", ["count"], " Jira issue"],
+        "other": ["Stopped watching ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "1bc6d5770b10e2f9": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to stop watching ", ["count"], " Jira issue"],
+        "other": ["Tried to stop watching ", ["count"], " Jira issues"]
+      }
+    ]
+  ],
+  "88ae54c0a23a2dbb": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Proposed ", ["count"], " Jira label change"],
+        "other": ["Proposed ", ["count"], " Jira label changes"]
+      }
+    ]
+  ],
+  "d9a03b320c49233e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to propose ", ["count"], " Jira label change"],
+        "other": ["Tried to propose ", ["count"], " Jira label changes"]
       }
     ]
   ],
@@ -2772,6 +3209,13 @@
   "bee6095ec0820dd2": "未连接。添加你的个人 API 密钥即可列出其 issue。",
   "6c9e9697e0097edd": "未连接。添加你的 API 令牌即可列出其 issue。",
   "15054a99a0bf2e22": "保存的凭据被拒绝。",
+  "9f5070e82db991a6": [
+    "Connected as ",
+    ["account"],
+    " · no projects linked yet. Pick a ",
+    ["tracker"],
+    " project for each project to list its issues."
+  ],
   "d1b3f4aa69283c36": [
     "已连接为 ",
     ["account"],
@@ -3252,6 +3696,16 @@
       {
         "=1": "已检查关联的 pull request ",
         "other": ["已检查关联的 pull request ", ["count"], " 次"]
+      }
+    ]
+  ],
+  "119caad3c6d993b1": [
+    [
+      "count",
+      "plural",
+      {
+        "=1": "Checked linked Jira issues",
+        "other": ["Checked linked Jira issues ", ["count"], " times"]
       }
     ]
   ],
@@ -5197,11 +5651,14 @@
   "fabf341453338782": "键盘",
   "c9fdb65e43b1029c": "语音",
   "16da8b4d8924a6a2": "聊天",
-  "c1d65ff684515b18": "定时任务",
-  "323911d52a848a99": "新建定时任务",
-  "e16a5f04ad34bea6": "编辑定时任务",
+  "2f8c7afff475f9fa": "Triggers",
+  "46dd64bc4fee4c02": "New trigger",
+  "48b51ccbd68ac426": "Edit trigger",
   "53bd5713144c647c": "基础分支",
   "1a1bbef01a4c2aaf": "目标会话",
+  "3b3e92c2b7d50036": "使用模板",
+  "ce3f8d944ab50a0a": "Factories",
+  "3859db6da9308af9": "Factory",
   "b6d8055f0ebe5dbc": "客户端存储",
   "eca8f0f5e82dca02": "诊断",
   "fc4d22d805be5987": "账户",
@@ -6504,6 +6961,99 @@
   "1dd993097b000338": "无法显示差异",
   "9f5803fbf9c4c9f2": "请尝试重新加载差异视图。",
   "6303d25312581389": "重试差异",
+  "0749ef5b342c7b94": [
+    [
+      "gates",
+      "plural",
+      {
+        "one": [["gates"], " gate waiting"],
+        "other": [["gates"], " gates waiting"]
+      }
+    ],
+    ", ",
+    [
+      "failed",
+      "plural",
+      {
+        "one": [["failed"], " failed run"],
+        "other": [["failed"], " failed runs"]
+      }
+    ],
+    ", ",
+    [
+      "questions",
+      "plural",
+      {
+        "one": [["questions"], " question"],
+        "other": [["questions"], " questions"]
+      }
+    ]
+  ],
+  "a9a2339d3bffca0b": "No factories",
+  "de448b525cc12adc": "Factories from your connected environments show up here.",
+  "d2789eb733eb2651": "Project default",
+  "fb711652c8dd7a66": "Overview",
+  "29d044bbd9f7990b": "Work items",
+  "a7ec6e2456752f1c": "Roles",
+  "14d64803e12bc236": "New work item",
+  "122e1a7e98c6ef28": "Filter work items",
+  "4a20ad3df50b69df": "Any stage",
+  "ecfa0d651f6466b0": "Any outcome",
+  "58d3ba9f830ff5fd": "No access to factories",
+  "0f4452e35f7a1852": "Factories need an operator or administrator role on this environment.",
+  "61753eb3d6f3430a": "Factory not found",
+  "e090aa8111f3e6ac": "Its folder under .t3/factories was renamed or removed, or its project is gone.",
+  "7eaae63245ecb78f": "Could not load the factory",
+  "55f3656c133b0147": "Refresh factory",
+  "3fa8f2db539948b2": "Loading",
+  "4b4347a583a51a97": "Needs you",
+  "4bf2ba4e0a5616d7": "Could not load work items",
+  "a5054b14cc3e1aaf": "No work items yet",
+  "cb1fef0720ec4768": "Send the factory a request, or attach a trigger that sends them.",
+  "edbf20fd9c940163": "Clear filters",
+  "211630b7866a1451": "Could not turn the role on",
+  "d9d3dfd4287d8cbe": "Could not turn the role off",
+  "c68b4ba14adc661e": "The factory could not be saved.",
+  "5fe9c8f3a4175a57": "Roles",
+  "1b7c783eb8915ad4": "Fix factory.json before saving. It could not be read.",
+  "9a9498927eeb1e68": "目前没有需要你处理的事项",
+  "600a52eed07d8c53": "没有符合这些筛选条件的工作项",
+  "a772a76f7e71075d": "Dismissed",
+  "5861e5478ffeb929": "Work item",
+  "30ac687ca6a14017": "Loading the work item",
+  "f932f388907dace5": "Checks passed",
+  "31267e9436f284dd": "Checks failed",
+  "ce1e4349b36e6721": "Review: approved",
+  "e8d26b5d7fffe069": "Review: changes requested",
+  "b225eaf70d917d2e": "Blocking",
+  "9146bc268b9e181e": "Not blocking",
+  "e1f8ae97bacdd76d": [["from"], " to ", ["to"]],
+  "5ddade4fe685db07": "The answer could not be sent.",
+  "bd5e6a5e2fee67c5": "Note",
+  "0a5bb56e7cec483b": "Optional when you approve",
+  "f574e91662aef3a8": "Reject",
+  "a662c11e30461f87": "Could not restore the failure",
+  "7bd5a0663cc22e04": "Could not dismiss the failure",
+  "7b05764e5898ef80": "The failure could not be updated.",
+  "f18846047cd6dc5d": "Could not drop the item",
+  "bce9a3ee30db4b2b": "The item could not be dropped.",
+  "6e7c9554b4934c8b": "Open run thread",
+  "b291942084a3b052": "Restore failure",
+  "a579074564d542d2": "Dismiss failure",
+  "5ecab76ac953dc55": "Drop item",
+  "5c973bc9f8a8c096": ["Drop ", ["title"], "?"],
+  "3c0629e1bbe46cf1": "The item ends as dropped and its Foreman thread is told to stop. This cannot be undone.",
+  "af98f134cdf6501e": "The work item could not be created.",
+  "56a77ef228ed7571": "Title",
+  "ef53a25087bebe35": "Request",
+  "b5efea82ba7bd51c": "What should the factory do?",
+  "783fedf8b7858d5f": "Create work item",
+  "5d1a5b5b5dd1fa27": "实现",
+  "b74dbfef93591e1e": "无发现",
+  "ac4efeadf5233e9e": "请求内容",
+  "6ebeb52ef415e320": "阶段历史",
+  "3ec58a971b514f70": "还没有阶段变更",
+  "2be440682069ca88": "Foreman 提问",
   "c93152b30d9da0fb": "文件不可用",
   "053322d31afcd8d2": "正在文件查看器中打开...",
   "5c8bb123352e3c35": "正在加载文件...",
@@ -8542,10 +9092,10 @@
   "a359bc4328ef13ba": ["在工作区文件中列出 · ", ["path"]],
   "37e80263a4e725ab": "移除",
   "e11ff5af2803aa84": "搜索会话，包括较早的会话",
-  "7fb67bd2033ffe8f": "定时任务",
+  "7d0b77f5a0a6e80e": "Trigger",
   "1d682d16a7fd7437": "此项目已不可用。",
   "fb3e47fd490abb12": "清除会话搜索",
-  "73c444d8a301d049": "请先打开定时任务表单。",
+  "8e89234d6742e19e": "Open a trigger form first.",
   "82d19e72f239570e": "没有匹配的会话",
   "048f1619c9b7a71d": "更新失败",
   "98221e86b713e652": "正在检查…",
@@ -8817,7 +9367,6 @@
   "e0aa6fd386bfdbbc": "每次运行新建会话",
   "2c4a1f91841daf05": "同一会话，同一对话",
   "f6073c3a3b8a7b7a": "同一会话，全新上下文",
-  "34eb59d0956c8bd9": "收到 webhook 时",
   "4ca0309557e3e88e": ["一次，", ["date"], " ", ["time"]],
   "dacb40d170b2af7d": "每天",
   "d233ff3336e524e0": [["days"], " 的 ", ["time"]],
@@ -8826,19 +9375,26 @@
   "3ee11581d8862b41": "选择日期",
   "767c5d67fe1a1da5": [["label"], "，", ["value"]],
   "3fd00c81db91d7e3": ["移除筛选条件 ", ["number"]],
-  "b44a17a397f721fb": "路径",
   "10f5f1cd2604f6b7": "判断",
   "0b1a5063ffd91314": "值，用逗号分隔",
   "3bcdb4aa83c99ebf": "值",
-  "ef53234e7822c472": "连接一个环境以查看和创建定时任务。",
+  "2486c611039a3457": "Search (optional)",
+  "cf0e46a7aed61996": "Free text, such as login",
+  "131855063b34dedc": "Labels it must carry (optional)",
+  "b52f31832769bc7b": "bug, agent",
+  "4000fd4f630392f2": "Minutes between checks",
+  "00e669efa779f9f8": "Check every 5 minutes or more, in whole minutes.",
+  "32372fc4921dd193": "Checks the issue trackers this project is connected to. Jira is read as the site's service account.",
+  "2688b7e310370327": "Checks the pull requests of this project's repositories.",
+  "ab9d0069e5500da2": "Connect an environment to view and create triggers.",
   "88811154ed734369": "没有与这些筛选条件匹配的环境。请更改上方的筛选。",
-  "a4a6198c6841fb28": "正在保存任务",
-  "2b79cc41a1d0bc6a": "离开前请等待任务保存完成。",
+  "54c440973f37fa09": "Saving trigger",
+  "ceff44783f761a7a": "Wait for the trigger to finish saving before leaving.",
   "1019f7f4e0084b01": "放弃更改？",
   "93ba9bd4e6aea7c1": "你未保存的更改将丢失。",
   "30276660969a337e": "继续编辑",
   "a96c8598ac960564": "放弃更改",
-  "ca125bcb6f054c11": "连接一个环境以创建定时任务。",
+  "8fe8fea40167f061": "Connect an environment to create a trigger.",
   "6736b8861264ef69": "没有与当前筛选条件匹配的环境。请更改筛选条件以创建任务。",
   "cc10e21581cfcf1b": "请求时效限制无效",
   "7e3fe38a53ce718a": ["请输入 1 到 ", ["max"], " 之间的整数分钟数，或留空。"],
@@ -8851,24 +9407,27 @@
   "a401b88ac0ef40f3": "筛选条件无效",
   "29b296900c01419b": "webhook 设置无效",
   "01df4954e6f6ed98": "每个去重键都必须包含有效的请求占位符。合并窗口必须是 10 到 3600 之间的整数秒，或留空。",
-  "cc96c451cbd93a5f": "任务不完整",
+  "dfd8d8712b6e89e3": "Incomplete trigger",
   "6b02d0bb48326582": "请添加名称、提示词、项目、模型、有效的定时规则，并在需要时添加工作副本路径。",
   "8291edd601f8134e": "项目不可用",
   "064fe3bf831fc9ef": "请在此环境中选择一个项目。",
-  "aed7d9326b2354d5": "无法保存任务",
+  "dc23e15f4c6a4acb": "Could not save trigger",
   "54a91ff60df73f67": "运行环境",
-  "d4edf5fdae30568c": "任务",
+  "6883a09e40aa2fc6": "Trigger",
   "1381f649a54865d2": "名称",
   "fcfef3208e148d3c": "检查问题",
+  "350a8c37a8518226": "重复",
   "0311ab4e64a48fbf": "上下文",
   "614cb7779d6932a5": "没有可用的项目",
   "a24d19fb446705f6": "没有可用的模型",
+  "31361888c0812f2c": "Each run adds a work item to this factory. Its Foreman picks the thread, workspace, and model.",
   "2103f4975328c00d": "每次运行都会启动新会话。",
   "afe23b12c7029da3": "多次运行延续同一对话。首次运行会启动会话。删除该会话也会删除此任务。",
   "7727e51950850a6e": "多次运行延续同一对话。删除该会话也会删除此任务。",
   "73c678900f43eb97": "多次运行共用一个会话，每次使用全新上下文，不带之前运行的内容。首次运行会启动会话。删除该会话也会删除此任务。",
   "5e40373706a2f8cd": "多次运行共用一个会话，每次使用全新上下文，不带之前运行的内容。删除该会话也会删除此任务。",
   "77a5ed2fca169850": "运行结果发送到",
+  "fe5e0a13ca1b25c0": "Work item in factory",
   "cdb305d7c5065a39": "会话",
   "9d1b5fc49478c312": "由首次运行创建",
   "d4b2f7ee5a355f8b": "工作区",
@@ -8877,27 +9436,8 @@
   "40c306c1398a9180": "项目工作副本",
   "e5cd49b83744005e": "指定工作副本",
   "855b8ea5de8616f2": "工作副本路径",
-  "9f0a7987478b5887": "定时规则",
-  "39ca41c35271387c": "固定时间",
-  "c762ca23f1fbabe1": "单次",
-  "6fc1033f8bf7f4ed": "间隔",
-  "88371b74f569f3ce": ["时间，", ["time"], " ", ["zone"]],
-  "a274f39c481a4760": ["时间，", ["time"]],
-  "f2fa64d0e10aef83": "时间",
-  "350a8c37a8518226": "重复",
-  "e3c6dbaa22519ac7": [["reason"], " 将任务改为定时运行，或将其关闭，才能保存。"],
-  "cc181225a24c3e9a": ["日期，", ["date"]],
-  "65acb2ad23d2a8eb": "日期",
-  "91f00ce131649230": "跳过早于以下时间的请求（分钟）",
-  "731eb6db78ec1eeb": "运行每个请求",
-  "80d426b3ede86087": "重复请求键",
-  "098016eeb5240d42": "合并键模板",
-  "5984e018661f9cab": "合并窗口（秒，10–3600）",
-  "c5e83111413c49b7": "运行间隔分钟数",
-  "c1f15438a2629bc7": "启用",
-  "6fd2a4b4beb6fdc4": "任务已启用",
   "bfea440b9c1f4c9d": "保存更改",
-  "732147fca729ea83": "创建任务",
+  "52f50ad4967315bb": "Create trigger",
   "97bbd19475dc182c": [
     "提示词可以使用 ",
     ["body"],
@@ -8924,8 +9464,8 @@
   "0e7073cce8b153c8": "无法运行任务",
   "a38658ac69f74ec8": "无法更新任务",
   "6ae5ca29f022cd56": "无法删除任务",
-  "788414c42b1badd7": "尚无定时任务。",
-  "a856c8aadc52ce1a": "此项目中没有任务。",
+  "d35e21ff63f28632": "No triggers yet.",
+  "b5ee706d6163adce": "No triggers in this project.",
   "381a989d1c911bf6": ["编辑 ", ["title"]],
   "fa68c8daf15dc314": [["schedule"], " · 已暂停"],
   "c7679da7fa17d936": [["schedule"], " · ", ["nextRun"]],
@@ -8941,15 +9481,10 @@
     }
   ],
   "1abe7fdace9bed26": "添加筛选条件",
-  "3c5185df378edef9": "仅在所有筛选条件都匹配时运行。其他请求会记录为已筛除。“属于其中之一”的多个值用逗号分隔；单个值不能包含逗号。",
-  "d1a74724f70edb0b": "此任务已不存在。",
+  "bb3f5a193f3b35e1": "This trigger no longer exists.",
   "c191069dded46bcc": "此环境已断开连接。保存前请重新连接。",
-  "0d15db4c81851479": "键相同的请求在 7 天内只运行一次。",
-  "a5bbe09b0c89d86c": "合并会在自首次投递起的窗口结束时，用最新的负载运行。空键正常运行。",
-  "0e2233fb297f7c07": "间隔必须至少为 1 分钟。保存前请更新此间隔。",
-  "5910fee0e62286fd": "此任务之前每分钟运行不止一次。保存时要求间隔至少为 1 分钟。",
   "831c6136a8c83755": "时间使用环境的时区，可能与你手机的时区不同。",
-  "377aa4ea24aa0c3b": "保存任务以获取其 webhook URL。",
+  "207af9f54782b49e": "Save the trigger to get its webhook URL.",
   "b10990191d5d5b76": "签名检查已在桌面端/网页端配置。",
   "adae883fd7189da7": "正在加载任务…",
   "3c2bc9e956ca3e16": [
@@ -9350,10 +9885,12 @@
   "5e1c8b8b6c8dc95c": "首选麦克风",
   "344f18b7e0c9de55": "麦克风顺序",
   "854d61dc6458ad00": "蓝牙",
+  "d45eaefaaea31167": "scheduled tasks",
   "e3e59889b55da4b1": "自动化",
   "d1b6ae22b856c2b1": "定时规则",
   "2a2660f4ff5ab85f": "周期",
   "ce60d0ef054940d7": "webhook",
+  "2fa02ab595a3f643": "trigger",
   "820956969bef9b61": "项目",
   "e893a8622cbc024f": "概览",
   "92163b55f329fb76": "工作副本",
@@ -10110,7 +10647,6 @@
   "da64789fe051c23a": "文件",
   "bd1803359fc85c16": "无法打开附件。",
   "61a3d1ef248832b0": ["下载 ", ["name"]],
-  "3b3e92c2b7d50036": "使用模板",
   "e67d305ddecc3b56": ["使用 ", ["name"], " 模板"],
   "299fe7df5e9340cb": "引用过长",
   "217aeae84f7e91da": ["最多可选择 ", ["max"], " 个字符进行引用。"],
@@ -11299,192 +11835,6 @@
       "v": "v"
     }
   ],
-  "1a1beecff68a6e61": "验证 Google 账户",
-  "99451a5d2d40440f": "已由 {by} 撤回。",
-  "3ee30a50b70fffab": "已由 {by} 撤回：{reason}",
-  "201490988858b511": "已由 {by} 撤回",
-  "46d614fa7b4bf1e5": "工作流运行",
-  "f6cf1627f4acc5ef": "评论可见范围",
-  "eb1fd384ad5919dd": "内部备注",
-  "b45f0b467e9406d0": "回复客户",
-  "15e5597f8f93ce12": "{start} 至 {end}",
-  "872bf68b2e05f055": "{count, plural, other {已隐藏 {count} 个已查看的文件}}",
-  "f538b8016f5ca2f3": "隐藏已查看的文件",
-  "be348514e8486295": "尚未加载未查看的文件",
-  "6b7765835778dc77": "所有文件均已隐藏",
-  "bd2cfcb7be24cd38": "已查看的文件已在此审查中隐藏。",
-  "6ae1484aa5bd2bc8": "显示已查看的文件",
-  "15db3431c35d4927": "{count, plural, other {已隐藏 {count} 个已查看}}",
-  "2461bdd8e58e0a72": "无法在此处重命名 T3 Connect 环境。",
-  "7c0dd5a5a1cd0f95": "你可以在网页版或桌面版的“设置”→“提供方”中为每个代理更改此项。",
-  "a5120a92dce4546a": "不允许",
-  "77bc7873d636e9b6": "允许",
-  "b1407315384f1c1b": "无法保存用量访问设置",
-  "175fd48b1f788f46": "允许用量访问以显示此代理的限额。",
-  "e374560884a7e12b": "{environment} · {detail}",
-  "04ce6b74fccf8b83": "显示智能体用量吗？",
-  "0f599478d23d645d": "T3 Code 会在整个系统范围内读取每个智能体的这些内容。请选择允许哪些智能体。",
-  "0ef08693f1224444": "会话历史和登录信息",
-  "bb9866823586b67a": "用量数据库和 Go 密钥",
-  "8380d6f1828fe191": "对话历史",
-  "1f2036cf25caaf16": "来自 Cursor 的账户用量",
-  "51aa7700c1f967d2": "会话历史",
-  "91316984b6b05675": "T3 Code 存放数据和工作树的位置还剩 {free}。空间用尽后智能体会失败。请删除不再需要的工作树。",
-  "a349392bbf6b17e8": "磁盘满后智能体会失败。请删除不再需要的工作树。",
-  "176aba8a861db321": "{agent}（共享）",
-  "35da0095824a8cc6": "大部分时间工作都在等待磁盘读写，因此智能体运行缓慢。",
-  "4eea40e490415662": "系统释放内存时智能体会反复等待，因此可能停止响应。停止占用最多的智能体可以帮助其余智能体。",
-  "12ea247d59a97dbd": "内存正在拖慢 {name} 上的智能体",
-  "e0abcc7d6ecd020e": "{count} 个核心",
-  "9ca8e667746136de": "{name} 的磁盘空间即将用尽",
-  "10970ce8145804c6": "{name} 负载过高",
-  "447d5aeabd07566d": "磁盘空间即将用尽",
-  "2f2b0cbe90c3cc0e": "大部分时间工作都在等待空闲的 CPU，因此智能体和构建运行缓慢。",
-  "5d8e1b6fc08d2e87": "强制停止 {name}",
-  "cf9874a4670a6222": "内存正在拖慢智能体",
-  "4ef0839e3ea9a991": "强制停止会结束 {name} 的进程并终止其当前轮次。",
-  "84930cd1713e96e5": "机器负载过高",
-  "b2595cc6ae823b8e": "{count} 台机器需要处理",
-  "ebf5fc9e10d0ac80": "内存正在拖慢 {count} 台机器上的智能体",
-  "5d9bc70d1cb3b596": "{count} 台机器的磁盘空间快用完了",
-  "7bb6d3c4fe5cea0f": "{count} 台机器负载过高",
-  "b48a4b390016a4f0": "内存正在拖慢智能体，而它占用了 {usage}。停止它可以帮助其余智能体。",
-  "0d23483df1d6fc87": "这台机器负载过高，而它占用了 {usage}。停止它可以帮助其余智能体。",
-  "fb6cd0a946911674": "新建",
-  "80acecd742eb5aa7": "等待中",
-  "609f526724853841": "已完成",
-  "b710d89c489b1738": "失败",
-  "1974919ff3b37548": "已撤下",
-  "12fa1b68ca979228": "进行中",
-  "ed5482f556566fe4": "Foreman",
-  "30b9d661fc7f900c": "实现",
-  "37b1780a1f9ac0af": "审查",
-  "8df6d63976456e38": "人员",
-  "716d7803b27b2204": "服务器",
-  "a055b9e321fca88f": "拒绝前请添加备注。",
-  "6592d50bfdf6b692": "该项无法从 {from} 变为 {to}。",
-  "818c4f3f0592a0c3": "{gates, plural, other {{gates} 个关卡待处理}}，{failed, plural, other {{failed} 次运行失败}}，{questions, plural, other {{questions} 个问题}}",
-  "4c8f8fc53b81dd5c": "Factory",
-  "ce286e4891fbe9e2": "没有 Factory",
-  "4866f9434a797ec7": "已连接环境中的 Factory 会显示在这里。",
-  "088c04e66fb28637": "项目默认",
-  "93fa576c71d22750": "概览",
-  "42791a0c0b1091a2": "工作项",
-  "38a64d04722d4e82": "角色",
-  "e5e6907737716e86": "新建工作项",
-  "685fe680246bccc3": "筛选工作项",
-  "b3706b781a91c490": "任意阶段",
-  "59f4f8f6b6b59f99": "任意结果",
-  "cf9268d074eed99f": "无权访问 Factory",
-  "ac6efee542a832ff": "使用 Factory 需要在此环境中拥有操作员或管理员角色。",
-  "580d734c232083c5": "未找到 Factory",
-  "628b1942a3ffbeb8": "它在 .t3/factories 下的文件夹已被重命名或删除，或其项目已不存在。",
-  "c883eb91f1454e30": "无法加载 Factory",
-  "ca4d6224eabe803c": "刷新 Factory",
-  "dfcce8b35ce4fb90": "加载中",
-  "d25661576338fcf0": "需要你处理",
-  "7816fb0fd510c46b": "无法加载工作项",
-  "babf6d26f93288cd": "还没有工作项",
-  "fdf6a561c7671e03": "向 Factory 发送请求，或关联一个会发送请求的触发器。",
-  "fb4e2a3ef3e189e9": "清除筛选",
-  "01114aad4542f71e": "无法启用该角色",
-  "5670361cc4d61011": "无法停用该角色",
-  "15685c71790e0fcb": "无法保存 Factory。",
-  "3a8ffc4722287317": "角色",
-  "bfe44f1d9015ce82": "请先修正 factory.json 再保存。该文件无法读取。",
-  "9a9498927eeb1e68": "目前没有需要你处理的事项",
-  "600a52eed07d8c53": "没有符合这些筛选条件的工作项",
-  "f85d012f56ee8e23": "已忽略",
-  "79ab158b9fae3bdf": "工作项",
-  "3843e2edca8469eb": "正在加载工作项",
-  "4d869aca3c6b1c4d": "{from} 到 {to}",
-  "f6b343b1122da1a3": "无法发送回复。",
-  "e75ed3e453833683": "备注",
-  "1f26a4161a793648": "批准时可不填",
-  "6b48d2a4b5ca9667": "拒绝",
-  "56a591b82f9db22d": "无法恢复失败状态",
-  "0d9ab7076158fe6a": "无法忽略失败",
-  "9923147967f589d0": "无法更新失败状态。",
-  "de7fcf86809909e1": "无法撤下此项",
-  "395e4807a653fb5f": "无法撤下此项。",
-  "15b6fc7a18cd771f": "打开运行会话",
-  "563e4478fe91a497": "撤销忽略",
-  "5faac35b21638e8c": "忽略失败",
-  "cf7987f7ee4b860d": "撤下此项",
-  "c1eca2b3cf7b1527": "撤下 {title}？",
-  "bb882c760a31bdf7": "该项将以已撤下结束，并通知其 Foreman 会话停止。此操作无法撤销。",
-  "78078193c8e3b804": "无法创建工作项。",
-  "0570dfede4077c55": "标题",
-  "1b180b280dce3145": "请求内容",
-  "59781f264de57a30": "Factory 应该做什么？",
-  "5cd4ed05407959ac": "创建工作项",
-  "ac4efeadf5233e9e": "请求内容",
-  "6ebeb52ef415e320": "阶段历史",
-  "3ec58a971b514f70": "还没有阶段变更",
-  "2be440682069ca88": "Foreman 提问",
-  "19be644bc942c37f": "工厂",
-  "b462588e4e40009c": "进行中",
-  "8d712e3b01096e79": "详情",
-  "2c53eb892bac43e3": "直到恢复正常",
-  "e8ee3c10be8c2336": "1 小时",
-  "cf52a36d7e3addbc": "关闭通知",
-  "81de0adddff2d3a4": "为移动端添加动态工作流",
-  "f30147073745a8ba": "工作室 Mac",
-  "8590c25e2fb59544": "关于侧边栏的简短问题",
-  "7f60e881b6341c25": "预览",
-  "64204d71f9eb506e": "示例线程",
-  "49fd67d9ed90b907": "布局",
-  "b64e830e528ac506": "添加间隔",
-  "bc2af17bfddd7e14": "行高",
-  "b2ecc86db46d9e00": "适应每个线程",
-  "ab51869d6f9de537": "相同高度",
-  "7514746d2bd43a1c": "线程标题",
-  "56e37b85027e8431": "项目图标",
-  "cad7e919311efc25": "分支和工作树",
-  "df74c436e01b97ff": "运行中的终端",
-  "da16af47eff38ae9": "拉取请求",
-  "b935e8d2dad4d8ba": "关联的议题",
-  "df7ebb6a9956b51f": "间隔",
-  "7ed4b240d6dc2e5c": "线程行",
-  "aafbce4042e5cabd": "顶部",
-  "59bc5f98b7de5589": "中间",
-  "cadcaab3ec7bbe66": "底部",
-  "fdaf7dc502b40e37": "隐藏",
-  "16518a5cf08c16cd": "将项拖到此处即可隐藏。",
-  "180ffa2cbe5208ea": "将项拖到此处。",
-  "385eba8e00b74e12": "将 {item} 前移",
-  "273a3f582a02f1e9": "将 {item} 后移",
-  "aa50048419a8c1cb": "将{item}移到{line}",
-  "3cc677ff77fd0bbc": "移除{item}",
-  "e72ad3064cfd7940": "隐藏{item}",
-  "a2af8b308068156a": "恢复默认",
-  "01ff0cfe851d0741": "线程列表",
-  "bded62aa68811f8c": "布局",
-  "f7ca8220d04e4523": "分支",
-  "c511023c0b21cb0a": "项目名称",
-  "8d429e0d56ba1d4f": "行高",
-  "c367bda93b4b1629": "{item} 显示方式",
-  "6f135da403c837bd": "仅图标",
-  "864dd84b7fce0f84": "图标和名称",
-  "dd9b6fa871d8a923": "时间和状态",
-  "82af6641c9b4d27c": "修复不稳定的部署检查",
-  "1cdb35ff9bb7715d": "提供方",
-  "7385ca17ce898a69": "运行中的子代理",
-  "f1fe5ff1f4c8bef4": "按住一个项目可将其拖到另一行，或拖到“隐藏”以隐藏它。点按标题、分支或环境可更改其显示方式。",
-  "0d42104c6921fb4a": "一行",
-  "c799f2ecb8c6429a": "换行至两行",
-  "4a791f69eb18bcd7": "此会话是通过受限关联移到这里的",
-  "50f243621ea03356": "在你将其设为普通会话之前，它的智能体只能更改 {origin} 在这里启动的内容，且不能使用这台机器的关联。",
-  "c9df28d0ed60a48e": "无法将其设为普通会话",
-  "028a5f6cf861a4da": "设为普通会话",
-  "5aa50c97d1573919": "无法开始克隆。",
-  "38785e57e9d383b9": "添加项目并移动",
-  "ebf7cdb4da8f6c59": "此机器上没有可用项目。",
-  "a0e0e2640219f1b0": "选择项目",
-  "f8cfb0a4af931a49": "收藏",
-  "47d674b1232b75b5": "{count, plural, =1 {已搜索 PR} other {已搜索 PR {count} 次}}",
-  "bd9130b2a7ca2500": "{count, plural, =1 {已尝试搜索 PR} other {已尝试搜索 PR {count} 次}}",
-  "f0dd2a6ab5be5bf0": "{status, select, inProgress {正在搜索 PR} completed {已搜索 PR} failed {搜索 PR 失败} declined {已拒绝搜索 PR} stopped {已停止搜索 PR} other {正在搜索 PR}}",
   "842ced6f4ffb6e4f": [
     [
       "count",
@@ -17414,8 +17764,6 @@
   "83919488c0173782": "检查未通过",
   "390cd0e62326e8bb": "阻塞",
   "ab571ece47715cfe": "不阻塞",
-  "5d1a5b5b5dd1fa27": "实现",
-  "b74dbfef93591e1e": "无发现",
   "f27dfe23ebe57670": "审查：已批准",
   "6ce25c253cc09a3f": "审查：已请求修改",
   "37217296b2d03faf": "移至项目…",
