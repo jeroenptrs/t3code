@@ -11,8 +11,6 @@ import {
   type StandaloneIssueTrackerApi,
 } from "@t3tools/source-control-core/server/IssueTracker";
 
-import * as JiraApi from "../jira/JiraApi.ts";
-import * as JiraIdentities from "../jira/JiraIdentities.ts";
 import * as JiraIssueTracker from "../jira/JiraIssueTracker.ts";
 import * as BuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import * as IssueTrackerHostLive from "./IssueTrackerHostLive.ts";
@@ -58,7 +56,7 @@ const make = Effect.gen(function* () {
       timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero),
     },
   );
-  // Fork: Jira reads as the server's reader identity, so it registers only where one is configured,
+  // Fork: Jira needs the server's reader identity, so it registers only where one is configured,
   // and then replaces upstream's per-user Jira tracker, which shares its kind.
   const forkTrackers = new Map(
     (yield* JiraIssueTracker.registered).map((tracker) => [tracker.kind, tracker] as const),
@@ -86,8 +84,7 @@ export const layer = Layer.effect(IssueTrackerRegistry, make).pipe(
       BuiltInDrivers.layer,
       IssueTrackerHostLive.layer,
       // Fork: the same instances the Jira services build, by layer memoization.
-      JiraApi.layer,
-      JiraIdentities.layer,
+      JiraIssueTracker.layerDependencies,
     ),
   ),
 );
