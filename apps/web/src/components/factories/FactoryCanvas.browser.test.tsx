@@ -1,11 +1,6 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import {
-  FactoryId,
-  WorkItemId,
-  type Factory,
-  type WorkItemSummary,
-} from "@t3tools/contracts/factories";
+import { EnvironmentId, ProjectId, ThreadId, FactoryId } from "@t3tools/contracts/baseSchemas";
+import { WorkItemId, type Factory, type WorkItemSummary } from "@t3tools/contracts/factories";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
@@ -48,6 +43,7 @@ function setup() {
       { role: "implement", enabled: true },
       { role: "review", enabled: true },
     ] as unknown as Factory["roles"],
+    repositories: [{ name: "api", path: "/work/api" }],
     scheduledTaskIds: [],
     threads: [{ threadId: implementer, role: "implement" }],
   } satisfies Partial<Factory>;
