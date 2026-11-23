@@ -1307,8 +1307,8 @@ export function visibleScheduledTasks(
 
 /**
  * Records the session's portal user on commands that carry one: the creator of a thread it
- * creates and who linked a Jira issue, also by watching it. The server owns these audit fields,
- * so a value the client sent is replaced.
+ * creates and who linked a Jira issue, also by watching it or through the neutral issue link.
+ * The server owns these audit fields, so a value the client sent is replaced.
  */
 export function withSessionUserAttribution(
   command: OrchestrationV2Command,
@@ -1318,7 +1318,11 @@ export function withSessionUserAttribution(
     const { createdByUserId: _clientValue, ...rest } = command;
     return userId === null ? rest : { ...rest, createdByUserId: userId };
   }
-  if (command.type === "thread.jira-issue.link" || command.type === "thread.jira-issue.watch") {
+  if (
+    command.type === "thread.jira-issue.link" ||
+    command.type === "thread.jira-issue.watch" ||
+    command.type === "thread.issue.link"
+  ) {
     const { linkedByUserId: _clientValue, ...rest } = command;
     return userId === null ? rest : { ...rest, linkedByUserId: userId };
   }
@@ -4978,13 +4982,13 @@ const layerWsInsightsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession
 
 const layerWsFactoriesRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
   ServerWsFactoriesRpcGroup.toLayer(
-  Effect.gen(function* () {
-    const factories = yield* FactoryService.FactoryService;
+    Effect.gen(function* () {
+      const factories = yield* FactoryService.FactoryService;
       const skills = yield* FactorySkillStore.FactorySkillStore;
-    return ServerWsFactoriesRpcGroup.of({
-      [WS_METHODS.factoriesList]: (input) => factories.list(input.projectId),
-      [WS_METHODS.factoriesRead]: (input) => factories.read(input.factoryId),
-      [WS_METHODS.factoriesSave]: (input) => factories.save(input),
+      return ServerWsFactoriesRpcGroup.of({
+        [WS_METHODS.factoriesList]: (input) => factories.list(input.projectId),
+        [WS_METHODS.factoriesRead]: (input) => factories.read(input.factoryId),
+        [WS_METHODS.factoriesSave]: (input) => factories.save(input),
         [WS_METHODS.factoriesDelete]: (input) => factories.delete(input.factoryId),
         [WS_METHODS.factoriesSkillsList]: (input) => skills.list(input),
         [WS_METHODS.factoriesSkillsRead]: (input) => skills.read(input),
@@ -5000,8 +5004,8 @@ const layerWsFactoriesRpc = (currentSession: EnvironmentAuth.AuthenticatedSessio
           factories.setWorkItemFailureDismissed(currentSession.userId ?? null, input),
         [WS_METHODS.factoriesWorkItemsDrop]: (input) =>
           factories.dropWorkItem(currentSession.userId ?? null, input),
-    });
-  }),
+      });
+    }),
   );
 
 // Default socket-level Defect frames end every pending client request.

@@ -216,6 +216,20 @@ import * as WorkspaceFileSystem from "../src/workspace/WorkspaceFileSystem.ts";
 import * as WorkspaceFolders from "../src/workspace/WorkspaceFolders.ts";
 import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 import * as Ws from "../src/ws.ts";
+import * as DiffWalkthroughRunService from "../src/diffWalkthrough/DiffWalkthroughRunService.ts";
+import * as DiffWalkthroughService from "../src/diffWalkthrough/DiffWalkthroughService.ts";
+import * as DiffWalkthroughWriter from "../src/diffWalkthrough/DiffWalkthroughWriter.ts";
+import * as FactoryService from "../src/factories/FactoryService.ts";
+import * as FactorySkillStore from "../src/factories/FactorySkillStore.ts";
+import { notHomeLayer } from "../src/home/HomeTestkit.ts";
+import * as InsightsService from "../src/insights/InsightsService.ts";
+import * as JiraBreakdownService from "../src/jira/JiraBreakdownService.ts";
+import * as JiraProposals from "../src/jira/JiraProposals.ts";
+import * as JiraService from "../src/jira/JiraService.ts";
+import * as JiraUserCredentials from "../src/jira/JiraUserCredentials.ts";
+import * as TriggerService from "../src/triggers/TriggerService.ts";
+import * as TriggerTemplates from "../src/triggers/TriggerTemplateService.ts";
+import * as WorkspaceReadAccess from "../src/workspace/WorkspaceReadAccess.ts";
 import {
   diffWebSocketTransferTotals,
   measureHttpGet,
@@ -1307,6 +1321,21 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
       );
 
       const layerUnusedServices = Layer.mergeAll(
+        // Fork services.
+        Layer.mock(DiffWalkthroughRunService.DiffWalkthroughRunService)({}),
+        Layer.mock(DiffWalkthroughService.DiffWalkthroughService)({}),
+        Layer.mock(DiffWalkthroughWriter.DiffWalkthroughWriter)({}),
+        Layer.mock(FactoryService.FactoryService)({}),
+        Layer.mock(FactorySkillStore.FactorySkillStore)({}),
+        notHomeLayer,
+        Layer.mock(InsightsService.InsightsService)({}),
+        Layer.mock(JiraBreakdownService.JiraBreakdownService)({}),
+        Layer.mock(JiraProposals.JiraProposals)({}),
+        Layer.mock(JiraService.JiraService)({}),
+        Layer.mock(JiraUserCredentials.JiraUserCredentials)({}),
+        Layer.mock(TriggerService.TriggerService)({}),
+        Layer.mock(TriggerTemplates.TriggerTemplateService)({}),
+        Layer.mock(WorkspaceReadAccess.WorkspaceReadAccess)({}),
         Layer.succeed(BuiltInDrivers.SourceControlDrivers, []),
         Layer.mock(DocumentText.DocumentText)({}),
         Layer.mock(ServerSecretStore.ServerSecretStore)({}),
