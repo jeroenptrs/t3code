@@ -5,11 +5,10 @@ can browse issues by saved filter, open an issue, link it to a thread, and start
 thread from it.
 
 T3 Code changes Jira as you, with your own token. That covers changes you approve
-after an agent proposes them, and the comments, status moves, sprint moves, and story
-point edits you make yourself. The one thing the server writes with its own identity
-is a link on the Jira issue back to a linked thread. Everything else is read-only. See
-[Agents that write to Jira](#agents-that-write-to-jira),
-[Plan a sprint](#plan-a-sprint), and
+after an agent proposes them, and the comments and status moves you make yourself. The
+one thing the server writes with its own identity is a link on the Jira issue back to a
+linked thread. Everything else is read-only. See
+[Agents that write to Jira](#agents-that-write-to-jira) and
 [Link back to the thread](#link-back-to-the-thread).
 
 ## What you can do
@@ -27,8 +26,6 @@ is a link on the Jira issue back to a linked thread. Everything else is read-onl
   as yourself, so this needs your [personal Jira token](#use-your-own-jira-token) for
   the issue's site and permission to operate the environment. Readers cannot. A move
   offers only the statuses Jira currently allows for the issue.
-- [Plan a sprint](#plan-a-sprint). See a project's velocity, its sprints, and its
-  backlog, move issues between them, and set story points.
 - Let an agent [watch a linked issue](#watch-linked-issues) and pick up where it
   left off when the issue changes.
 
@@ -109,10 +106,9 @@ dedicated service account if you want to limit what the team can see.
 When the server uses organisation sign-in, each signed-in user can store a personal
 Jira token instead. While it is stored, your Issues page and issue details read Jira
 as you, so you see what your own Jira account can see, and changes you approve are
-made as you. So are the comments and moves you make from an issue's detail and the
-sprint moves and story point edits you make while you plan. Everyone without a token
-still reads as the reader identity and cannot approve changes, comment, move or
-estimate issues.
+made as you. So are the comments and moves you make from an issue's detail. Everyone
+without a token still reads as the reader identity and cannot approve changes,
+comment, or move issues.
 
 Agents never receive your token. Background work, such as linking branches,
 refreshing linked issues, watching issues, and writing thread links, always uses the
@@ -126,8 +122,7 @@ server's identities.
 2. In T3 Code, open Settings → Account and enter the email of your Atlassian account
    and the token.
 
-The token needs `write:jira-work` for approvals, comments, status moves, sprint moves,
-and story points.
+The token needs `write:jira-work` for approvals, comments, and status moves.
 
 T3 Code checks the token with Jira before saving it. A rejected token is not saved.
 The token can only be for a site the server is configured for. The server stores it
@@ -180,40 +175,7 @@ cannot tell which one you mean, so make that move in Jira.
 Without a token the Jira group is read-only and reads as the reader identity. The
 panel says so where the comment box would be. Agents cannot comment or change the
 status this way either. See [Agents that write to Jira](#agents-that-write-to-jira).
-To use a saved filter, plan a sprint, or edit story points, use the Jira Issues page
-described above.
-
-## Plan a sprint
-
-The sprint planning page shows one Jira project at a time. It lists the average
-story points the project completed per sprint over its recent closed sprints, with
-the committed and completed points of each. Below that it lists each active and
-future sprint with its dates and story point total, then the backlog in Jira's rank
-order.
-
-To start, choose **Plan sprint** on the Issues page, or run **Plan a Jira sprint**
-from the command palette. Enter the project key, such as `ABC`. T3 Code remembers the
-last key you used.
-
-With your [personal Jira token](#use-your-own-jira-token), you can select issues and
-move them to a sprint or back to the backlog, and set or clear an issue's story
-points in its row. Without a token the page is read-only.
-
-A few things work differently from Jira's board:
-
-- Create, start, and complete sprints in Jira. A new sprint with no issues appears
-  here once it exists in Jira. T3 Code finds an empty sprint by name through Jira's
-  search suggestions, so it finds sprints named after the project key or after the
-  project's other sprints.
-- Moving an issue does not change its rank, and you cannot reorder by dragging.
-- Velocity counts only the issues your Jira account can see. Without a personal
-  token, that is what the reader account can see. An issue counts as completed in a
-  sprint when it was resolved by the time that sprint ended. Committed points include
-  issues added after the sprint started.
-- The backlog includes unfinished issues that a closed sprint returned.
-- Sub-tasks are not listed. They follow their parent issue.
-- T3 Code writes story points to the site's story points field. Jira refuses the
-  edit when that field is not on the project's screen.
+To use a saved filter, use the Jira Issues page described above.
 
 ## Link issues to threads
 
