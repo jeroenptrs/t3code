@@ -410,7 +410,7 @@ export function threadLinksIssue(
 // write with the approver's personal token, never a service account's, and records who approved.
 
 /** Jira Cloud project keys: an uppercase letter, then uppercase letters, digits or `_`. */
-export const JIRA_PROJECT_KEY_PATTERN = /^[A-Z][A-Z0-9_]+$/;
+const JIRA_PROJECT_KEY_PATTERN = /^[A-Z][A-Z0-9_]+$/;
 const JiraProjectKey = TrimmedNonEmptyString.check(Schema.isPattern(JIRA_PROJECT_KEY_PATTERN));
 
 /** The project an issue key belongs to: everything before its last `-`. */
@@ -549,52 +549,6 @@ export const JiraCreateMeta = Schema.Struct({
 });
 export type JiraCreateMeta = typeof JiraCreateMeta.Type;
 
-/** Sprints and velocity are read per Jira project, as the caller. */
-export const JiraSprintsInput = Schema.Struct({
-  site: TrimmedNonEmptyString,
-  projectKey: JiraProjectKey,
-  /** Skip the server's read cache, for an explicit refresh. */
-  refresh: Schema.optional(Schema.Boolean),
-});
-export type JiraSprintsInput = typeof JiraSprintsInput.Type;
-
-export const JiraSprintsResult = Schema.Struct({
-  /** Active sprints first, then future ones, each by start date and then id. */
-  sprints: Schema.Array(JiraProjectSprint),
-});
-export type JiraSprintsResult = typeof JiraSprintsResult.Type;
-
-export const JiraVelocityInput = Schema.Struct({
-  ...JiraSprintsInput.fields,
-  /** Closed sprints to report, most recent first. Default 6. */
-  lastN: Schema.optional(PositiveInt.check(Schema.isLessThanOrEqualTo(20))),
-});
-export type JiraVelocityInput = typeof JiraVelocityInput.Type;
-
-/**
- * Points in one closed sprint, from the issues the caller can see. `committed` counts every issue
- * the sprint field puts in the sprint, including ones added after it started, since the sprint
- * report is Agile API only. `completed` counts those resolved by the time the sprint completed.
- */
-export const JiraSprintVelocity = Schema.Struct({
-  sprint: JiraProjectSprint,
-  committedPoints: Schema.Number,
-  completedPoints: Schema.Number,
-  issueCount: NonNegativeInt,
-  completedIssueCount: NonNegativeInt,
-});
-export type JiraSprintVelocity = typeof JiraSprintVelocity.Type;
-
-export const JiraVelocityResult = Schema.Struct({
-  /** Most recently completed first. */
-  sprints: Schema.Array(JiraSprintVelocity),
-  /** Mean of `completedPoints` over `sprints`; null when there are none. */
-  averageCompletedPoints: Schema.NullOr(Schema.Number),
-  /** The read stopped at its issue cap, so older sprints may be undercounted. */
-  partial: Schema.Boolean,
-});
-export type JiraVelocityResult = typeof JiraVelocityResult.Type;
-
 /** Post a comment as the caller, with their personal token. */
 export const JiraAddCommentInput = Schema.Struct({
   ...JiraIssueKey.fields,
@@ -608,43 +562,3 @@ export const JiraTransitionIssueInput = Schema.Struct({
   transitionId: TrimmedNonEmptyString.check(Schema.isMaxLength(40)),
 });
 export type JiraTransitionIssueInput = typeof JiraTransitionIssueInput.Type;
-
-/**
- * Put issues of one site in a sprint as the caller, with their personal token, by writing each
- * issue's sprint field. Rank is never changed.
- */
-/** Issues one sprint move may write. */
-export const JIRA_SET_SPRINT_MAX_KEYS = 50;
-/** The largest estimate a story points write accepts. */
-export const JIRA_STORY_POINTS_MAX = 10_000;
-
-export const JiraSetSprintInput = Schema.Struct({
-  site: TrimmedNonEmptyString,
-  keys: Schema.Array(JiraIssueKeyString).check(
-    Schema.isMinLength(1),
-    Schema.isMaxLength(JIRA_SET_SPRINT_MAX_KEYS),
-  ),
-  /** An active or future sprint; null moves the issues back to the backlog. */
-  sprintId: Schema.NullOr(PositiveInt),
-});
-export type JiraSetSprintInput = typeof JiraSetSprintInput.Type;
-
-/** Each issue is written on its own, so some may move while Jira refuses others. */
-export const JiraSetSprintResult = Schema.Struct({
-  updated: Schema.Array(JiraIssueKeyString),
-  failed: Schema.Array(Schema.Struct({ key: JiraIssueKeyString, message: Schema.String })),
-});
-export type JiraSetSprintResult = typeof JiraSetSprintResult.Type;
-
-/** Set or clear an issue's story points as the caller, with their personal token. */
-export const JiraSetStoryPointsInput = Schema.Struct({
-  ...JiraIssueKey.fields,
-  /** Null clears the estimate. */
-  storyPoints: Schema.NullOr(
-    Schema.Number.check(
-      Schema.isGreaterThanOrEqualTo(0),
-      Schema.isLessThanOrEqualTo(JIRA_STORY_POINTS_MAX),
-    ),
-  ),
-});
-export type JiraSetStoryPointsInput = typeof JiraSetStoryPointsInput.Type;
