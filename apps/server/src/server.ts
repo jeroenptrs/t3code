@@ -88,8 +88,6 @@ import * as DiffWalkthroughRunService from "./diffWalkthrough/DiffWalkthroughRun
 import * as DiffWalkthroughService from "./diffWalkthrough/DiffWalkthroughService.ts";
 import * as DiffWalkthroughWriter from "./diffWalkthrough/DiffWalkthroughWriter.ts";
 import * as JiraApi from "./jira/JiraApi.ts";
-import * as JiraBreakdownService from "./jira/JiraBreakdownService.ts";
-import * as JiraBreakdownThreads from "./jira/JiraBreakdownThreads.ts";
 import * as JiraBranchLinkService from "./jira/JiraBranchLinkService.ts";
 import * as JiraIssueSyncReactor from "./jira/JiraIssueSyncReactor.ts";
 import * as JiraProposals from "./jira/JiraProposals.ts";
@@ -572,13 +570,6 @@ const layerJiraWorkers = Layer.effectDiscard(
   Layer.provide(layerJiraService),
 );
 
-// Fork-only: breakdown threads the server starts and follows. One instance, so two clients
-// pressing at once start one thread.
-const layerJiraBreakdowns = JiraBreakdownService.layer.pipe(
-  Layer.provide(layerJiraService),
-  Layer.provide(IdAllocator.layer),
-);
-
 // Fork-only Insights. One ingestor for the Scheduler and the WebSocket service, so resetting a
 // project's cursors drops the walk the worker has in progress.
 const layerInsights = InsightsService.layer.pipe(
@@ -821,13 +812,11 @@ const layerOrchestrationV2Runtime = RuntimeLayer.layerProduction.pipe(
       Layer.provide(RuntimeLayer.layerProjectService),
     ),
   ),
-  // Fork-only: provider sessions get the "jira" MCP capability when Jira is configured,
-  // "jira-breakdown" in threads the server started as breakdowns, and a factory thread's role
-  // instructions and skills.
+  // Fork-only: provider sessions get the "jira" MCP capability when Jira is configured, and a
+  // factory thread's role instructions and skills.
   Layer.provide(
     Layer.mergeAll(
       JiraIdentities.layer,
-      JiraBreakdownThreads.layer,
       FactorySkills.layer.pipe(
         Layer.provideMerge(
           FactoryThreads.layer.pipe(
@@ -1187,8 +1176,7 @@ const layerMakeRoutes = Layer.mergeAll(
     // One instance for both transports, so a walkthrough an agent writes over MCP reaches every
     // WebSocket subscriber.
     Layer.provide(layerDiffWalkthroughService),
-    // Started over the WebSocket; shares the Jira services below.
-    Layer.provide(Layer.merge(layerJiraBreakdowns, TriggerTemplateService.layer)),
+    Layer.provide(TriggerTemplateService.layer),
     // The same instance the ingestion worker uses.
     Layer.provide(layerInsights),
     // Factories and their skills, shared by the WebSocket and /mcp.
