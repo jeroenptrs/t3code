@@ -1,4 +1,4 @@
-import type { ThreadJiraIssueLink, JiraIssueInput } from "@t3tools/contracts/jira";
+import type { JiraIssueInput } from "@t3tools/contracts/jira";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -17,7 +17,6 @@ import {
   jiraIssueUrl,
   parseJiraIssueInput,
   resolveJiraCapabilities,
-  visibleThreadJiraIssues,
   createJiraEnvironmentAtoms,
 } from "./jira.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
@@ -97,28 +96,6 @@ describe("jiraIssueUrl", () => {
     expect(jiraIssueUrl({ site: SITE, key: "ABC-1" })).toBe(
       "https://acme.atlassian.net/browse/ABC-1",
     );
-  });
-});
-
-describe("visibleThreadJiraIssues", () => {
-  const link = (key: string, source: ThreadJiraIssueLink["source"]): ThreadJiraIssueLink => ({
-    site: SITE,
-    key,
-    source,
-    linkedAt: "2026-01-01T00:00:00.000Z",
-    snapshot: null,
-  });
-
-  it("hides dismissed branch links and keeps the rest in order", () => {
-    expect(
-      visibleThreadJiraIssues([
-        link("ABC-1", "branch"),
-        link("ABC-2", "branch-dismissed"),
-        link("ABC-3", "manual"),
-        link("ABC-4", "agent"),
-      ]).map((entry) => entry.key),
-    ).toEqual(["ABC-1", "ABC-3", "ABC-4"]);
-    expect(visibleThreadJiraIssues(undefined)).toEqual([]);
   });
 });
 
