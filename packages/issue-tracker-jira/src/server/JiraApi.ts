@@ -149,22 +149,31 @@ export function siteOrigin(site: string): string | null {
     : url.origin;
 }
 
+// Fork: a credential that carries a cloud id is sent through Atlassian's API gateway.
+const gateway = (credential: IssueTrackerCredential) => {
+  const cloudId = credential.fields["cloudId"]?.trim();
+  return cloudId ? `https://api.atlassian.com/ex/jira/${encodeURIComponent(cloudId)}` : null;
+};
+
 const toSite = (operation: string, credential: IssueTrackerCredential) => {
   const origin = siteOrigin(credential.fields["site"] ?? "");
   const email = credential.fields["email"]?.trim() ?? "";
-  // Fork: a cloud id goes through Atlassian's gateway, where a scoped token needs no email.
-  const cloudId = credential.fields["cloudId"]?.trim() ?? "";
   if (origin === null) {
     return Effect.fail(
       fail(operation, "unauthenticated", "Enter the Jira site as yourteam.atlassian.net."),
     );
   }
-  if (email.length === 0 && cloudId.length === 0) {
+  // Fork: through Atlassian's gateway, a scoped token needs no email.
+  if (email.length === 0 && gateway(credential) === null) {
     return Effect.fail(fail(operation, "unauthenticated", "Enter the Jira account's email."));
   }
-  // Fork: issue URLs still name the site.
-  const api = cloudId ? `https://api.atlassian.com/ex/jira/${encodeURIComponent(cloudId)}` : origin;
-  return Effect.succeed<JiraSite>({ origin, email, token: credential.token, api });
+  return Effect.succeed<JiraSite>({
+    origin,
+    email,
+    token: credential.token,
+    // Fork: issue URLs still name the site.
+    api: gateway(credential) ?? origin,
+  });
 };
 
 function retryAt(value: string | undefined, now: number): number | undefined {
