@@ -14,9 +14,8 @@ linked thread. Everything else is read-only. See
 ## What you can do
 
 - Browse issues on the Issues page, using a Jira saved filter as the view.
-- Open an issue to see its summary, status, assignee, sprint, story points,
-  description, and comments. The detail also lists the pull requests and threads
-  that mention the issue.
+- Open an issue to see its summary, status, assignee, description, and comments.
+  The detail also lists the pull requests and threads that mention the issue.
 - Link an issue to a thread.
 - Start a new thread from an issue.
 - [Start a thread automatically](#start-a-thread-from-jira) when a linked issue
@@ -83,10 +82,9 @@ We recommend an Atlassian service account with a scoped API token. For reading, 
 it the `read:jira-work` and `read:jira-user` scopes. Add `write:jira-work` if you want
 T3 Code to put [thread links](#link-back-to-the-thread) on issues.
 
-Scoped tokens cannot use Jira's Agile API, which covers boards and sprint endpoints.
-They also cannot use the Development panel, Automation, or Dashboards. T3 Code does
-not need any of these. It reads sprints from the sprint field on issues and from
-Jira's search suggestions, and you can build sprint views as saved filters.
+Scoped tokens cannot use Jira's Agile API, which covers boards and sprints. They also
+cannot use the Development panel, Automation, or Dashboards. T3 Code does not need any
+of these.
 
 A classic token is a personal API token paired with the account's email. It reads as
 that person, so it sees everything that person can see.
@@ -142,10 +140,10 @@ Jira changes the view. To mirror a board, use the board's filter.
 
 Issues are grouped by status category, which is To Do, In Progress, or Done. Status
 names differ between projects, so the category is the only grouping that works
-across them. You can narrow the list by assignee, priority, issue type, status, and
-sprint, and clear the filters again. For a one-off query, use ad-hoc JQL.
+across them. You can narrow the list by assignee, priority, issue type, and status,
+and clear the filters again. For a one-off query, use ad-hoc JQL.
 
-Sprint views are saved filters too:
+To list a sprint, save a filter with JQL like this:
 
 ```text
 project = ABC AND sprint in openSprints() ORDER BY Rank
@@ -246,8 +244,7 @@ the change as theirs. Add yours in Settings → Account before approving. T3 Cod
 makes an approved change with a shared account. If an approval fails partway, for
 example after creating some of the issues, approving again writes only what is
 missing. An approval cut short by a server restart shows as failed, and the same
-applies. Story points and sprint are set right after an issue is created, so they
-work even when the project's create screen leaves them out. A transition is checked
+applies. A transition is checked
 again when you approve, and is refused if the issue no longer offers it.
 
 An agent that should change Jira as itself uses the `jtk` CLI with its own

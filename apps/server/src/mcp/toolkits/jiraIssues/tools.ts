@@ -327,10 +327,6 @@ const IssueDraftInput = Schema.Struct({
     description: "Epic or parent issue key; Jira requires one for a sub-task.",
   }),
   labels: Schema.optional(JiraIssueDraft.fields.labels),
-  storyPoints: Schema.optional(JiraIssueDraft.fields.storyPoints),
-  sprintId: Schema.optional(JiraIssueDraft.fields.sprintId).annotate({
-    description: "Numeric sprint id.",
-  }),
   assigneeAccountId: Schema.optional(JiraIssueDraft.fields.assigneeAccountId).annotate({
     description: "Jira account id of the assignee.",
   }),
