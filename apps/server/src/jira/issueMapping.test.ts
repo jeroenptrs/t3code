@@ -118,7 +118,6 @@ describe("markdownToJiraAdf", () => {
     ]);
   });
 
-
   it("keeps a link Jira cannot open as text, so the whole write is not refused", () => {
     expect(
       markdownToJiraAdf("See [readme](./README.md) and **[docs](https://example.com/d)**.").content,

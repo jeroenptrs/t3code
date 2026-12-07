@@ -313,9 +313,10 @@ describe("Jira proposal tool presentation", () => {
   });
 
   it("counts the drafts a proposal carries", () => {
-    expect(
-      resolveWorkEntryToolPresentation(proposal("propose_issues", drafts(3))),
-    ).toMatchObject({ displayName: "Proposed 3 Jira issues", icon: "jira" });
+    expect(resolveWorkEntryToolPresentation(proposal("propose_issues", drafts(3)))).toMatchObject({
+      displayName: "Proposed 3 Jira issues",
+      icon: "jira",
+    });
     expect(
       resolveWorkEntryToolPresentation(proposal("propose_issues", drafts(1)))?.displayName,
     ).toBe("Proposed a Jira issue");
@@ -371,18 +372,19 @@ describe("Jira watch tool presentation", () => {
   });
 
   it("names the issue and the jira icon", () => {
-    expect(
-      resolveWorkEntryToolPresentation(watchCall("watch_issue", "completed")),
-    ).toMatchObject({ displayName: "Watched ABC-1", icon: "jira" });
-    expect(
-      resolveWorkEntryToolPresentation(watchCall("unwatch_issue", "completed")),
-    ).toMatchObject({ displayName: "Stopped watching ABC-1", icon: "jira" });
+    expect(resolveWorkEntryToolPresentation(watchCall("watch_issue", "completed"))).toMatchObject({
+      displayName: "Watched ABC-1",
+      icon: "jira",
+    });
+    expect(resolveWorkEntryToolPresentation(watchCall("unwatch_issue", "completed"))).toMatchObject(
+      { displayName: "Stopped watching ABC-1", icon: "jira" },
+    );
     expect(
       resolveWorkEntryToolPresentation(watchCall("watch_issue", "inProgress"))?.displayName,
     ).toBe("Watching ABC-1");
-    expect(
-      resolveWorkEntryToolPresentation(watchCall("watch_issue", "failed"))?.displayName,
-    ).toBe("Failed to watch ABC-1");
+    expect(resolveWorkEntryToolPresentation(watchCall("watch_issue", "failed"))?.displayName).toBe(
+      "Failed to watch ABC-1",
+    );
     expect(
       resolveWorkEntryToolPresentation(watchCall("watch_issue", "completed", {}))?.displayName,
     ).toBe("Watched a Jira issue");
