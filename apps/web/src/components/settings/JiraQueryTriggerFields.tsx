@@ -1,10 +1,23 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, JiraFilterView } from "@t3tools/contracts";
+import { ChevronDownIcon, CodeIcon, FilterIcon, SearchIcon, StarIcon } from "lucide-react";
 import { useState } from "react";
 
-import { useJiraCapabilities } from "~/state/jira";
-import { JiraViewPicker } from "../jira/JiraIssueListControls";
+import { jiraEnvironment, useJiraCapabilities } from "~/state/jira";
+import { useDebouncedValue } from "~/state/queries";
+import { useEnvironmentQuery } from "~/state/query";
+import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Label } from "../ui/label";
+import {
+  Menu,
+  MenuItem,
+  MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "../ui/menu";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Textarea } from "../ui/textarea";
 import { Field } from "./scheduledTaskFields";
@@ -15,9 +28,117 @@ type JiraQueryDraft = Pick<
   "jiraSite" | "jiraQueryKind" | "jql" | "jiraFilterId" | "jiraPollMinutes"
 >;
 
+/** Long enough that typing a name is one request, short enough to feel answered. */
+const FILTER_SEARCH_DEBOUNCE_MS = 250;
+
 /**
- * The site, query, and interval of a Jira query trigger. Saved filters are listed as the Jira
- * views read them, so the picker shows only for the reader's site; elsewhere JQL is the way.
+ * Picks one of the reader's Jira saved filters, starred first, or any filter found by name.
+ * Filters are only listed while the picker is open. JQL sits at the bottom.
+ */
+function JiraFilterPicker({
+  environmentId,
+  label,
+  selectedFilterId,
+  onSelectFilter,
+  onUseJql,
+}: {
+  environmentId: EnvironmentId;
+  label: string;
+  selectedFilterId: string | null;
+  onSelectFilter: (filterId: string, filter: JiraFilterView | undefined) => void;
+  onUseJql: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const sentQuery = useDebouncedValue(query.trim().slice(0, 200), FILTER_SEARCH_DEBOUNCE_MS);
+  const filtersQuery = useEnvironmentQuery(
+    open
+      ? jiraEnvironment.filters({
+          environmentId,
+          input: sentQuery.length > 0 ? { query: sentQuery } : {},
+        })
+      : null,
+  );
+  const filters = (filtersQuery.data?.filters ?? []).toSorted(
+    (left, right) =>
+      Number(right.favourite) - Number(left.favourite) ||
+      left.name.localeCompare(right.name, undefined, { sensitivity: "base" }),
+  );
+  return (
+    <Menu open={open} onOpenChange={setOpen}>
+      <MenuTrigger render={<Button variant="outline" />} aria-label={`Query: ${label}`}>
+        <FilterIcon aria-hidden />
+        <span className="max-w-64 truncate">{label}</span>
+        <ChevronDownIcon aria-hidden className="size-3 text-muted-foreground/70" />
+      </MenuTrigger>
+      <MenuPopup align="start" side="bottom">
+        <div className="p-1 pb-2">
+          <InputGroup>
+            <InputGroupAddon>
+              <SearchIcon aria-hidden />
+            </InputGroupAddon>
+            <InputGroupInput
+              autoFocus
+              size="compact"
+              value={query}
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowDown" && event.key !== "Escape") event.stopPropagation();
+              }}
+              placeholder="Search Jira filters"
+              aria-label="Search Jira filters"
+            />
+          </InputGroup>
+        </div>
+        {filters.length > 0 ? (
+          <MenuRadioGroup
+            value={selectedFilterId ?? ""}
+            onValueChange={(next) => {
+              if (typeof next === "string" && next.length > 0) {
+                onSelectFilter(
+                  next,
+                  filters.find((filter) => filter.id === next),
+                );
+              }
+            }}
+          >
+            {filters.map((filter) => (
+              <MenuRadioItem key={filter.id} value={filter.id}>
+                <span className="flex min-w-0 items-center gap-2">
+                  {filter.favourite ? (
+                    <StarIcon aria-label="Starred" className="size-3.5" />
+                  ) : (
+                    <FilterIcon aria-hidden className="size-3.5" />
+                  )}
+                  <span className="min-w-0 max-w-72 truncate">{filter.name}</span>
+                </span>
+              </MenuRadioItem>
+            ))}
+          </MenuRadioGroup>
+        ) : (
+          <MenuItem disabled>
+            {filtersQuery.data === null && filtersQuery.error === null
+              ? "Loading filters…"
+              : filtersQuery.data === null
+                ? (filtersQuery.error ?? "Could not list filters.")
+                : sentQuery.length > 0
+                  ? "No filters match"
+                  : "Search for a filter by name"}
+          </MenuItem>
+        )}
+        <MenuSeparator />
+        <MenuItem onClick={onUseJql}>
+          <CodeIcon aria-hidden />
+          Use JQL…
+        </MenuItem>
+      </MenuPopup>
+    </Menu>
+  );
+}
+
+/**
+ * The site, query, and interval of a Jira query trigger. Saved filters are listed as the reader
+ * identity sees them, so the picker shows only for the reader's site; elsewhere JQL is the way.
  */
 export function JiraQueryTriggerFields({
   environmentId,
@@ -62,7 +183,7 @@ export function JiraQueryTriggerFields({
       {usesFilter || offersFilters ? (
         <div className="flex flex-wrap items-center gap-2">
           <Label>Query</Label>
-          <JiraViewPicker
+          <JiraFilterPicker
             environmentId={environmentId}
             label={
               usesFilter
