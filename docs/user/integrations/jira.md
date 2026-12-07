@@ -29,8 +29,6 @@ is a link on the Jira issue back to a linked thread. Everything else is read-onl
   offers only the statuses Jira currently allows for the issue.
 - [Plan a sprint](#plan-a-sprint). See a project's velocity, its sprints, and its
   backlog, move issues between them, and set story points.
-- [Break an issue into work packages](#break-an-issue-into-work-packages) with an
-  agent, then approve the child issues it proposes.
 - Let an agent [watch a linked issue](#watch-linked-issues) and pick up where it
   left off when the issue changes.
 
@@ -114,7 +112,7 @@ as you, so you see what your own Jira account can see, and changes you approve a
 made as you. So are the comments and moves you make from an issue's detail and the
 sprint moves and story point edits you make while you plan. Everyone without a token
 still reads as the reader identity and cannot approve changes, comment, move or
-estimate issues, or break an issue down.
+estimate issues.
 
 Agents never receive your token. Background work, such as linking branches,
 refreshing linked issues, watching issues, and writing thread links, always uses the
@@ -294,42 +292,6 @@ An agent that should change Jira as itself uses the `jtk` CLI with its own
 credentials. Set `JIRA_*` environment variables on the provider instance's
 environment in provider settings. Those credentials are separate from the ones
 above, so the agent's write access does not depend on the reader identity.
-
-## Break an issue into work packages
-
-An agent can split a Jira issue into child issues for you. It reads the issue with
-its description and comments, the parent issue, the project's issue types, its open
-sprints and velocity, and the repository. It then proposes the child issues as a
-proposal card in a new thread. You edit the proposal and approve it. Jira creates the
-issues with your own account, and they link to the thread. Nothing is created until
-you approve, and a breakdown is never approved automatically.
-
-To start, choose **Break down** in the issue's panel, use the row menu on the Issues
-page, or run **Break down** from the command palette. Next to a thread, the breakdown
-uses that thread's project. Elsewhere you pick the project. The project needs a
-default model.
-
-You need your [personal Jira token](#use-your-own-jira-token) before you start,
-because only you can approve what the agent proposes.
-
-The agent works in its own worktree, on a branch named after the issue, so it never
-edits your checkout. A project that is not a Git repository is the exception. There
-the agent works in the project folder. After it proposes the packages, you can keep
-talking in the thread, for example to ask it to implement one of them.
-
-Pressing **Break down** again while a breakdown of the same issue runs in the same
-project opens the running thread instead of starting another.
-
-The agent aims for packages that match these rules:
-
-- Each package is independently mergeable.
-- Each package has a story point estimate that fits the project's velocity.
-- Each name starts with the parent's key, as in `ABC-12: Add the export endpoint`.
-- Each description has a short reason and acceptance criteria in a checklist.
-- Each package can name a suggested sprint.
-
-If the agent finds no sensible breakdown, it proposes nothing and the thread says why.
-Approval works as it does for any other [proposal](#agents-that-write-to-jira).
 
 ## Start a thread from Jira
 
