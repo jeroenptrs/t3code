@@ -35,7 +35,6 @@ import {
 } from "../reopenClosedView";
 import {
   ISSUES_PANEL_REF,
-  JIRA_ISSUES_PANEL_REF,
   PULL_REQUESTS_PANEL_REF,
   selectActiveRightPanel,
   selectSelectedRightPanelSurface,
@@ -119,10 +118,6 @@ type OwnerFamilies = ReadonlyMap<string, OrchestrationV2ThreadFamily | null>;
 const familyRow = (families: OwnerFamilies, ref: ScopedThreadRef) =>
   families.get(scopedThreadKey(ref))?.threads.find((row) => row.id === ref.threadId) ?? null;
 
-/** Fork-only. Tabs closed on the `/jira` page reopen there. */
-const isGlobalJiraIssues = (ref: ScopedThreadRef) =>
-  scopedThreadKey(ref) === scopedThreadKey(JIRA_ISSUES_PANEL_REF);
-
 export function ReopenClosedViewShortcut() {
   const gt = useGT();
   const navigate = useNavigate();
@@ -185,7 +180,7 @@ export function ReopenClosedViewShortcut() {
           panel,
         };
       }
-      if (isGlobalPullRequests(ref) || isGlobalIssues(ref) || isGlobalJiraIssues(ref)) {
+      if (isGlobalPullRequests(ref) || isGlobalIssues(ref)) {
         return {
           environmentKnown: true,
           catalogReady: true,
@@ -262,15 +257,11 @@ export function ReopenClosedViewShortcut() {
     const ref = restore.threadRef;
     const globalPullRequests = isGlobalPullRequests(ref);
     const globalIssues = isGlobalIssues(ref);
-    const globalJiraIssues = isGlobalJiraIssues(ref);
     const workflowRun =
       restore.kind === "panel-tab" && restore.surface.kind === "workflow-run"
         ? restore.surface
         : null;
-    const thread =
-      globalPullRequests || globalIssues || globalJiraIssues || workflowRun
-        ? null
-        : readThreadShell(ref);
+    const thread = globalPullRequests || globalIssues || workflowRun ? null : readThreadShell(ref);
     if (!workflowRun) {
       const owner = thread ?? drafts.getDraftThreadByRef(ref) ?? familyRow(ownerFamilies, ref);
       const project = owner
@@ -309,8 +300,6 @@ export function ReopenClosedViewShortcut() {
             to: "/issues",
             search: issuesSearchForRestore(readIssueListPreferences(), selected),
           });
-    } else if (globalJiraIssues) {
-      destination = linkOptions({ to: "/jira" });
     } else {
       const draftId = thread === null ? drafts.getDraftIdByRef(ref) : null;
       destination =
