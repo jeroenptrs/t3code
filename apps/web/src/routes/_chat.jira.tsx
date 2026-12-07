@@ -65,10 +65,6 @@ import { jiraEnvironment, jiraFailureReason } from "../state/jira";
 import { useEnvironmentQuery } from "../state/query";
 import { JiraIssuesPageShell } from "../components/jira/JiraIssuesPageShell";
 import { sharedJiraProjectKey } from "../components/jira/jiraPlanning.logic";
-import { jiraIssueThreadProjects } from "../components/jira/jiraBreakdown.logic";
-import { jiraIssueWriteAccess } from "../components/jira/jiraIssueWrite.logic";
-import { useBreakDownJiraIssue } from "../components/jira/useBreakDownJiraIssue";
-import { useAtomValue } from "@effect/atom-react";
 
 export const Route = createFileRoute("/_chat/jira")({
   component: JiraIssuesRouteView,
@@ -166,14 +162,14 @@ function JiraIssuesList({
     done: true,
   });
 
-  const canBreakDown = useAtomValue(jiraEnvironment.startBreakdown.permissionAtom(environmentId));
-  const projects = jiraIssueThreadProjects(useProjects(), environmentId);
+  const allProjects = useProjects();
+  // The thread runs where the reader is configured, so its branch detector can link the issue.
+  const projects = allProjects
+    .filter((project) => project.environmentId === environmentId)
+    .toSorted((left, right) => left.title.localeCompare(right.title));
   const { start: startThreadFromIssue, startingKey } = useStartThreadFromJiraIssue(environmentId);
   const onStartThread = (issue: JiraIssueSummary, project: EnvironmentProject) =>
     void startThreadFromIssue(issue, scopeProjectRef(project.environmentId, project.id));
-  const { breakDown, isPending: isBreakingDown } = useBreakDownJiraIssue();
-  const onBreakDown = (issue: JiraIssueSummary, project: EnvironmentProject) =>
-    void breakDown(issue, scopeProjectRef(project.environmentId, project.id));
 
   const changeView = (next: JiraIssuesView) => {
     setChosenView(next);
@@ -462,15 +458,9 @@ function JiraIssuesList({
                         issue={issue}
                         selected={selectedIssueId === jiraIssueSurface(issue).id}
                         projects={projects}
-                        starting={startingKey === issue.key || isBreakingDown(issue)}
-                        breakdown={jiraIssueWriteAccess({
-                          capabilities,
-                          canOperate: canBreakDown,
-                          site: issue.site,
-                        })}
+                        starting={startingKey === issue.key}
                         onSelect={onSelectIssue}
                         onStartThread={onStartThread}
-                        onBreakDown={onBreakDown}
                       />
                     ))}
               </section>
