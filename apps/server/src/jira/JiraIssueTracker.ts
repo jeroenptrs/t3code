@@ -28,7 +28,7 @@ import * as Layer from "effect/Layer";
 
 import { buildIssueListJql } from "./issueListJql.ts";
 import {
-  summaryFields,
+  SUMMARY_FIELDS,
   toComment,
   toDescription,
   toIsoDateTime,
@@ -68,8 +68,7 @@ const viewerPermissions = (personal: boolean): IssueViewerPermissions => ({
   assignees: false,
 });
 
-const NO_CUSTOM_FIELDS = { sprint: null, storyPoints: null };
-const ISSUE_FIELDS = [...summaryFields(NO_CUSTOM_FIELDS), "created", "reporter", "resolutiondate"];
+const ISSUE_FIELDS = [...SUMMARY_FIELDS, "created", "reporter", "resolutiondate"];
 const COMMENTS_PAGE = 50;
 const PROJECTS_PAGE = 100;
 /** A site with more projects than this offers the first ones by key; the rest cannot be bound. */
@@ -122,7 +121,7 @@ export function toTrackerIssueSummary(
   site: string,
   commentCount = 0,
 ): TrackerIssueSummary {
-  const row = toIssueSummary(issue, { site, fieldIds: NO_CUSTOM_FIELDS });
+  const row = toIssueSummary(issue, { site });
   const fields = issue.fields ?? {};
   const createdAt = toIsoDateTime(fields.created) ?? row.updated ?? EPOCH;
   const reporter = toJiraUser(fields.reporter);

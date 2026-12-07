@@ -17,7 +17,6 @@ import {
   type JiraIssueSummary,
   type JiraLinkedPullRequest,
   type JiraLinkedThread,
-  type JiraProjectSprint,
   type JiraSearchInput,
   type JiraSearchResult,
   type JiraTransitionIssueInput,
@@ -36,26 +35,17 @@ import * as JiraIdentities from "./JiraIdentities.ts";
 import * as JiraReadCache from "./JiraReadCache.ts";
 import * as JiraUserCredentials from "./JiraUserCredentials.ts";
 import {
-  resolveFieldIds,
-  summaryFields,
+  SUMMARY_FIELDS,
   toComment,
   toDescription,
   toFilterView,
   toIsoDateTime,
   toIssueSummary,
   toJiraUser,
-  toProjectSprints,
   toTransition,
-  type JiraFieldIds,
 } from "./issueMapping.ts";
 import { listJiraIssueLinkedThreads, listJiraIssuePullRequests } from "./localLinks.ts";
 import { markdownToAdf } from "./markdownToAdf.ts";
-import {
-  mergeProjectSprints,
-  parseSprintSuggestion,
-  sprintNameHasPrefix,
-  sprintSuggestionPrefixes,
-} from "./sprints.ts";
 
 /** Who a UI request is for. */
 export interface JiraRequestOptions {
@@ -89,12 +79,6 @@ const FILTER_SEARCH_LIMIT = 50;
 const POSTED_COMMENT_TTL = Duration.hours(4);
 const POSTED_COMMENT_CAPACITY = 2000;
 const DETAIL_FIELDS = ["description", "reporter", "created"];
-/** Issues read to find a project's open sprints; scoped tokens cannot list sprints directly. */
-const SPRINT_SEARCH_LIMIT = 100;
-/** Reads one sprint lookup makes at most, each leaving out the issues already accounted for. */
-const SPRINT_SEARCH_ROUNDS = 5;
-/** Autocomplete requests per sprints read, each for one name prefix. */
-const SPRINT_SUGGESTION_PREFIXES = 3;
 
 const signInRequired = new JiraError({
   reason: "forbidden",
@@ -178,16 +162,11 @@ export class JiraService extends Context.Service<
     readonly pullRequestsForIssue: (
       input: JiraIssueKey,
     ) => Effect.Effect<ReadonlyArray<JiraLinkedPullRequest>, JiraError>;
-    /**
-     * What a proposal card offers when editing a draft in one project: the issue types the
-     * caller may create, and the active and future sprints found on the project's issues.
-     */
+    /** The issue types the caller may create in a project, for editing a proposal's drafts. */
     readonly createMeta: (
       input: JiraCreateMetaInput,
       options?: JiraRequestOptions,
     ) => Effect.Effect<JiraCreateMeta, JiraError>;
-    /** The site's sprint and story point field ids as `identity` sees them. */
-    readonly fieldIds: (identity: JiraServerIdentity) => Effect.Effect<JiraFieldIds, JiraError>;
     /**
      * Posts a comment as the caller's personal token for the issue's site, never a service
      * identity. Their next issue read asks Jira again.
@@ -268,13 +247,6 @@ const make = Effect.gen(function* () {
   const cacheKey = (identity: JiraServerIdentity, ...parts: ReadonlyArray<unknown>) =>
     JSON.stringify([identity.name, ...parts]);
 
-  const fieldIds = (identity: JiraServerIdentity): Effect.Effect<JiraFieldIds, JiraError> =>
-    cache.get(
-      "fields",
-      cacheKey(identity),
-      api.getFields(identity).pipe(Effect.map(resolveFieldIds)),
-    );
-
   const myself = (identity: JiraServerIdentity) =>
     cache.get("myself", cacheKey(identity), api.myself(identity));
 
@@ -354,16 +326,14 @@ const make = Effect.gen(function* () {
     cache.get(
       "search",
       cacheKey(identity, request.jql, request.maxResults, request.nextPageToken ?? null),
-      Effect.gen(function* () {
-        const ids = yield* fieldIds(identity);
-        const page = yield* api.searchJql(identity, { ...request, fields: summaryFields(ids) });
-        return {
+      api.searchJql(identity, { ...request, fields: SUMMARY_FIELDS }).pipe(
+        Effect.map((page) => ({
           issues: (page.issues ?? []).map((issue) =>
-            toIssueSummary(issue, { site: identity.site, fieldIds: ids }),
+            toIssueSummary(issue, { site: identity.site }),
           ),
           nextPageToken: page.nextPageToken ?? null,
-        };
-      }),
+        })),
+      ),
       { refresh },
     );
 
@@ -506,11 +476,10 @@ const make = Effect.gen(function* () {
           "issue",
           cacheKey(identity, input.key),
           Effect.gen(function* () {
-            const ids = yield* fieldIds(identity);
             const [raw, comments, transitions] = yield* Effect.all(
               [
                 api.getIssue(identity, input.key, {
-                  fields: [...summaryFields(ids), ...DETAIL_FIELDS],
+                  fields: [...SUMMARY_FIELDS, ...DETAIL_FIELDS],
                 }),
                 api.getComments(identity, input.key, {
                   maxResults: COMMENT_LIMIT,
@@ -526,7 +495,7 @@ const make = Effect.gen(function* () {
               return mapped === null ? [] : [mapped];
             });
             return {
-              ...toIssueSummary(raw, { site: identity.site, fieldIds: ids }),
+              ...toIssueSummary(raw, { site: identity.site }),
               reporter: toJiraUser(fields.reporter),
               created: toIsoDateTime(fields.created),
               description: toDescription(raw),
@@ -554,7 +523,6 @@ const make = Effect.gen(function* () {
     const valid = [...new Set(keys.filter((key) => JIRA_ISSUE_KEY_PATTERN.test(key)))].toSorted();
     if (valid.length === 0) return [];
     const identity = yield* identities.forSite(site);
-    const ids = yield* fieldIds(identity);
     const chunks = yield* Effect.forEach(
       chunk(valid, BULK_FETCH_CHUNK),
       (batch) =>
@@ -562,12 +530,10 @@ const make = Effect.gen(function* () {
           "search",
           cacheKey(identity, "keys", batch),
           api
-            .bulkFetch(identity, { keys: batch, fields: summaryFields(ids) })
+            .bulkFetch(identity, { keys: batch, fields: SUMMARY_FIELDS })
             .pipe(
               Effect.map((issues) =>
-                issues.map((issue) =>
-                  toIssueSummary(issue, { site: identity.site, fieldIds: ids }),
-                ),
+                issues.map((issue) => toIssueSummary(issue, { site: identity.site })),
               ),
             ),
         ),
@@ -603,152 +569,26 @@ const make = Effect.gen(function* () {
     return { comments, ownAccountIds, ownCommentIds };
   });
 
-  /**
-   * Every sprint the sprint field lists on the issues `jqlFor` finds, closed ones included. A
-   * read that comes back full asks again with the JQL `jqlFor` builds from what was found, which
-   * leaves out the issues already accounted for, so each round finds new sprints or stops.
-   * `jqlFor` returns null when nothing is left to look for.
-   */
-  const sprintsOnIssues = Effect.fn("JiraService.sprintsOnIssues")(function* (
-    identity: JiraServerIdentity,
-    sprintField: string,
-    jqlFor: (found: ReadonlyArray<JiraProjectSprint>) => string | null,
-  ) {
-    const found = new Map<number, JiraProjectSprint>();
-    for (let round = 0; round < SPRINT_SEARCH_ROUNDS; round++) {
-      const jql = jqlFor([...found.values()]);
-      if (jql === null) break;
-      const page = yield* api.searchJql(identity, {
-        jql,
-        fields: [sprintField],
-        maxResults: SPRINT_SEARCH_LIMIT,
-      });
-      const issues = page.issues ?? [];
-      const before = found.size;
-      for (const issue of issues) {
-        for (const sprint of toProjectSprints(issue.fields?.[sprintField])) {
-          if (!found.has(sprint.id)) found.set(sprint.id, sprint);
-        }
-      }
-      if (issues.length < SPRINT_SEARCH_LIMIT || found.size === before) break;
-    }
-    return [...found.values()];
-  });
-
-  /**
-   * Autocomplete only makes the list more complete, so a failure other than a rejected token
-   * falls back to the sprints the project's issues name.
-   */
-  const autocompleteOr =
-    <B>(fallback: B) =>
-    <A>(effect: Effect.Effect<A, JiraError>): Effect.Effect<A | B, JiraError> =>
-      effect.pipe(
-        Effect.catchTags({
-          JiraError: (error) =>
-            error.reason === "unauthorized"
-              ? Effect.fail(error)
-              : Effect.logWarning("Could not complete a Jira project's sprints from autocomplete", {
-                  reason: error.reason,
-                }).pipe(Effect.as(fallback)),
-        }),
-      );
-
-  const suggestedSprints = (identity: JiraServerIdentity, prefix: string) =>
-    api.sprintSuggestions(identity, prefix).pipe(
-      Effect.map((suggestions) =>
-        suggestions.flatMap((suggestion) => {
-          const sprint = parseSprintSuggestion(suggestion);
-          return sprint !== null && sprintNameHasPrefix(sprint.name, prefix) ? [sprint] : [];
-        }),
-      ),
-      autocompleteOr([]),
-    );
-
-  const readProjectSprints = Effect.fn("JiraService.readProjectSprints")(function* (
-    identity: JiraServerIdentity,
-    projectKey: string,
-  ) {
-    const sprintField = (yield* fieldIds(identity)).sprint;
-    if (sprintField === null) return [];
-    const openJql = `project = "${projectKey}" AND (sprint in openSprints() OR sprint in futureSprints())`;
-    const [fromIssues, byProjectKey] = yield* Effect.all(
-      [
-        // An issue is in one open sprint at most, so leaving out the open sprints already found
-        // leaves only issues in ones not found yet. Closed sprints stay in: carried-over issues
-        // list them beside their open one.
-        sprintsOnIssues(identity, sprintField, (found) => {
-          const open = found.filter((sprint) => sprint.state !== "closed");
-          return open.length === 0
-            ? openJql
-            : `${openJql} AND sprint not in (${open.map((sprint) => sprint.id).join(", ")})`;
-        }),
-        suggestedSprints(identity, projectKey),
-      ],
-      { concurrency: "unbounded" },
-    );
-    const prefixes = sprintSuggestionPrefixes(
-      projectKey,
-      mergeProjectSprints(fromIssues, []),
-      SPRINT_SUGGESTION_PREFIXES,
-    ).filter((prefix) => prefix !== projectKey);
-    const byName = yield* Effect.forEach(prefixes, (prefix) => suggestedSprints(identity, prefix), {
-      concurrency: "unbounded",
-    });
-    const suggested = [...byProjectKey, ...byName.flat()];
-    const known = new Set(fromIssues.map((sprint) => sprint.id));
-    const unknownIds = [
-      ...new Set(suggested.map((sprint) => sprint.id).filter((id) => !known.has(id))),
-    ];
-    if (unknownIds.length === 0) return mergeProjectSprints(fromIssues, suggested);
-    // Autocomplete lists closed sprints and other teams' sprints too, and says neither. A
-    // sprint any issue is in is one of those: an open sprint this project uses was already
-    // found on its issues. Only empty sprints are kept, and without the answer none are.
-    return yield* sprintsOnIssues(identity, sprintField, (found) => {
-      const seen = new Set(found.map((sprint) => sprint.id));
-      const remaining = unknownIds.filter((id) => !seen.has(id));
-      return remaining.length === 0 ? null : `sprint in (${remaining.join(", ")})`;
-    }).pipe(
-      Effect.map((revealed) => {
-        const used = new Set(revealed.map((sprint) => sprint.id));
-        return mergeProjectSprints(
-          fromIssues,
-          suggested.filter((sprint) => !used.has(sprint.id)),
-        );
-      }),
-      autocompleteOr(mergeProjectSprints(fromIssues, [])),
-    );
-  });
-
-  const projectSprints = (
-    identity: JiraServerIdentity,
-    projectKey: string,
-  ): Effect.Effect<ReadonlyArray<JiraProjectSprint>, JiraError> =>
-    cache.get("sprints", cacheKey(identity, projectKey), readProjectSprints(identity, projectKey));
-
   const createMeta: JiraService["Service"]["createMeta"] = Effect.fn("JiraService.createMeta")(
     function* (input, options) {
       yield* annotateActingUser(options);
       const identity = yield* readIdentity(input.site, options);
-      const [issueTypes, sprints] = yield* Effect.all(
-        [
-          cache.get(
-            "createMeta",
-            cacheKey(identity, input.projectKey),
-            api.createMetaIssueTypes(identity, input.projectKey).pipe(
-              Effect.map((types) =>
-                types.map((type) => ({
-                  id: type.id,
-                  name: type.untranslatedName ?? type.name,
-                  subtask: type.subtask ?? false,
-                })),
-              ),
+      const issueTypes = yield* cache
+        .get(
+          "createMeta",
+          cacheKey(identity, input.projectKey),
+          api.createMetaIssueTypes(identity, input.projectKey).pipe(
+            Effect.map((types) =>
+              types.map((type) => ({
+                id: type.id,
+                name: type.untranslatedName ?? type.name,
+                subtask: type.subtask ?? false,
+              })),
             ),
           ),
-          projectSprints(identity, input.projectKey),
-        ],
-        { concurrency: "unbounded" },
-      ).pipe(asIdentity(identity));
-      return { issueTypes, sprints };
+        )
+        .pipe(asIdentity(identity));
+      return { issueTypes };
     },
   );
 
@@ -815,7 +655,6 @@ const make = Effect.gen(function* () {
     linkedThreads,
     pullRequestsForIssue,
     createMeta,
-    fieldIds,
     addComment,
     transitionIssue,
   });
