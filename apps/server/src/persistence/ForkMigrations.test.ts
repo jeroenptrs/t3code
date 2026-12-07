@@ -72,24 +72,16 @@ const assertDiffWalkthroughSchema = Effect.gen(function* () {
   );
 });
 
-const assertThreadJiraIssuesSchema = Effect.gen(function* () {
+const assertRetiredJiraTablesDropped = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const columns = yield* sql<{ readonly name: string; readonly pk: number }>`
-    PRAGMA table_info(fork_projection_thread_jira_issues)
+  const retired = yield* sql<{ readonly name: string }>`
+    SELECT name FROM sqlite_master
+    WHERE name IN (
+      'fork_projection_thread_jira_issues', 'idx_fork_projection_thread_jira_issues_issue',
+      'fork_jira_breakdowns', 'idx_fork_jira_breakdowns_issue'
+    )
   `;
-  assert.deepStrictEqual(
-    columns.map(({ name, pk }) => [name, pk]),
-    [
-      ["thread_id", 1],
-      ["site", 2],
-      ["issue_key", 3],
-      ["source", 0],
-      ["linked_at", 0],
-      ["linked_by_user_id", 0],
-      ["snapshot_json", 0],
-      ["watch_json", 0],
-    ],
-  );
+  assert.deepStrictEqual(retired, []);
 });
 
 const assertJiraRemoteLinksSchema = Effect.gen(function* () {
@@ -213,7 +205,7 @@ it.effect("server startup records upstream and fork migrations in separate ledge
     yield* assertEntraSchema;
     yield* assertScheduledTaskAuditSchema;
     yield* assertDiffWalkthroughSchema;
-    yield* assertThreadJiraIssuesSchema;
+    yield* assertRetiredJiraTablesDropped;
     yield* assertJiraRemoteLinksSchema;
     yield* assertInsightsSchema;
     yield* assertFactoryThreadsSchema;
@@ -253,12 +245,13 @@ it.effect("adds fork migrations to a database already at upstream's latest", () 
       [26, "FactoryWorkItemWorking"],
       [27, "FactoryForemanResult"],
       [28, "NeutralJiraThreadLinks"],
+      [29, "DropRetiredJiraTables"],
     ]);
     assert.deepStrictEqual(yield* readLedger("effect_sql_migrations"), migrationManifest);
     yield* assertEntraSchema;
     yield* assertScheduledTaskAuditSchema;
     yield* assertDiffWalkthroughSchema;
-    yield* assertThreadJiraIssuesSchema;
+    yield* assertRetiredJiraTablesDropped;
     yield* assertJiraRemoteLinksSchema;
     yield* assertInsightsSchema;
     yield* assertFactoryThreadsSchema;
@@ -692,39 +685,87 @@ it.effect("still runs upstream's next migration after fork migrations were appli
   }).pipe(Effect.provide(memoryDatabase())),
 );
 
-it.effect("moves Jira thread links onto neutral issue links, in projections and events", () =>
+const JIRA_SITE = "acme.atlassian.net";
+
+const insertThread = (threadId: string, payload: unknown) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* runMigrations();
-    yield* runForkMigrations({ toMigrationInclusive: 27 });
-    const site = "acme.atlassian.net";
-    const watch = {
-      startedAt: "2026-11-02T10:00:00.000Z",
-      updatedThrough: "2026-11-02T10:05:00.000Z",
-      statusCategory: "in-progress",
-      assigneeAccountId: null,
-      commentsThrough: "2026-11-02T10:05:00.000Z",
-      wakes: 2,
-    };
-    const snapshot = (summary: string) => ({
-      summary,
-      statusCategory: "todo",
-      syncedAt: "2026-11-02T09:00:00.000Z",
-    });
-    const thread = {
+    yield* sql`
+      INSERT INTO orchestration_v2_projection_threads (
+        thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+        created_at, updated_at, payload_json
+      ) VALUES (
+        ${threadId}, 'project-1', 'Jira thread', 'codex', 'full-access', 'default',
+        '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z', ${JSON.stringify(payload)}
+      )
+    `;
+  });
+
+const insertEvent = (eventId: string, streamId: string, type: string, payload: unknown) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`
+      INSERT INTO orchestration_events (
+        event_id, aggregate_kind, stream_id, stream_version, event_type, occurred_at,
+        actor_kind, payload_json, metadata_json, application_event_version
+      ) VALUES (
+        ${eventId}, 'thread', ${streamId},
+        (SELECT COUNT(*) FROM orchestration_events WHERE stream_id = ${streamId}),
+        ${type}, '2026-11-01T00:00:00.000Z', 'server', ${JSON.stringify(payload)}, '{}', 2
+      )
+    `;
+  });
+
+const readEvent = (eventId: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [event] = yield* sql<{ readonly type: string; readonly payload: string }>`
+      SELECT event_type AS type, payload_json AS payload FROM orchestration_events
+      WHERE event_id = ${eventId}
+    `;
+    return { type: event?.type, payload: JSON.parse(event?.payload ?? "null") };
+  });
+
+const readThreadPayload = (threadId: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [row] = yield* sql<{ readonly payload: string }>`
+      SELECT payload_json AS payload FROM orchestration_v2_projection_threads
+      WHERE thread_id = ${threadId}
+    `;
+    return JSON.parse(row?.payload ?? "null");
+  });
+
+const oldJiraThread = () => {
+  const watch = {
+    startedAt: "2026-11-02T10:00:00.000Z",
+    updatedThrough: "2026-11-02T10:05:00.000Z",
+    statusCategory: "in-progress",
+    assigneeAccountId: null,
+    commentsThrough: "2026-11-02T10:05:00.000Z",
+    wakes: 2,
+  };
+  const snapshot = (summary: string) => ({
+    summary,
+    statusCategory: "todo",
+    syncedAt: "2026-11-02T09:00:00.000Z",
+  });
+  return {
+    watch,
+    thread: {
       id: "thread-jira",
       projectId: "project-1",
       title: "Jira thread",
       jiraIssues: [
         {
-          site,
+          site: JIRA_SITE,
           key: "ABC-1",
           source: "branch-dismissed",
           linkedAt: "2026-11-01T00:00:00.000Z",
           snapshot: snapshot("Dismissed"),
         },
         {
-          site,
+          site: JIRA_SITE,
           key: "ABC-2",
           source: "agent",
           linkedAt: "2026-11-01T00:01:00.000Z",
@@ -733,82 +774,139 @@ it.effect("moves Jira thread links onto neutral issue links, in projections and 
           watch,
         },
         {
-          site,
+          site: JIRA_SITE,
           key: "ABC-3",
           source: "branch",
           linkedAt: "2026-11-01T00:02:00.000Z",
           snapshot: null,
         },
       ],
+    },
+  };
+};
+
+const neutralJiraKey = (key: string) => ({
+  tracker: "jira",
+  host: JIRA_SITE,
+  scope: key.slice(0, key.lastIndexOf("-")),
+  key,
+});
+
+it.effect("moves Jira thread links onto neutral issue links, in projections and events", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* runMigrations();
+    yield* runForkMigrations({ toMigrationInclusive: 27 });
+    const { thread, watch } = oldJiraThread();
+    yield* insertThread("thread-jira", thread);
+    yield* insertEvent("event:jira", "thread-jira", "thread.jira-issues-synced", thread);
+    // Folded already, as by an earlier link: the issue keeps its existing link and watch.
+    const existingLink = {
+      ...neutralJiraKey("ABC-2"),
+      host: "ACME.atlassian.net",
+      projectId: "project-1",
+      url: `https://${JIRA_SITE}/browse/ABC-2`,
+      displayKey: "ABC-2",
+      title: "Linked before",
+      source: "manual",
+      linkedAt: "2026-10-01T00:00:00.000Z",
     };
-    yield* sql`
-      INSERT INTO orchestration_v2_projection_threads (
-        thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
-        created_at, updated_at, payload_json
-      ) VALUES (
-        'thread-jira', 'project-1', 'Jira thread', 'codex', 'full-access', 'default',
-        '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z', ${JSON.stringify(thread)}
-      )
-    `;
-    yield* sql`
-      INSERT INTO orchestration_events (
-        event_id, aggregate_kind, stream_id, stream_version, event_type, occurred_at,
-        actor_kind, payload_json, metadata_json, application_event_version
-      ) VALUES (
-        'event:jira', 'thread', 'thread-jira', 0, 'thread.jira-issues-synced',
-        '2026-11-01T00:00:00.000Z', 'server', ${JSON.stringify(thread)}, '{}', 2
-      )
-    `;
+    const existingWatch = { ...neutralJiraKey("ABC-2"), ...watch, wakes: 0 };
+    yield* insertThread("thread-partial", {
+      ...thread,
+      id: "thread-partial",
+      issues: [existingLink],
+      issueWatches: [existingWatch],
+    });
+    // Not the fork's link list: left as it is, and the migration still succeeds.
+    const malformed = { ...thread, id: "thread-malformed", jiraIssues: [{ key: 1 }] };
+    yield* insertThread("thread-malformed", malformed);
+    const toolInput = { id: "item-1", input: { jiraIssues: [{ site: JIRA_SITE }] } };
+    yield* insertEvent("event:tool", "thread-jira", "turn-item.updated", toolInput);
 
     yield* runForkMigrations({ toMigrationInclusive: 28 });
 
-    const [projection] = yield* sql<{ readonly payload: string }>`
-      SELECT payload_json AS payload FROM orchestration_v2_projection_threads
-    `;
-    const [event] = yield* sql<{ readonly type: string; readonly payload: string }>`
-      SELECT event_type AS type, payload_json AS payload FROM orchestration_events
-      WHERE event_id = 'event:jira'
-    `;
-    const moved = JSON.parse(projection?.payload ?? "null");
-    const neutral = (key: string) => ({ tracker: "jira", host: site, scope: "ABC", key });
+    const moved = yield* readThreadPayload("thread-jira");
     assert.deepStrictEqual(moved, {
       id: "thread-jira",
       projectId: "project-1",
       title: "Jira thread",
       issues: [
         {
-          ...neutral("ABC-2"),
+          ...neutralJiraKey("ABC-2"),
           projectId: "project-1",
-          url: `https://${site}/browse/ABC-2`,
+          url: `https://${JIRA_SITE}/browse/ABC-2`,
           displayKey: "ABC-2",
           title: "Fix login",
           source: "agent",
           linkedAt: "2026-11-01T00:01:00.000Z",
         },
         {
-          ...neutral("ABC-3"),
+          ...neutralJiraKey("ABC-3"),
           projectId: "project-1",
-          url: `https://${site}/browse/ABC-3`,
+          url: `https://${JIRA_SITE}/browse/ABC-3`,
           displayKey: "ABC-3",
           title: "ABC-3",
           source: "manual",
           linkedAt: "2026-11-01T00:02:00.000Z",
         },
       ],
-      issueWatches: [{ ...neutral("ABC-2"), ...watch }],
+      issueWatches: [{ ...neutralJiraKey("ABC-2"), ...watch }],
     });
-    assert.equal(event?.type, "thread.issue-synced");
-    assert.deepStrictEqual(JSON.parse(event?.payload ?? "null"), moved);
+    const event = yield* readEvent("event:jira");
+    assert.equal(event.type, "thread.issue-synced");
+    assert.deepStrictEqual(event.payload, moved);
     for (const link of moved.issues) yield* decodeIssueLink(link);
     yield* decodeIssueWatch(moved.issueWatches[0]);
+
+    const partial = yield* readThreadPayload("thread-partial");
+    assert.deepStrictEqual(partial.issues, [existingLink, moved.issues[1]]);
+    assert.deepStrictEqual(partial.issueWatches, [existingWatch]);
+    assert.deepStrictEqual(yield* readThreadPayload("thread-malformed"), malformed);
+    assert.deepStrictEqual(yield* readEvent("event:tool"), {
+      type: "turn-item.updated",
+      payload: toolInput,
+    });
+
     // The dismissed branch link stays dismissed: every key a link named is recorded.
     const handled = yield* sql<{ readonly key: string }>`
       SELECT issue_key AS key FROM fork_thread_branch_issue_keys
-      WHERE thread_id = 'thread-jira' AND site = ${site} ORDER BY issue_key
+      WHERE thread_id = 'thread-jira' AND site = ${JIRA_SITE} ORDER BY issue_key
     `;
     assert.deepStrictEqual(
       handled.map(({ key }) => key),
       ["ABC-1", "ABC-2", "ABC-3"],
     );
+  }).pipe(Effect.provide(memoryDatabase())),
+);
+
+it.effect("leaves every Jira link as it was when moving them fails part way", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* runMigrations();
+    yield* runForkMigrations({ toMigrationInclusive: 27 });
+    const { thread } = oldJiraThread();
+    yield* insertThread("thread-jira", thread);
+    yield* insertEvent("event:jira", "thread-jira", "thread.jira-issues-synced", thread);
+    // The projection is rewritten first, so this fails the migration after it.
+    yield* sql`
+      CREATE TRIGGER fail_event_rewrite BEFORE UPDATE ON orchestration_events
+      BEGIN SELECT RAISE(ABORT, 'event rewrite failed'); END
+    `;
+
+    const failed = yield* runForkMigrations().pipe(Effect.flip);
+    assert.ok(failed);
+
+    assert.deepStrictEqual(yield* readThreadPayload("thread-jira"), thread);
+    assert.deepStrictEqual(yield* readEvent("event:jira"), {
+      type: "thread.jira-issues-synced",
+      payload: thread,
+    });
+    const created = yield* sql`
+      SELECT name FROM sqlite_master WHERE name = 'fork_thread_branch_issue_keys'
+    `;
+    assert.deepStrictEqual(created, []);
+    const ledger = yield* readLedger(forkMigrationsTable);
+    assert.equal(ledger.at(-1)?.[0], 27);
   }).pipe(Effect.provide(memoryDatabase())),
 );
