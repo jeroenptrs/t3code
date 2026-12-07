@@ -128,9 +128,6 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.diffWalkthroughGenerate]: AuthOrchestrationOperateScope,
   // Approving writes to Jira as the caller; a reader may look at a proposal but not decide it.
   [WS_METHODS.jiraDecideProposal]: AuthOrchestrationOperateScope,
-  // Commenting on or moving an issue writes to Jira as the caller, like approving a proposal.
-  [WS_METHODS.jiraAddComment]: AuthOrchestrationOperateScope,
-  [WS_METHODS.jiraTransitionIssue]: AuthOrchestrationOperateScope,
   // Insights configuration decides whose work is stored, so only administrators change it.
   [WS_METHODS.insightsUpdateSettings]: AuthInsightsWriteScope,
   [WS_METHODS.insightsSetProjectEnabled]: AuthInsightsWriteScope,
