@@ -3,7 +3,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./server/driver": "./src/server/driver.ts"
+    "./server/driver": "./src/server/driver.ts",
+    "./server/adf": {
+      "types": "./src/server/adf.ts",
+      "import": "./src/server/adf.ts"
+    }
   },
   "dependencies": {
     "@t3tools/contracts": "workspace:*",
