@@ -1,10 +1,7 @@
 /**
- * Upstream's Jira tracker as a server with Jira identities serves it. The tracker holds no token:
- * it asks `IssueTrackerHost.credentials` on every request, and `hostLayer` answers there with the
- * signed-in user's personal token when they stored one for the reader's site, else the reader
- * identity. `serve` then makes a read as the reader identity read-only, keeps the fork's site as
- * the tracker's host, and records the comments it posts so Jira watches skip them. A server
- * without Jira identities gets upstream's tracker and its Settings connection unchanged.
+ * Upstream's Jira tracker on a server with Jira identities. The tracker asks
+ * `IssueTrackerHost.credentials` on every request, and `hostLayer` answers with the signed-in
+ * user's personal token, else the reader identity, which `serve` keeps read-only.
  */
 import {
   IssueTrackerKind,
@@ -65,7 +62,7 @@ const toTrackerError = (operation: string) => (error: JiraError) =>
   });
 
 /** An identity as the credential upstream's Jira client signs with. */
-export function toCredential(identity: JiraServerIdentity): IssueTrackerCredential {
+function toCredential(identity: JiraServerIdentity): IssueTrackerCredential {
   return {
     token: Redacted.value(identity.token),
     fields: {
@@ -83,7 +80,7 @@ export function toCredential(identity: JiraServerIdentity): IssueTrackerCredenti
  * reader identity. A user whose stored secret is gone fails rather than reading as the reader.
  */
 const actingIdentity = Effect.fn("JiraServerTracker.actingIdentity")(
-  function* (operation: string) {
+  function* (_operation: string) {
     const identities = yield* JiraIdentities.JiraIdentities;
     const credentials = yield* JiraUserCredentials.JiraUserCredentials;
     const reader = yield* identities.reader;
