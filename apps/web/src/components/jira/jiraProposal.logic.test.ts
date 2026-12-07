@@ -14,8 +14,6 @@ import {
   jiraProposalFingerprint,
   jiraProposalNeedsToken,
   jiraProposalOutcome,
-  jiraSprintIdFromOption,
-  jiraSprintOptions,
   type JiraProposalEdits,
 } from "./jiraProposal.logic";
 
@@ -29,8 +27,6 @@ function draft(summary: string, patch: Partial<JiraIssueDraft> = {}): JiraIssueD
     description: null,
     parentKey: null,
     labels: [],
-    storyPoints: null,
-    sprintId: null,
     assigneeAccountId: null,
     ...patch,
   };
@@ -39,7 +35,7 @@ function draft(summary: string, patch: Partial<JiraIssueDraft> = {}): JiraIssueD
 const createIssues: JiraProposal = {
   kind: "create-issues",
   site: SITE,
-  issues: [draft("First", { storyPoints: 3, sprintId: 7 }), draft("Second"), draft("Third")],
+  issues: [draft("First"), draft("Second"), draft("Third")],
 };
 
 function draftEdits(proposal: JiraProposal) {
@@ -75,16 +71,13 @@ describe("approvedJiraProposal", () => {
     const edited: JiraProposalEdits = {
       kind: "create-issues",
       drafts: [
-        { ...edits.drafts[0]!, summary: "  Renamed ", storyPoints: "", sprintId: null },
-        { ...edits.drafts[2]!, issueType: "Bug", parentKey: " abc-9 ", storyPoints: "1.5" },
+        { ...edits.drafts[0]!, summary: "  Renamed " },
+        { ...edits.drafts[2]!, issueType: "Bug", parentKey: " abc-9 " },
       ],
     };
     expect(approvedJiraProposal(createIssues, edited)).toEqual({
       ...createIssues,
-      issues: [
-        draft("Renamed"),
-        draft("Third", { issueType: "Bug", parentKey: "ABC-9", storyPoints: 1.5 }),
-      ],
+      issues: [draft("Renamed"), draft("Third", { issueType: "Bug", parentKey: "ABC-9" })],
     });
   });
 
@@ -95,7 +88,6 @@ describe("approvedJiraProposal", () => {
       drafts: [{ ...edits.drafts[0]!, ...patch }],
     });
     expect(approvedJiraProposal(createIssues, withDraft({ summary: "  " }))).toBeNull();
-    expect(approvedJiraProposal(createIssues, withDraft({ storyPoints: "-1" }))).toBeNull();
     expect(approvedJiraProposal(createIssues, withDraft({ parentKey: "nope" }))).toBeNull();
     expect(approvedJiraProposal(createIssues, { kind: "create-issues", drafts: [] })).toBeNull();
     expect(jiraDraftEditErrors({ ...edits.drafts[0]!, summary: "", issueType: "" })).toEqual({
@@ -226,16 +218,6 @@ describe("select options", () => {
       { id: "1", name: "Story", subtask: false },
       { id: "2", name: "Bug", subtask: false },
     ],
-    sprints: [
-      {
-        id: 7,
-        name: "Sprint 7",
-        state: "active",
-        startDate: null,
-        endDate: null,
-        completeDate: null,
-      },
-    ],
   };
 
   it("keeps the draft's own issue type when the project lacks it", () => {
@@ -249,20 +231,6 @@ describe("select options", () => {
       "Bug",
     ]);
     expect(jiraIssueTypeOptions(null, "Task")).toEqual([{ value: "Task", label: "Task" }]);
-  });
-
-  it("offers no sprint first and keeps an unknown sprint by id", () => {
-    expect(jiraSprintOptions(meta, 7).map((option) => option.label)).toEqual([
-      "No sprint",
-      "Sprint 7",
-    ]);
-    expect(jiraSprintOptions(meta, 12).map((option) => option.label)).toEqual([
-      "No sprint",
-      "Sprint 12",
-      "Sprint 7",
-    ]);
-    expect(jiraSprintIdFromOption(jiraSprintOptions(meta, null)[0]!.value)).toBeNull();
-    expect(jiraSprintIdFromOption("12")).toBe(12);
   });
 });
 
