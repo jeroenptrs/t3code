@@ -132,7 +132,9 @@ const make = Effect.gen(function* () {
   const linksOf = (title: string, issues: ReadonlyArray<ThreadIssueLink>): Links =>
     new Map(
       issues
-        .filter((link) => link.tracker === JIRA_ISSUE_TRACKER_KIND && configuredSites.has(link.host))
+        .filter(
+          (link) => link.tracker === JIRA_ISSUE_TRACKER_KIND && configuredSites.has(link.host),
+        )
         .map((link) => [
           linkId(link.host, link.key),
           { site: link.host, key: link.key, title: linkTitle(title) },
