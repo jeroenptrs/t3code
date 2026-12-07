@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { visibleLinkedThreads } from "@t3tools/client-runtime/state/threads";
-import { AuthOrchestrationOperateScope, threadLinksIssue } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, threadIssueKeysEqual } from "@t3tools/contracts";
 import type {
   EnvironmentId,
   IssueDetail,
@@ -28,6 +28,7 @@ import { useEnvironmentScope } from "~/state/session";
 import { environmentThreadShells, threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 
+import { JiraIssueWatchToggle } from "../jira/JiraIssueWatchToggle"; // Fork
 import { readableFailure } from "../pullRequest/pullRequestDetail.logic";
 import { ThreadLinkPicker } from "../ThreadLinkPicker";
 import { Button } from "../ui/button";
@@ -77,7 +78,7 @@ export function IssueThreadLinks({
   const [pickerOpen, setPickerOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
-  const linkedHere = thread !== null && thread !== undefined && threadLinksIssue(thread, key);
+  const linkedHere = (thread?.issues ?? []).some((existing) => threadIssueKeysEqual(existing, key));
   const changeLink = async (threadId: ThreadId, remove: boolean) => {
     if (pending) return;
     setPending(true);
@@ -188,6 +189,10 @@ export function IssueThreadLinks({
           )}
         </SharedTooltipTrigger>
       ) : null}
+      {/* Fork: a linked Jira issue can be watched for the thread's agent. */}
+      {thread && linkedHere ? (
+        <JiraIssueWatchToggle environmentId={environmentId} thread={thread} issueKey={key} />
+      ) : null}
       {pickerOpen ? (
         <Dialog open onOpenChange={setPickerOpen}>
           <DialogPopup className="max-w-md" finalFocus={triggerRef} showCloseButton={false}>
@@ -197,7 +202,9 @@ export function IssueThreadLinks({
             <ThreadLinkPicker
               environmentId={environmentId}
               pending={pending}
-              isLinked={(candidate) => threadLinksIssue(candidate, key)}
+              isLinked={(candidate) =>
+                (candidate.issues ?? []).some((existing) => threadIssueKeysEqual(existing, key))
+              }
               onSelect={(threadId) => void changeLink(threadId, false)}
             />
           </DialogPopup>
