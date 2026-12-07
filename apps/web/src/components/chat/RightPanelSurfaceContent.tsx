@@ -33,7 +33,6 @@ import { IssueGlyph } from "../issue/issuePresentation";
 import { getConfiguredPreviewUrls } from "../preview/previewEmptyStateLogic";
 import { pullRequestPanelContext } from "../pullRequest/pullRequestDetail.logic";
 import type { DiffWalkthroughViewHandle } from "../diffs/DiffWalkthroughView";
-import { JiraIssueDetailPanel } from "../jira/JiraIssueDetailPanel";
 import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
 import { isOfficeDocumentSurface, keptDocumentSurfaceIds } from "./rightPanelKeptDocuments.logic";
@@ -443,15 +442,6 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
             props.onOpenInMainView ? () => props.onOpenInMainView?.(surface) : undefined
           }
           onClose={() => onCloseSurface(surface)}
-        />
-      );
-    case "jira-issue":
-      return (
-        <JiraIssueDetailPanel
-          key={surface.id}
-          environmentId={props.environmentId}
-          threadRef={threadRef}
-          issue={surface}
         />
       );
     case "device":
