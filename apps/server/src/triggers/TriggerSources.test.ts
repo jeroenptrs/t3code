@@ -30,8 +30,6 @@ const issue = (overrides: Partial<JiraIssueSummary> = {}): JiraIssueSummary => (
   parentKey: null,
   priority: null,
   assignee: null,
-  sprints: [],
-  storyPoints: null,
   updated: null,
   labels: [],
   ...overrides,

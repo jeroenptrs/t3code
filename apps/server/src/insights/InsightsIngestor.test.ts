@@ -263,8 +263,6 @@ const issueSummary = (
   parentKey: issue.parent,
   priority: null,
   assignee: null,
-  sprints: [],
-  storyPoints: null,
   updated: null,
 });
 

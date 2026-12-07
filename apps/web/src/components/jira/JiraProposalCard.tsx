@@ -50,9 +50,6 @@ import {
   jiraProposalNeedsToken,
   jiraProposalOutcome,
   jiraProposalTitle,
-  jiraSprintIdFromOption,
-  jiraSprintOptions,
-  jiraSprintOptionValue,
   type JiraDraftEdit,
   type JiraProposalEdits,
   type JiraProposalItem,
@@ -526,7 +523,6 @@ function JiraDraftEditor(props: {
   const errors = jiraDraftEditErrors(edit);
   const messages = Object.values(errors);
   const issueTypes = jiraIssueTypeOptions(meta.data, edit.issueType);
-  const sprints = jiraSprintOptions(meta.data, edit.sprintId);
   const details = [
     draft.projectKey,
     draft.labels.length > 0 ? `Labels ${draft.labels.join(", ")}` : null,
@@ -588,39 +584,6 @@ function JiraDraftEditor(props: {
             </SelectPopup>
           </Select>
         )}
-        <Select
-          items={sprints}
-          value={jiraSprintOptionValue(edit.sprintId)}
-          disabled={disabled}
-          onValueChange={(value) => {
-            if (value !== null) props.onChange({ sprintId: jiraSprintIdFromOption(value) });
-          }}
-        >
-          <SelectTrigger size="compact" className="w-40" aria-label="Sprint">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectPopup>
-            {sprints.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
-        <Input
-          size="compact"
-          className="w-20"
-          type="number"
-          min={0}
-          step="any"
-          inputMode="decimal"
-          aria-label="Story points"
-          placeholder="Points"
-          value={edit.storyPoints}
-          disabled={disabled}
-          aria-invalid={errors.storyPoints !== undefined || undefined}
-          onChange={(event) => props.onChange({ storyPoints: event.currentTarget.value })}
-        />
         <Input
           size="compact"
           className="w-28"
