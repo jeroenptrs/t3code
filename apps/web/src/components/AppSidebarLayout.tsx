@@ -203,12 +203,7 @@ function registerWorkspaceFocusCommands(router: AnyRouter): () => void {
 }
 
 // Fork: Insights and the Jira pages leave on Escape like the pull requests page.
-const ESCAPE_TO_LEAVE_PATHS = new Set([
-  "/pull-requests",
-  "/insights",
-  "/issues",
-  "/sprint-planning",
-]);
+const ESCAPE_TO_LEAVE_PATHS = new Set(["/pull-requests", "/insights", "/issues"]);
 
 // Escape leaves the pull requests page when no scope (a selection, a dialog,
 // a drag) claimed it, so it observes after every other scope.
