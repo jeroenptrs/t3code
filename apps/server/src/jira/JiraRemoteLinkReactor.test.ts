@@ -124,9 +124,9 @@ it.effect("links each issue to the thread as the site's service identity, then u
     yield* createThread(one);
     yield* linkIssue(one, "ABC-1", "manual");
     yield* linkIssue(one, "XYZ-1", "agent", OTHER_SITE);
-    // A dismissed branch link is a tombstone, not a link.
+    // An unlinked issue has no remote link.
     yield* createThread(two);
-    yield* linkIssue(two, "ABC-2", "branch");
+    yield* linkIssue(two, "ABC-2", "manual");
     yield* unlinkIssue(two, "ABC-2");
 
     yield* reactor.reconcile;

@@ -70,7 +70,6 @@ import type {
   ProviderThreadId,
   ProviderTurnId,
   RunAttemptId,
-  ThreadJiraIssueLink,
 } from "@t3tools/contracts";
 import {
   IDLE_COMPACTION_TEXT,
@@ -97,8 +96,6 @@ import {
   OrchestrationV2TurnItemJson as OrchestrationV2TurnItemJsonSchema,
   ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   orchestrationV2RunWorkStartedAt,
-  ThreadJiraIssueSnapshot as ThreadJiraIssueSnapshotSchema,
-  ThreadJiraIssueWatch as ThreadJiraIssueWatchSchema,
   RunId,
   MessageId,
   RuntimeRequestId,
@@ -1615,13 +1612,12 @@ export function applyToProjection(
         ...base,
         thread: event.payload,
       };
-    // Reordering, PR refreshes, and Jira syncs preserve the orchestrator's activity timestamp.
+    // Reordering and PR refreshes preserve the orchestrator's activity timestamp.
     case "thread.active-reordered":
     case "thread.tags-updated":
     case "thread.tool-overrides-updated":
     case "thread.pull-request-synced":
     case "thread.issue-synced":
-    case "thread.jira-issues-synced":
       return {
         ...base,
         thread: event.payload,
@@ -1949,10 +1945,6 @@ const encodeThreadUpdatedAt = Schema.encodeEffect(
   OrchestrationV2AppThreadJsonSchema.fields.updatedAt,
 );
 const encodeRunPayload = Schema.encodeEffect(Schema.fromJsonString(OrchestrationV2RunJsonSchema));
-const encodeJiraIssueSnapshot = Schema.encodeEffect(
-  Schema.fromJsonString(ThreadJiraIssueSnapshotSchema),
-);
-const encodeJiraIssueWatch = Schema.encodeEffect(Schema.fromJsonString(ThreadJiraIssueWatchSchema));
 const encodeRestartCancelledBackgroundWork = Schema.encodeEffect(
   Schema.fromJsonString(OrchestrationV2RunJsonSchema.fields.restartCancelledBackgroundWork),
 );
@@ -2577,7 +2569,7 @@ export function threadShellFromProjection(
     activeProviderThreadId: projection.thread.activeProviderThreadId,
     runs,
     pullRequests: projection.thread.pullRequests,
-    jiraIssues: projection.thread.jiraIssues,
+    issueWatches: projection.thread.issueWatches,
   });
   const runningSubagentCount = deriveRunningSubagentCount({
     latestRun,
@@ -2607,9 +2599,9 @@ export function threadShellFromProjection(
       ? {}
       : { branchPullRequest: projection.thread.branchPullRequest }),
     ...(projection.thread.issues === undefined ? {} : { issues: projection.thread.issues }),
-    ...(projection.thread.jiraIssues === undefined
+    ...(projection.thread.issueWatches === undefined
       ? {}
-      : { jiraIssues: projection.thread.jiraIssues }),
+      : { issueWatches: projection.thread.issueWatches }),
     ...(projection.thread.activeOrderKey === undefined
       ? {}
       : { activeOrderKey: projection.thread.activeOrderKey }),
@@ -2924,9 +2916,9 @@ function shellFromState(input: {
       ? {}
       : { branchPullRequest: input.state.thread.branchPullRequest }),
     ...(input.state.thread.issues === undefined ? {} : { issues: input.state.thread.issues }),
-    ...(input.state.thread.jiraIssues === undefined
+    ...(input.state.thread.issueWatches === undefined
       ? {}
-      : { jiraIssues: input.state.thread.jiraIssues }),
+      : { issueWatches: input.state.thread.issueWatches }),
     ...(input.state.thread.activeOrderKey === undefined
       ? {}
       : { activeOrderKey: input.state.thread.activeOrderKey }),
@@ -3256,42 +3248,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       { readonly sequence: number; readonly index: TimelineIndex }
     >();
 
-    /**
-     * Fork-only. Mirrors a thread's Jira links into `fork_projection_thread_jira_issues`, the
-     * reverse lookup from an issue to its threads. Tombstones are stored; readers filter them.
-     */
-    const replaceForkThreadJiraIssues = (
-      threadId: ThreadId,
-      links: ReadonlyArray<ThreadJiraIssueLink>,
-    ) =>
-      Effect.gen(function* () {
-        yield* sql`DELETE FROM fork_projection_thread_jira_issues WHERE thread_id = ${threadId}`;
-        for (const link of links) {
-          yield* sql`
-            INSERT OR REPLACE INTO fork_projection_thread_jira_issues (
-              thread_id,
-              site,
-              issue_key,
-              source,
-              linked_at,
-              linked_by_user_id,
-              snapshot_json,
-              watch_json
-            )
-            VALUES (
-              ${threadId},
-              ${link.site},
-              ${link.key},
-              ${link.source},
-              ${link.linkedAt},
-              ${link.linkedByUserId ?? null},
-              ${link.snapshot === null ? null : yield* encodeJiraIssueSnapshot(link.snapshot)},
-              ${link.watch === undefined ? null : yield* encodeJiraIssueWatch(link.watch)}
-            )
-          `;
-        }
-      });
-
     // A read must see every preceding event, including any writes still queued for this worker.
     const readProjectionRow = Effect.fnUntraced(function* (
       writes: Array<Statement.Statement<unknown>>,
@@ -3386,7 +3342,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             case "thread.metadata-updated":
             case "thread.pull-request-synced":
             case "thread.issue-synced":
-            case "thread.jira-issues-synced":
             case "thread.runtime-mode-updated":
             case "thread.interaction-mode-updated":
             case "thread.model-selection-updated":
@@ -3490,24 +3445,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                   )
                   WHERE thread_id = ${event.threadId} AND fork_run_ids_json IS NULL
                 `);
-              }
-              // Only Jira events change the links, and archiving or settling ends their watches; a
-              // fork starts with its source's links. Compaction can drop a superseded Jira event, so
-              // a rebuild repopulates the table from payloads.
-              const jiraIssues = event.payload.jiraIssues ?? [];
-              if (
-                event.type === "thread.jira-issues-synced" ||
-                event.type === "thread.deleted" ||
-                ((event.type === "thread.created" ||
-                  event.type === "thread.archived" ||
-                  event.type === "thread.settled") &&
-                  jiraIssues.length > 0)
-              ) {
-                if (writes.length > 0) yield* sql.batch(writes.splice(0));
-                yield* replaceForkThreadJiraIssues(
-                  event.payload.id,
-                  event.payload.deletedAt === null ? jiraIssues : [],
-                );
               }
               break;
             }
@@ -4404,8 +4341,6 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             event.type !== "thread.pull-request-synced" &&
             event.type !== "thread.issue-synced" &&
             event.type !== "thread.pull-request-link-updated" &&
-            // The payload decides: a Jira link bumps updatedAt, a snapshot sync does not.
-            event.type !== "thread.jira-issues-synced" &&
             event.type !== "thread.runtime-mode-updated" &&
             event.type !== "thread.interaction-mode-updated" &&
             event.type !== "thread.model-selection-updated" &&
@@ -13428,7 +13363,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                     activeProviderThreadId: thread.activeProviderThreadId,
                     hasActiveRun: false,
                     pullRequests: thread.pullRequests,
-                    jiraIssues: thread.jiraIssues,
+                    issueWatches: thread.issueWatches,
                   }),
                 } satisfies ProjectionSettlementCandidate;
               }),
@@ -13677,7 +13612,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             activeProviderThreadId: thread.activeProviderThreadId,
             hasActiveRun: row.active_run_id !== null,
             pullRequests: thread.pullRequests,
-            jiraIssues: thread.jiraIssues,
+            issueWatches: thread.issueWatches,
           }),
         ];
         const runningSubagentCount = deriveRunningSubagentCount({

@@ -1,4 +1,4 @@
-import type { JiraComment, ThreadJiraIssueWatch } from "@t3tools/contracts";
+import type { JiraComment, IssueWatchState } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
 import { JIRA_WATCH_WAKE_LIMIT, evaluateJiraWatch, jiraWatchMessage } from "./jiraWatch.ts";
@@ -9,7 +9,7 @@ const AGENT = "account-agent";
 /** What a read learns about T3 Code's own comments: none posted, the reader's account. */
 const own = { ownAccountIds: new Set([READER]), ownCommentIds: new Set<string>() };
 
-const watch = (overrides: Partial<ThreadJiraIssueWatch> = {}): ThreadJiraIssueWatch => ({
+const watch = (overrides: Partial<IssueWatchState> = {}): IssueWatchState => ({
   startedAt: STARTED,
   updatedThrough: "2026-10-14T10:00:00.000Z",
   statusCategory: "in-progress",
@@ -106,7 +106,7 @@ describe("evaluateJiraWatch", () => {
     expect(message.text).toContain("Status moved from In Progress to Done");
     expect(message.text).toContain("now unassigned");
     expect(message.text).toContain('Person account-bob: "Comment 1"');
-    expect(message.text).toContain("unwatch_jira_issue");
+    expect(message.text).toContain("unwatch_issue");
     expect(message.notification).toEqual({
       source: { kind: "monitor" },
       outcome: "completed",

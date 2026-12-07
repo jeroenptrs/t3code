@@ -1,10 +1,10 @@
 import type {
+  IssueWatchState,
   JiraComment,
   JiraIssueSummary,
   JiraStatusCategory,
   JiraUser,
   OrchestrationV2Notification,
-  ThreadJiraIssueWatch,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
@@ -31,7 +31,7 @@ interface JiraWatchReport {
   /** What the agent has not been told yet. Empty means no wake. */
   readonly changes: ReadonlyArray<JiraWatchChange>;
   /** The watch to record, whether or not anything is reported. */
-  readonly next: ThreadJiraIssueWatch;
+  readonly next: IssueWatchState;
   /** This report spends the last wake before the limit, so watching stops after it. */
   readonly exhausted: boolean;
 }
@@ -63,7 +63,7 @@ function latestJiraTime(times: ReadonlyArray<string | null>): string | null {
  * assignee, so starting a watch wakes the agent only for a comment that just came in.
  */
 export function evaluateJiraWatch(
-  watch: ThreadJiraIssueWatch,
+  watch: IssueWatchState,
   read: {
     readonly issue: Pick<JiraIssueSummary, "status" | "statusCategory" | "assignee" | "updated">;
     /** The issue's newest comments, in any order. */
@@ -196,8 +196,8 @@ export function jiraWatchMessage(input: {
     ...changes.flatMap(changeLines),
     "",
     exhausted
-      ? `T3 Code stopped watching after ${JIRA_WATCH_WAKE_LIMIT} comment-only updates in a row. Read the issue with jtk, and call watch_jira_issue to watch it again.`
-      : "Read the issue with jtk for the full details, then act on each item as your task requires. T3 Code keeps watching and wakes you on the next new comment, status change or assignee change, so end your turn when you are done. When you hand the work back to the user, call unwatch_jira_issue first so the thread returns to their inbox.",
+      ? `T3 Code stopped watching after ${JIRA_WATCH_WAKE_LIMIT} comment-only updates in a row. Read the issue with jtk, and call watch_issue to watch it again.`
+      : "Read the issue with jtk for the full details, then act on each item as your task requires. T3 Code keeps watching and wakes you on the next new comment, status change or assignee change, so end your turn when you are done. When you hand the work back to the user, call unwatch_issue first so the thread returns to their inbox.",
   ].join("\n");
   const summary = changes.map((change) => SUMMARY[change.kind]);
   if (exhausted) summary.push("stopped watching");
@@ -219,7 +219,7 @@ export function jiraWatchLostMessage(input: { readonly key: string; readonly url
   readonly notification: OrchestrationV2Notification;
 } {
   return {
-    text: `T3 Code stopped watching Jira issue ${input.key} (${input.url}) because its Jira reader can no longer see it: it was deleted, moved or its permissions changed. Check it with jtk, and call watch_jira_issue to watch it again.`,
+    text: `T3 Code stopped watching Jira issue ${input.key} (${input.url}) because its Jira reader can no longer see it: it was deleted, moved or its permissions changed. Check it with jtk, and call watch_issue to watch it again.`,
     notification: {
       source: { kind: "monitor" },
       outcome: "failed",
