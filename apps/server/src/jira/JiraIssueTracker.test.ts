@@ -182,13 +182,14 @@ describe("JiraIssueTracker", () => {
           Effect.provide(jiraLayer({}, jira)),
         );
       const configured = yield* registry(config);
-      expect(configured.kinds).toEqual(["jira"]);
-      expect(configured.standalone[0]?.standalone).toMatchObject({
+      expect(configured.standaloneKinds).toEqual(["jira"]);
+      const [registered] = yield* configured.standalone;
+      expect(registered?.standalone).toMatchObject({
         host: SITE,
         scopeNoun: "project",
         serverManaged: true,
       });
-      expect(configured.standalone[0]?.capabilities).toEqual({
+      expect(registered?.capabilities).toEqual({
         create: false,
         edit: false,
         comment: true,
@@ -201,7 +202,10 @@ describe("JiraIssueTracker", () => {
         search: true,
       });
       const unconfigured = yield* registry(undefined);
-      expect([unconfigured.kinds, unconfigured.get(JiraIssueTracker.KIND)]).toEqual([[], null]);
+      expect([
+        unconfigured.standaloneKinds,
+        yield* unconfigured.get(JiraIssueTracker.KIND),
+      ]).toEqual([[], null]);
     }),
   );
 
