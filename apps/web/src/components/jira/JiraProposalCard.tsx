@@ -19,8 +19,9 @@ import { Link } from "@tanstack/react-router";
 import { CheckIcon, ChevronRightIcon, XIcon } from "lucide-react";
 import { Fragment, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
+import { useOpenIssueLink } from "~/lib/openIssueLink";
+import { issueTrackerEnvironment } from "~/state/issueTrackers";
 import { usePortalEnvironmentId, usePortalSession } from "~/state/portal";
-import { useRightPanelStore } from "~/rightPanelStore";
 import { jiraEnvironment, jiraFailureReason, useJiraCapabilities } from "~/state/jira";
 import { useEnvironmentQuery } from "~/state/query";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -110,24 +111,31 @@ export function JiraProposalCard(props: {
   );
 }
 
-/** Opens the issue beside the thread; a modified click follows the link to Jira instead. */
+/**
+ * Opens the issue beside the thread through a project bound to its Jira project; a modified
+ * click, or an issue no project here is bound to, follows the link to Jira instead.
+ */
 function JiraIssueKeyLink(props: {
   readonly threadRef: ScopedThreadRef;
   readonly issue: JiraIssueKey & { readonly url?: string };
 }) {
   const { issue } = props;
+  const url = issue.url ?? jiraIssueUrl(issue);
+  const openIssueLink = useOpenIssueLink(props.threadRef);
+  const trackers =
+    useEnvironmentQuery(
+      issueTrackerEnvironment.connections({
+        environmentId: props.threadRef.environmentId,
+        input: {},
+      }),
+    ).data ?? undefined;
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    event.preventDefault();
-    useRightPanelStore
-      .getState()
-      .openJiraIssue(props.threadRef, { site: issue.site, key: issue.key });
+    if (event.button !== 0) return;
+    openIssueLink(event, url, undefined, trackers);
   };
   return (
     <a
-      href={issue.url ?? jiraIssueUrl(issue)}
+      href={url}
       target="_blank"
       rel="noopener noreferrer"
       className="font-medium text-foreground underline-offset-2 hover:underline"
