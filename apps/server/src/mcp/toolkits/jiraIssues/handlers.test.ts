@@ -71,8 +71,6 @@ const issue = (key: string, summary: string): JiraIssueSummary => ({
   parentKey: null,
   priority: null,
   assignee: null,
-  sprints: [],
-  storyPoints: null,
   updated: null,
 });
 

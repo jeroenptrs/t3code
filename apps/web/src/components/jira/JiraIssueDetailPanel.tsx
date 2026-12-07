@@ -254,14 +254,6 @@ function JiraIssueDetailContent(props: {
           {detail.reporter ? (
             <MetaRow label="Reporter">{detail.reporter.displayName}</MetaRow>
           ) : null}
-          {detail.sprints.length > 0 ? (
-            <MetaRow label={detail.sprints.length === 1 ? "Sprint" : "Sprints"}>
-              {detail.sprints.map((sprint) => sprint.name).join(", ")}
-            </MetaRow>
-          ) : null}
-          {detail.storyPoints !== null ? (
-            <MetaRow label="Story points">{detail.storyPoints}</MetaRow>
-          ) : null}
           {detail.updated ? (
             <MetaRow label="Updated">{formatRelativeTimeLabel(detail.updated)}</MetaRow>
           ) : null}
