@@ -357,35 +357,35 @@ describe("Jira proposal tool presentation", () => {
 
   it("counts the drafts a proposal carries", () => {
     expect(
-      resolveWorkEntryToolPresentation(proposal("propose_jira_issues", drafts(3))),
+      resolveWorkEntryToolPresentation(proposal("propose_issues", drafts(3))),
     ).toMatchObject({ displayName: "Proposed 3 Jira issues", icon: "jira" });
     expect(
-      resolveWorkEntryToolPresentation(proposal("propose_jira_issues", drafts(1)))?.displayName,
+      resolveWorkEntryToolPresentation(proposal("propose_issues", drafts(1)))?.displayName,
     ).toBe("Proposed a Jira issue");
     expect(
-      resolveWorkEntryToolPresentation({ label: "mcp__t3-code__propose_jira_issues" })?.displayName,
+      resolveWorkEntryToolPresentation({ label: "mcp__t3-code__propose_issues" })?.displayName,
     ).toBe("Proposing Jira issues");
     expect(
       resolveWorkEntryToolPresentation(
-        proposal("propose_jira_comment", { key: "ABC-1", body: "Done" }),
+        proposal("propose_issue_comment", { key: "ABC-1", body: "Done" }),
       ),
     ).toMatchObject({ displayName: "Proposed a Jira comment", icon: "jira" });
     expect(
-      resolveWorkEntryToolPresentation(proposal("propose_jira_transition", { key: "ABC-1" }))
+      resolveWorkEntryToolPresentation(proposal("propose_issue_state", { key: "ABC-1" }))
         ?.displayName,
     ).toBe("Proposed a Jira transition");
     expect(
       resolveWorkEntryToolPresentation(
-        proposal("propose_jira_labels", { key: "ABC-1", labels: ["triage"] }),
+        proposal("propose_issue_labels", { key: "ABC-1", labels: ["triage"] }),
       )?.displayName,
     ).toBe("Proposed Jira labels");
   });
 
   it("summarizes proposals by what they ask for", () => {
-    const issues = proposal("propose_jira_issues", drafts(2));
-    const comment = proposal("propose_jira_comment", { key: "ABC-1", body: "Done" });
-    const transition = proposal("propose_jira_transition", { key: "ABC-1" });
-    const labels = proposal("propose_jira_labels", { key: "ABC-1", labels: ["triage"] });
+    const issues = proposal("propose_issues", drafts(2));
+    const comment = proposal("propose_issue_comment", { key: "ABC-1", body: "Done" });
+    const transition = proposal("propose_issue_state", { key: "ABC-1" });
+    const labels = proposal("propose_issue_labels", { key: "ABC-1", labels: ["triage"] });
     expect(summarizeToolGroup([issues, { ...issues, toolData: undefined }]).summary).toBe(
       "Proposed 3 Jira issues",
     );
@@ -415,25 +415,25 @@ describe("Jira watch tool presentation", () => {
 
   it("names the issue and the jira icon", () => {
     expect(
-      resolveWorkEntryToolPresentation(watchCall("watch_jira_issue", "completed")),
+      resolveWorkEntryToolPresentation(watchCall("watch_issue", "completed")),
     ).toMatchObject({ displayName: "Watched ABC-1", icon: "jira" });
     expect(
-      resolveWorkEntryToolPresentation(watchCall("unwatch_jira_issue", "completed")),
+      resolveWorkEntryToolPresentation(watchCall("unwatch_issue", "completed")),
     ).toMatchObject({ displayName: "Stopped watching ABC-1", icon: "jira" });
     expect(
-      resolveWorkEntryToolPresentation(watchCall("watch_jira_issue", "inProgress"))?.displayName,
+      resolveWorkEntryToolPresentation(watchCall("watch_issue", "inProgress"))?.displayName,
     ).toBe("Watching ABC-1");
     expect(
-      resolveWorkEntryToolPresentation(watchCall("watch_jira_issue", "failed"))?.displayName,
+      resolveWorkEntryToolPresentation(watchCall("watch_issue", "failed"))?.displayName,
     ).toBe("Failed to watch ABC-1");
     expect(
-      resolveWorkEntryToolPresentation(watchCall("watch_jira_issue", "completed", {}))?.displayName,
+      resolveWorkEntryToolPresentation(watchCall("watch_issue", "completed", {}))?.displayName,
     ).toBe("Watched a Jira issue");
   });
 
   it("summarizes watches by count", () => {
-    const watch = watchCall("watch_jira_issue", "completed");
-    const unwatch = watchCall("unwatch_jira_issue", "completed");
+    const watch = watchCall("watch_issue", "completed");
+    const unwatch = watchCall("unwatch_issue", "completed");
     expect(summarizeToolGroup([watch, { ...watch, id: "second" }]).summary).toBe(
       "Watched 2 Jira issues",
     );

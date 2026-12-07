@@ -15,6 +15,8 @@
  */
 import {
   CommandId,
+  IssueTrackerKind,
+  JIRA_ISSUE_TRACKER_KIND,
   JiraError,
   JiraProposal,
   JiraProposalResult,
@@ -28,6 +30,8 @@ import {
   type ProviderInstanceId,
   ThreadId,
   TurnItemId,
+  jiraProjectKeyOf,
+  threadIssueKeysEqual,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
@@ -820,28 +824,39 @@ const make = Effect.gen(function* () {
     }).pipe(asApprover(identity));
   };
 
-  /** Links the issues an approval wrote to the thread, as the approver's doing. */
+  /** Links the issues an approval wrote to the thread, as the agent's proposal. */
   const linkIssues = (
     threadId: ThreadId,
     proposalId: string,
+    proposal: JiraProposal,
     issues: Progress["issues"],
-    userId: AuthUserId,
   ) =>
     Effect.gen(function* () {
       if (issues.length === 0) return;
       const shell = yield* engine.getThreadShell(threadId);
       if (shell === null || shell.deletedAt !== null) return;
-      const linked = (shell.jiraIssues ?? []).filter((link) => link.source !== "branch-dismissed");
       for (const entry of issues) {
-        if (linked.some((link) => link.site === entry.site && link.key === entry.key)) continue;
+        const key = {
+          tracker: IssueTrackerKind.make(JIRA_ISSUE_TRACKER_KIND),
+          host: entry.site,
+          scope: jiraProjectKeyOf(entry.key),
+          key: entry.key,
+        };
+        if (shell.issues?.some((link) => threadIssueKeysEqual(link, key))) continue;
+        const draft =
+          proposal.kind === "create-issues" && entry.draftIndex !== undefined
+            ? proposal.issues[entry.draftIndex]
+            : undefined;
         yield* engine.dispatch({
-          type: "thread.jira-issue.link",
+          type: "thread.issue.link",
           commandId: CommandId.make(`jira-proposal:${proposalId}:link:${entry.site}:${entry.key}`),
           threadId,
-          site: entry.site,
-          key: entry.key,
+          ...key,
+          projectId: shell.projectId,
+          url: entry.url,
+          displayKey: entry.key,
+          title: draft?.summary ?? entry.key,
           source: "agent",
-          linkedByUserId: userId,
         });
       }
     }).pipe(
@@ -989,7 +1004,7 @@ const make = Effect.gen(function* () {
             error,
             written,
           });
-          yield* linkIssues(item.threadId, item.id, written.issues, userId);
+          yield* linkIssues(item.threadId, item.id, proposal, written.issues);
           return outcome;
         }),
       );
