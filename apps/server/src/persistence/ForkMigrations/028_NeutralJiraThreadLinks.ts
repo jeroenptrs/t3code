@@ -88,10 +88,8 @@ function foldAll(value: unknown, projectId?: unknown): unknown {
 }
 
 /**
- * Moves the fork's Jira thread links onto upstream's neutral issue links. Each thread's
- * `jiraIssues` becomes `issues` entries and `issueWatches`, and every key a link ever named is
- * recorded so the branch detector never links it again. Stored events get the same fold, and the
- * removed `thread.jira-issues-synced` type becomes `thread.issue-synced`. The old
+ * Moves `jiraIssues` onto neutral `issues` and `issueWatches` in projections and stored events,
+ * and records every key a link named so the branch detector never links it again. The old
  * `fork_projection_thread_jira_issues` table stays, unread.
  */
 export default Effect.gen(function* () {
