@@ -11,9 +11,8 @@ import {
   type StandaloneIssueTrackerApi,
 } from "@t3tools/source-control-core/server/IssueTracker";
 
-import * as JiraIssueTracker from "../jira/JiraIssueTracker.ts";
+import * as JiraServerTracker from "../jira/JiraServerTracker.ts";
 import * as BuiltInDrivers from "../sourceControl/builtInDrivers.ts";
-import * as IssueTrackerHostLive from "./IssueTrackerHostLive.ts";
 
 export class IssueTrackerRegistry extends Context.Service<
   IssueTrackerRegistry,
@@ -49,42 +48,34 @@ const make = Effect.gen(function* () {
   const standaloneKinds = [...STANDALONE_TRACKERS.keys()];
   const trackers = yield* Cache.makeWith(
     (kind: IssueTrackerKind) =>
-      Effect.promise(STANDALONE_TRACKERS.get(kind)!).pipe(Effect.flatMap((module) => module.make)),
+      Effect.promise(STANDALONE_TRACKERS.get(kind)!).pipe(
+        // Fork: on a server with Jira identities, Jira is served as those identities.
+        Effect.flatMap((module) => JiraServerTracker.serve(kind, module.make)),
+      ),
     {
       capacity: Number.POSITIVE_INFINITY,
       // A failed import is retried by the next request instead of lasting until restart.
       timeToLive: (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero),
     },
   );
-  // Fork: Jira needs the server's reader identity, so it registers only where one is configured,
-  // and then replaces upstream's per-user Jira tracker, which shares its kind.
-  const forkTrackers = new Map(
-    (yield* JiraIssueTracker.registered).map((tracker) => [tracker.kind, tracker] as const),
-  );
-  const standaloneTracker = (kind: IssueTrackerKind) => {
-    const fork = forkTrackers.get(kind);
-    return fork === undefined ? Cache.get(trackers, kind) : Effect.succeed(fork);
-  };
   return IssueTrackerRegistry.of({
     get: Effect.fn("IssueTrackerRegistry.get")((kind) =>
       STANDALONE_TRACKERS.has(kind)
-        ? standaloneTracker(kind)
+        ? Cache.get(trackers, kind)
         : drivers
             .get(SourceControlProviderKind.make(kind))
             .pipe(Effect.map((instance) => instance?.issues ?? null)),
     ),
-    standalone: Effect.forEach(standaloneKinds, standaloneTracker),
+    standalone: Effect.forEach(standaloneKinds, (kind) => Cache.get(trackers, kind)),
     standaloneKinds,
   });
 });
 
 export const layer = Layer.effect(IssueTrackerRegistry, make).pipe(
   Layer.provide(
-    Layer.mergeAll(
-      BuiltInDrivers.layer,
-      IssueTrackerHostLive.layer,
-      // Fork: the same instances the Jira services build, by layer memoization.
-      JiraIssueTracker.layerDependencies,
+    // Fork: Jira's credential is chosen per call, from instances the Jira services share.
+    Layer.merge(BuiltInDrivers.layer, JiraServerTracker.hostLayer).pipe(
+      Layer.provideMerge(JiraServerTracker.layerDependencies),
     ),
   ),
 );
