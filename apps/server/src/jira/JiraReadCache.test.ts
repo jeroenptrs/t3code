@@ -54,8 +54,8 @@ it.effect("concurrent reads of one key share a single lookup", () =>
       Effect.tap(() => Deferred.await(release)),
     );
 
-    const first = yield* cache.get("fields", "bot", lookup).pipe(Effect.forkChild);
-    const second = yield* cache.get("fields", "bot", lookup).pipe(Effect.forkChild);
+    const first = yield* cache.get("myself", "bot", lookup).pipe(Effect.forkChild);
+    const second = yield* cache.get("myself", "bot", lookup).pipe(Effect.forkChild);
     yield* Effect.yieldNow;
     yield* Deferred.succeed(release, undefined);
     expect([yield* Fiber.join(first), yield* Fiber.join(second)]).toEqual([1, 1]);
