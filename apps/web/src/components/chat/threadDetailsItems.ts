@@ -95,7 +95,6 @@ export const THREAD_DETAILS_BLOCKS = [
     group: null,
     label: msg({ context: "thread details item: running dev servers" })`Servers`,
   },
-  { id: "jiraIssues", group: null, label: msg("Jira issues") },
   { id: "automations", group: null, label: msg("Automations") },
   { id: "relationships", group: null, label: msg("Lineage and side chats") },
   { id: "creator", group: null, label: msg("Started by") },
