@@ -34,8 +34,6 @@ const toSummary = (key: string): JiraIssueSummary => ({
   parentKey: null,
   priority: null,
   assignee: null,
-  sprints: [],
-  storyPoints: null,
   updated: null,
 });
 
