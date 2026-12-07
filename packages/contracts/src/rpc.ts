@@ -225,14 +225,7 @@ import {
   JiraProposalDecisionResult,
   JiraSearchInput,
   JiraSearchResult,
-  JiraSetSprintInput,
-  JiraSetSprintResult,
-  JiraSetStoryPointsInput,
-  JiraSprintsInput,
-  JiraSprintsResult,
   JiraTransitionIssueInput,
-  JiraVelocityInput,
-  JiraVelocityResult,
 } from "./jira.ts";
 import {
   WorktreeSetupCancelInput,
@@ -906,12 +899,6 @@ export const WS_METHODS = {
   // Direct changes a signed-in user makes as themselves from an issue's detail
   jiraAddComment: "jira.addComment",
   jiraTransitionIssue: "jira.transitionIssue",
-  // Sprint planning reads, as the caller
-  jiraSprints: "jira.sprints",
-  jiraVelocity: "jira.velocity",
-  // Sprint planning writes, as the caller with their personal token
-  jiraSetSprint: "jira.setSprint",
-  jiraSetStoryPoints: "jira.setStoryPoints",
 
   // Insights (fork-only), administrators only
   insightsOverview: "insights.overview",
@@ -1943,32 +1930,6 @@ const WsJiraAddCommentRpc = Rpc.make(WS_METHODS.jiraAddComment, {
 /** Needs the caller's personal token; refused when the issue no longer offers the transition. */
 const WsJiraTransitionIssueRpc = Rpc.make(WS_METHODS.jiraTransitionIssue, {
   payload: JiraTransitionIssueInput,
-  error: JiraRpcError,
-});
-
-/** Active and future sprints of one project, including empty ones Jira's autocomplete knows. */
-const WsJiraSprintsRpc = Rpc.make(WS_METHODS.jiraSprints, {
-  payload: JiraSprintsInput,
-  success: JiraSprintsResult,
-  error: JiraRpcError,
-});
-
-const WsJiraVelocityRpc = Rpc.make(WS_METHODS.jiraVelocity, {
-  payload: JiraVelocityInput,
-  success: JiraVelocityResult,
-  error: JiraRpcError,
-});
-
-/** Needs the caller's personal token; moves issues into a sprint or back to the backlog. */
-const WsJiraSetSprintRpc = Rpc.make(WS_METHODS.jiraSetSprint, {
-  payload: JiraSetSprintInput,
-  success: JiraSetSprintResult,
-  error: JiraRpcError,
-});
-
-/** Needs the caller's personal token. */
-const WsJiraSetStoryPointsRpc = Rpc.make(WS_METHODS.jiraSetStoryPoints, {
-  payload: JiraSetStoryPointsInput,
   error: JiraRpcError,
 });
 
@@ -3283,10 +3244,6 @@ export const WsJiraRpcGroup = RpcGroup.make(
   WsJiraDecideProposalRpc,
   WsJiraAddCommentRpc,
   WsJiraTransitionIssueRpc,
-  WsJiraSprintsRpc,
-  WsJiraVelocityRpc,
-  WsJiraSetSprintRpc,
-  WsJiraSetStoryPointsRpc,
 ).middleware(RpcScopeAuthorization);
 
 /** The fork's Insights RPCs, in a group of their own for the same reason as `WsJiraRpcGroup`. */
