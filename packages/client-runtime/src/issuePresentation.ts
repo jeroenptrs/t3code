@@ -58,8 +58,9 @@ export function issueWriteAccess(detail: IssueDetail, canWrite: boolean, resolve
     ? resolve(msg("Writing to this tracker needs the source-control write scope."))
     : !detail.writable
       ? resolve(msg("This issue is outside every project's own scope, so it is read-only here."))
-      : // Fork: Jira grants its two writes together, to a signed-in user who stored a token.
-        detail.tracker === JIRA_ISSUE_TRACKER_KIND && !detail.viewerPermissions.comment
+      : // Fork: Jira grants nothing to a reader without a token; a token holder gets Jira's own.
+        detail.tracker === JIRA_ISSUE_TRACKER_KIND &&
+          !Object.values(detail.viewerPermissions).some(Boolean)
         ? resolve(
             msg(
               "To comment or change the state as yourself, add your Jira token in the web app under Settings → Account.",
