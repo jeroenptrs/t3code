@@ -320,4 +320,3 @@ it.effect("does not copy the source's issue watches to a fork", () =>
     assert.equal(result.targetThread.issueWatches, undefined);
   }),
 );
-
