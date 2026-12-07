@@ -1,11 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
-  CommandId,
-  IssueTrackerKind,
-  JIRA_ISSUE_TRACKER_KIND,
   JiraError,
-  ProjectId,
   ThreadId,
   type JiraComment,
   type JiraIssueSummary,
@@ -28,7 +24,9 @@ import {
   layerOrchestration,
   linkIssue,
   threadLinks,
+  threadWatches,
   unlinkIssue,
+  watchIssue as startWatch,
 } from "./JiraLinks.testkit.ts";
 import * as JiraService from "./JiraService.ts";
 
@@ -101,23 +99,12 @@ const layerTest = (jira: ReturnType<typeof makeJira>, options = { configured: tr
     Layer.provideMerge(layerOrchestration("jira-issue-sync")),
   );
 
-const snapshots = (threadId: ThreadId) =>
-  Effect.map(threadLinks(threadId), (links) =>
-    links.map((link) => [
-      link.key,
-      link.snapshot === null ? null : [link.snapshot.summary, link.snapshot.statusCategory],
-    ]),
-  );
-
 const callsSince = (jira: ReturnType<typeof makeJira>, from: number) =>
   jira.calls.slice(from).toSorted((left, right) => left.site.localeCompare(right.site));
 
-it.effect("reads each site once per sweep and records only snapshots that changed", () => {
+it.effect("reads each configured site once per sweep over active threads' links", () => {
   const jira = makeJira();
   jira.issues.set(`${SITE}/ABC-1`, { summary: "Ship it", statusCategory: "in-progress" });
-  jira.issues.set(`${SITE}/ABC-3`, { summary: "Archived", statusCategory: "todo" });
-  jira.issues.set(`${SITE}/ABC-4`, { summary: "Dismissed", statusCategory: "todo" });
-  jira.issues.set(`${SITE}/ABC-5`, { summary: "Neutral", statusCategory: "todo" });
   jira.issues.set(`${OTHER_SITE}/XYZ-1`, { summary: "Elsewhere", statusCategory: "todo" });
   return Effect.gen(function* () {
     const reactor = yield* JiraIssueSyncReactor.JiraIssueSyncReactor;
@@ -125,7 +112,7 @@ it.effect("reads each site once per sweep and records only snapshots that change
     const two = ThreadId.make("thread:two");
     const other = ThreadId.make("thread:other");
     const archived = ThreadId.make("thread:archived");
-    const dismissed = ThreadId.make("thread:dismissed");
+    const unlinked = ThreadId.make("thread:unlinked");
     yield* createThread(one);
     yield* linkIssue(one, "ABC-1", "manual");
     yield* createThread(two);
@@ -139,55 +126,23 @@ it.effect("reads each site once per sweep and records only snapshots that change
     yield* createThread(archived);
     yield* linkIssue(archived, "ABC-3", "manual");
     yield* archiveThread(archived);
-    yield* createThread(dismissed);
-    yield* linkIssue(dismissed, "ABC-4", "branch");
-    yield* unlinkIssue(dismissed, "ABC-4");
-    // Linked through the tracker-neutral command, as `link_issue` and the neutral panel do.
-    const neutral = ThreadId.make("thread:neutral");
-    yield* createThread(neutral);
-    yield* (yield* Orchestrator.OrchestratorV2).dispatch({
-      type: "thread.issue.link",
-      commandId: CommandId.make("test:neutral-link"),
-      threadId: neutral,
-      tracker: IssueTrackerKind.make(JIRA_ISSUE_TRACKER_KIND),
-      host: SITE,
-      scope: "ABC",
-      key: "ABC-5",
-      projectId: ProjectId.make("project:jira"),
-      url: `https://${SITE}/browse/ABC-5`,
-      displayKey: "ABC-5",
-      title: "Neutral",
-      source: "agent",
-    });
+    yield* createThread(unlinked);
+    yield* linkIssue(unlinked, "ABC-4", "manual");
+    yield* unlinkIssue(unlinked, "ABC-4");
 
     yield* reactor.sweep;
     assert.deepStrictEqual(callsSince(jira, 0), [
-      { site: SITE, keys: ["ABC-1", "ABC-2", "ABC-5"] },
+      { site: SITE, keys: ["ABC-1", "ABC-2"] },
       { site: OTHER_SITE, keys: ["XYZ-1"] },
     ]);
-    assert.deepStrictEqual(yield* snapshots(one), [["ABC-1", ["Ship it", "in-progress"]]]);
-    assert.deepStrictEqual(yield* snapshots(two), [
-      ["ABC-1", ["Ship it", "in-progress"]],
-      ["ABC-2", null],
-    ]);
-    assert.deepStrictEqual(yield* snapshots(other), [
-      ["XYZ-1", ["Elsewhere", "todo"]],
-      ["QQ-1", null],
-    ]);
-    assert.deepStrictEqual(yield* snapshots(archived), [["ABC-3", null]]);
-    assert.deepStrictEqual(yield* snapshots(dismissed), [["ABC-4", null]]);
-    assert.deepStrictEqual(yield* snapshots(neutral), [["ABC-5", ["Neutral", "todo"]]]);
-    assert.lengthOf(yield* jiraCommandIds("server:jira-sync:"), 4);
+    // Reading changes nothing on the thread: a link keeps the title it was made with.
+    assert.deepStrictEqual(
+      (yield* threadLinks(one)).map((link) => [link.key, link.title]),
+      [["ABC-1", "ABC-1"]],
+    );
 
-    // Nothing changed in Jira: the sweep reads again but records nothing.
     yield* reactor.sweep;
     assert.lengthOf(jira.calls, 4);
-    assert.lengthOf(yield* jiraCommandIds("server:jira-sync:"), 4);
-
-    jira.issues.set(`${SITE}/ABC-1`, { summary: "Ship it", statusCategory: "done" });
-    yield* reactor.sweep;
-    assert.deepStrictEqual(yield* snapshots(one), [["ABC-1", ["Ship it", "done"]]]);
-    assert.lengthOf(yield* jiraCommandIds("server:jira-sync:"), 6);
   }).pipe(Effect.provide(layerTest(jira)));
 });
 
@@ -202,51 +157,38 @@ it.effect("backs off a failing site without holding up the others", () => {
     yield* createThread(one);
     yield* linkIssue(one, "ABC-1", "manual");
     yield* linkIssue(one, "XYZ-1", "manual", OTHER_SITE);
-    const siteReads = () => jira.calls.filter((call) => call.site === SITE).length;
+    const siteReads = (site: string) => jira.calls.filter((call) => call.site === site).length;
 
     yield* reactor.sweep;
-    assert.deepStrictEqual(yield* snapshots(one), [
-      ["ABC-1", null],
-      ["XYZ-1", ["Elsewhere", "todo"]],
-    ]);
-    assert.strictEqual(siteReads(), 1);
+    assert.strictEqual(siteReads(SITE), 1);
+    assert.strictEqual(siteReads(OTHER_SITE), 1);
 
     // The first failure waits one interval, the second two.
     yield* reactor.sweep;
-    assert.strictEqual(siteReads(), 1);
+    assert.strictEqual(siteReads(SITE), 1);
+    assert.strictEqual(siteReads(OTHER_SITE), 2);
     yield* TestClock.adjust("2 minutes");
     yield* reactor.sweep;
-    assert.strictEqual(siteReads(), 2);
+    assert.strictEqual(siteReads(SITE), 2);
 
     jira.failingSites.delete(SITE);
     yield* TestClock.adjust("2 minutes");
     yield* reactor.sweep;
-    assert.strictEqual(siteReads(), 2);
+    assert.strictEqual(siteReads(SITE), 2);
     yield* TestClock.adjust("2 minutes");
     yield* reactor.sweep;
-    assert.strictEqual(siteReads(), 3);
-    assert.deepStrictEqual(yield* snapshots(one), [
-      ["ABC-1", ["Ship it", "todo"]],
-      ["XYZ-1", ["Elsewhere", "todo"]],
-    ]);
+    assert.strictEqual(siteReads(SITE), 3);
   }).pipe(Effect.provide(layerTest(jira)));
 });
 
+/** Links the issue and starts the agent's watch on it, as `watch_issue` does. */
 const watchIssue = (threadId: ThreadId, key: string, site = SITE) =>
-  Effect.flatMap(Orchestrator.OrchestratorV2, (orchestrator) =>
-    orchestrator.dispatch({
-      type: "thread.jira-issue.watch",
-      commandId: CommandId.make(`test:watch:${threadId}:${key}`),
-      threadId,
-      site,
-      key,
-      watching: true,
-      linkSource: "agent",
-    }),
+  linkIssue(threadId, key, "agent", site).pipe(
+    Effect.andThen(startWatch(threadId, key, true, site)),
   );
 
 const watchOf = (threadId: ThreadId, key: string) =>
-  Effect.map(threadLinks(threadId), (links) => links.find((link) => link.key === key)?.watch);
+  Effect.map(threadWatches(threadId), (watches) => watches.find((watch) => watch.key === key));
 
 const wakes = (threadId: ThreadId) =>
   Effect.flatMap(Orchestrator.OrchestratorV2, (orchestrator) =>
