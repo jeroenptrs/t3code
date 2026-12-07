@@ -13,8 +13,6 @@ import type {
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
 
-import { personalCredentialForSite } from "./jiraIssueList.logic";
-
 export type JiraProposalItem = Extract<OrchestrationV2TurnItem, { readonly type: "jira_proposal" }>;
 type JiraProposalIssue = JiraProposalResult["issues"][number];
 
@@ -202,7 +200,9 @@ export function jiraProposalNeedsToken(input: {
   readonly serverRequiredToken: boolean;
 }): boolean {
   if (input.capabilities === null) return input.serverRequiredToken;
-  return personalCredentialForSite(input.capabilities, input.site) === null;
+  // The server uses a personal token on its own site only and reads every other one as the reader.
+  const credential = input.capabilities.personalCredential;
+  return credential === null || credential.site.toLowerCase() !== input.site.toLowerCase();
 }
 
 export type JiraDraftField = "summary" | "issueType" | "parentKey";
