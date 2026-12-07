@@ -46,7 +46,6 @@ import {
   promoteQueuedRun,
   resumeThreadQueue,
   retryWorkspacePreparation,
-  linkThreadJiraIssue,
   linkThreadPullRequest,
   linkThreadIssue,
   respondToThreadApproval,
@@ -66,7 +65,6 @@ import {
   startThreadTurn,
   stopThreadSession,
   unarchiveThread,
-  unlinkThreadJiraIssue,
   unlinkThreadPullRequest,
   unlinkThreadIssue,
   unpinThread,
@@ -75,7 +73,7 @@ import {
   updateThreadMetadata,
   withCommandDispatch,
   visitThread,
-  watchThreadJiraIssue,
+  watchThreadIssue,
   watchThreadPullRequest,
 } from "../operations/commands.ts";
 import { connectionProjectionPhase } from "../connection/model.ts";
@@ -394,21 +392,10 @@ export function createThreadEnvironmentAtoms<R, E>(
       scheduler,
       concurrency,
     }),
-    linkJiraIssue: createEnvironmentCommand(runtime, {
-      label: "environment-data:commands:thread:link-jira-issue",
-      execute: linkThreadJiraIssue,
-      scheduler,
-      concurrency,
-    }),
-    unlinkJiraIssue: createEnvironmentCommand(runtime, {
-      label: "environment-data:commands:thread:unlink-jira-issue",
-      execute: unlinkThreadJiraIssue,
-      scheduler,
-      concurrency,
-    }),
-    watchJiraIssue: createEnvironmentCommand(runtime, {
-      label: "environment-data:commands:thread:watch-jira-issue",
-      execute: watchThreadJiraIssue,
+    // Fork: Jira issue watches, beside the neutral issue links.
+    watchIssue: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:watch-issue",
+      execute: watchThreadIssue,
       scheduler,
       concurrency,
     }),

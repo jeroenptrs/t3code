@@ -1,11 +1,10 @@
 import {
   CommandId,
+  IssueWatchState,
   MessageId,
-  ThreadJiraIssueWatch,
   type JiraIssueSummary,
-  type OrchestrationV2DomainEvent,
   type OrchestrationV2Notification,
-  type ThreadJiraIssueSnapshot,
+  type ThreadIssueWatch,
 } from "@t3tools/contracts";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as Cause from "effect/Cause";
@@ -20,7 +19,6 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
 import * as SqlClient from "effect/sql/SqlClient";
-import * as Stream from "effect/Stream";
 
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import { forkParked } from "../serverActivation.ts";
@@ -29,35 +27,19 @@ import * as JiraIdentities from "./JiraIdentities.ts";
 import * as JiraService from "./JiraService.ts";
 import { browseUrl } from "./issueMapping.ts";
 import { evaluateJiraWatch, jiraWatchLostMessage, jiraWatchMessage } from "./jiraWatch.ts";
-import { listActiveThreadJiraIssueLinks } from "./localLinks.ts";
+import { listActiveThreadJiraLinks } from "./localLinks.ts";
 
 const SYNC_INTERVAL = Duration.minutes(2);
 /** A site that keeps failing is retried after 1, 2, 4, 8, then every 16 intervals. */
 const MAX_BACKOFF_INTERVALS = 16;
 
-type LinkRow = Effect.Success<ReturnType<typeof listActiveThreadJiraIssueLinks>>[number];
+type LinkRow = Effect.Success<ReturnType<typeof listActiveThreadJiraLinks>>[number];
 
-const linkId = (site: string, key: string) => `${site}\u0000${key}`;
-const watchesEqual = Schema.toEquivalence(ThreadJiraIssueWatch);
-
-function snapshotCurrent(
-  snapshot: ThreadJiraIssueSnapshot | null,
-  issue: JiraIssueSummary,
-): boolean {
-  return (
-    snapshot !== null &&
-    snapshot.summary === issue.summary &&
-    snapshot.statusCategory === issue.statusCategory
-  );
-}
+const watchesEqual = Schema.toEquivalence(IssueWatchState);
 
 /**
- * Keeps the summary and status category on every thread's Jira links current. A sweep every two
- * minutes reads the visible links of active threads in one query, asks Jira once per site for
- * all of their keys, and records only the snapshots that changed. A new link is read right away.
- * Issues the reader cannot see keep their old snapshot, or none.
- *
- * The same read drives watches. A watched issue whose `updated` moved has its newest comments
+ * Reads every Jira issue linked to an active thread, once per site every two minutes, for the
+ * Jira triggers and for watches. A watched issue whose `updated` moved has its newest comments
  * read, once per issue however many threads watch it, and each watch records what it saw and
  * wakes its agent on a change. A watched issue the reader no longer sees ends its watches, and
  * so does a watch on a site with no identity, which is never read. Everything is read as the
@@ -82,33 +64,6 @@ const make = Effect.gen(function* () {
   const configuredSites = new Set(identities.list.map((identity) => identity.site));
 
   const failures = new Map<string, { readonly count: number; readonly retryAtMs: number }>();
-  // Links seen without a snapshot wait here for one queued sweep, so a burst of links is read
-  // together.
-  const requested = new Set<string>();
-  let requestedSweepQueued = false;
-
-  const dispatchSync = (row: LinkRow, issue: JiraIssueSummary, syncedAt: string) =>
-    Effect.gen(function* () {
-      const uuid = yield* random.uuidV4();
-      yield* orchestrator.dispatch({
-        type: "thread.jira-issue.sync",
-        commandId: CommandId.make(`server:jira-sync:${row.threadId}:${uuid}`),
-        threadId: row.threadId,
-        site: row.site,
-        key: row.key,
-        snapshot: { summary: issue.summary, statusCategory: issue.statusCategory, syncedAt },
-      });
-    }).pipe(
-      Effect.catchCauseIf(
-        (cause) => !Cause.hasInterruptsOnly(cause),
-        (cause) =>
-          Effect.logWarning("Jira issue sync skipped", {
-            threadId: row.threadId,
-            key: row.key,
-            cause: Cause.pretty(cause),
-          }),
-      ),
-    );
 
   /**
    * Records what a watch saw, waking the agent when `wake` is set. The orchestrator applies it
@@ -116,18 +71,20 @@ const make = Effect.gen(function* () {
    */
   const recordWatch = (
     row: LinkRow,
-    watch: ThreadJiraIssueWatch,
-    next: ThreadJiraIssueWatch | null,
+    watch: ThreadIssueWatch,
+    next: IssueWatchState | null,
     wake?: { readonly text: string; readonly notification: OrchestrationV2Notification },
   ) =>
     Effect.gen(function* () {
       const uuid = yield* random.uuidV4();
       yield* orchestrator.dispatch({
-        type: "thread.jira-issue-watch.sync",
+        type: "thread.issue-watch.sync",
         commandId: CommandId.make(`server:jira-watch:${row.threadId}:${uuid}`),
         threadId: row.threadId,
-        site: row.site,
-        key: row.key,
+        tracker: watch.tracker,
+        host: watch.host,
+        scope: watch.scope,
+        key: watch.key,
         startedAt: watch.startedAt,
         watch: next,
         ...(wake === undefined
@@ -248,32 +205,16 @@ const make = Effect.gen(function* () {
       );
     }
     const byKey = new Map(issues.map((issue) => [issue.key, issue]));
-    const syncedAt = DateTime.formatIso(now);
-    for (const row of rows) {
-      const issue = byKey.get(row.key);
-      if (issue === undefined || snapshotCurrent(row.snapshot, issue)) continue;
-      yield* dispatchSync(row, issue, syncedAt);
-    }
     yield* syncWatches(site, rows, byKey);
   });
 
-  /** `requested` reads only links queued from events; `all` is the periodic sweep. */
-  const run = Effect.fn("JiraIssueSyncReactor.run")(function* (scope: "all" | "requested") {
-    let wanted: ReadonlySet<string> | null = null;
-    if (scope === "requested") {
-      // Requests from here on queue another sweep; the ones already recorded are read by this.
-      requestedSweepQueued = false;
-      wanted = new Set(requested);
-      requested.clear();
-    }
-    const rows = yield* listActiveThreadJiraIssueLinks().pipe(
+  const run = Effect.fn("JiraIssueSyncReactor.run")(function* () {
+    const rows = yield* listActiveThreadJiraLinks().pipe(
       Effect.provideService(SqlClient.SqlClient, sql),
     );
-    const relevant =
-      wanted === null ? rows : rows.filter((row) => wanted.has(linkId(row.site, row.key)));
     // Nothing reads a site without an identity, so its watches would keep the thread working.
     yield* Effect.forEach(
-      relevant,
+      rows,
       (row) =>
         row.watch !== null && !configuredSites.has(row.site)
           ? recordWatch(row, row.watch, null)
@@ -281,13 +222,11 @@ const make = Effect.gen(function* () {
       { discard: true },
     );
     const bySite = Map.groupBy(
-      relevant.filter((row) => configuredSites.has(row.site)),
+      rows.filter((row) => configuredSites.has(row.site)),
       (row) => row.site,
     );
-    if (wanted === null) {
-      // A site with no links left starts over without a backoff once one is linked again.
-      for (const site of failures.keys()) if (!bySite.has(site)) failures.delete(site);
-    }
+    // A site with no links left starts over without a backoff once one is linked again.
+    for (const site of failures.keys()) if (!bySite.has(site)) failures.delete(site);
     const now = yield* DateTime.now;
     yield* Effect.forEach(bySite, ([site, siteRows]) => syncSite(site, siteRows, now), {
       concurrency: 4,
@@ -295,8 +234,8 @@ const make = Effect.gen(function* () {
     });
   });
 
-  const worker = yield* makeDrainableWorker((scope: "all" | "requested") =>
-    run(scope).pipe(
+  const worker = yield* makeDrainableWorker((_: void) =>
+    run().pipe(
       Effect.catchCauseIf(
         (cause) => !Cause.hasInterruptsOnly(cause),
         (cause) =>
@@ -306,37 +245,13 @@ const make = Effect.gen(function* () {
   );
 
   const sweep: JiraIssueSyncReactor["Service"]["sweep"] = worker
-    .enqueue("all")
+    .enqueue(undefined)
     .pipe(Effect.andThen(worker.drain));
-
-  const processEvent = (event: OrchestrationV2DomainEvent) => {
-    if (event.type !== "thread.jira-issues-synced") return Effect.void;
-    if (event.payload.archivedAt !== null || event.payload.deletedAt !== null) return Effect.void;
-    for (const link of event.payload.jiraIssues ?? []) {
-      if (link.snapshot === null && link.source !== "branch-dismissed") {
-        requested.add(linkId(link.site, link.key));
-      }
-    }
-    if (requested.size === 0 || requestedSweepQueued) return Effect.void;
-    requestedSweepQueued = true;
-    return worker.enqueue("requested");
-  };
 
   const start: JiraIssueSyncReactor["Service"]["start"] = Effect.fn("JiraIssueSyncReactor.start")(
     function* () {
       // Configuration is fixed for the process, so one pass ends what an earlier one left.
       if (!identities.configured) return yield* forkParked(sweep);
-      yield* forkParked(
-        Stream.runForEach(orchestrator.streamDomainEvents, processEvent).pipe(
-          Effect.catchCauseIf(
-            (cause) => !Cause.hasInterruptsOnly(cause),
-            (cause) =>
-              Effect.logWarning("Jira issue sync event stream failed", {
-                cause: Cause.pretty(cause),
-              }),
-          ),
-        ),
-      );
       yield* forkParked(sweep.pipe(Effect.repeat(Schedule.spaced(SYNC_INTERVAL)), Effect.asVoid));
     },
   );
