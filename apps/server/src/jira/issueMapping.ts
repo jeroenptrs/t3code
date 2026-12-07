@@ -34,10 +34,33 @@ function withOpenableLinks(node: AdfNode): AdfNode {
 }
 
 /**
+ * A single newline in a paragraph as a hard break. Upstream's converter keeps it inside one text
+ * node, which Jira renders as joined lines; agents write one line per sentence or item.
+ */
+function withHardBreaks(node: AdfNode): AdfNode {
+  if (node.type === "codeBlock" || node.content === undefined) return node;
+  return {
+    ...node,
+    content: node.content.flatMap((child): AdfNode[] => {
+      if (child.type !== "text" || child.text?.includes("\n") !== true) {
+        return [withHardBreaks(child)];
+      }
+      return child.text
+        .split("\n")
+        .flatMap((line, index): AdfNode[] => [
+          ...(index === 0 ? [] : [{ type: "hardBreak" }]),
+          ...(line.length === 0 ? [] : [{ ...child, text: line }]),
+        ]);
+    }),
+  };
+}
+
+/**
  * Markdown as the ADF a fork write sends. Jira refuses a whole comment or issue over one link it
  * cannot open, and agents link files in the repository by relative path.
  */
-export const markdownToJiraAdf = (markdown: string) => withOpenableLinks(markdownToAdf(markdown));
+export const markdownToJiraAdf = (markdown: string) =>
+  withHardBreaks(withOpenableLinks(markdownToAdf(markdown)));
 
 /** Fields a row needs. */
 export const SUMMARY_FIELDS: ReadonlyArray<string> = [
