@@ -131,9 +131,6 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   // Commenting on or moving an issue writes to Jira as the caller, like approving a proposal.
   [WS_METHODS.jiraAddComment]: AuthOrchestrationOperateScope,
   [WS_METHODS.jiraTransitionIssue]: AuthOrchestrationOperateScope,
-  // Planning a sprint writes each issue's sprint or story points as the caller.
-  [WS_METHODS.jiraSetSprint]: AuthOrchestrationOperateScope,
-  [WS_METHODS.jiraSetStoryPoints]: AuthOrchestrationOperateScope,
   // Insights configuration decides whose work is stored, so only administrators change it.
   [WS_METHODS.insightsUpdateSettings]: AuthInsightsWriteScope,
   [WS_METHODS.insightsSetProjectEnabled]: AuthInsightsWriteScope,

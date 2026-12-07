@@ -119,7 +119,7 @@ type OwnerFamilies = ReadonlyMap<string, OrchestrationV2ThreadFamily | null>;
 const familyRow = (families: OwnerFamilies, ref: ScopedThreadRef) =>
   families.get(scopedThreadKey(ref))?.threads.find((row) => row.id === ref.threadId) ?? null;
 
-/** Fork-only. Tabs closed on the `/jira` page, or on sprint planning, reopen there. */
+/** Fork-only. Tabs closed on the `/jira` page reopen there. */
 const isGlobalJiraIssues = (ref: ScopedThreadRef) =>
   scopedThreadKey(ref) === scopedThreadKey(JIRA_ISSUES_PANEL_REF);
 
@@ -310,10 +310,7 @@ export function ReopenClosedViewShortcut() {
             search: issuesSearchForRestore(readIssueListPreferences(), selected),
           });
     } else if (globalJiraIssues) {
-      destination =
-        restore.kind === "panel-tab" && restore.page === "sprint-planning"
-          ? linkOptions({ to: "/sprint-planning" })
-          : linkOptions({ to: "/jira" });
+      destination = linkOptions({ to: "/jira" });
     } else {
       const draftId = thread === null ? drafts.getDraftIdByRef(ref) : null;
       destination =
