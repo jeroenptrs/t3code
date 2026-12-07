@@ -1,10 +1,9 @@
 import { expect, it } from "@effect/vitest";
-import { AuthUserId, ThreadId } from "@t3tools/contracts";
+import { AuthUserId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
-import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import { TestClock } from "effect/testing";
 import { HttpClient, HttpClientResponse, UrlParams } from "effect/http";
@@ -15,15 +14,7 @@ import type { JiraConfig } from "./JiraConfig.ts";
 import * as JiraApi from "./JiraApi.ts";
 import * as JiraIdentities from "./JiraIdentities.ts";
 import * as JiraReadCache from "./JiraReadCache.ts";
-import {
-  SITE,
-  archiveThread,
-  createThread,
-  deleteThread,
-  layerOrchestration,
-  linkIssue,
-  unlinkIssue,
-} from "./JiraLinks.testkit.ts";
+import { SITE } from "./JiraLinks.testkit.ts";
 import * as JiraService from "./JiraService.ts";
 import * as JiraUserCredentials from "./JiraUserCredentials.ts";
 
@@ -142,9 +133,7 @@ it.effect("capabilities says unconfigured without touching Jira", () => {
         personalTokens: false,
         personalCredential: null,
       });
-      expect((yield* service.search({ jql: "project = ABC" }).pipe(Effect.flip)).reason).toBe(
-        "not-configured",
-      );
+      expect((yield* service.filters({}).pipe(Effect.flip)).reason).toBe("not-configured");
       expect(jira.requests).toEqual([]);
     }),
   );
@@ -169,118 +158,6 @@ it.effect("capabilities reports a rejected reader instead of failing", () => {
       expect(jira.requests[0]).toMatchObject({
         url: "https://api.atlassian.com/ex/jira/cloud-1/rest/api/3/myself",
         authorization: "Bearer secret-token",
-      });
-    }),
-  );
-});
-
-it.effect("searches a saved filter's JQL and caches it", () => {
-  const jira = makeJira((path) => {
-    switch (path) {
-      case "/rest/api/3/filter/10000":
-        return {
-          status: 200,
-          body: { id: "10000", name: "Mine", jql: "assignee = currentUser()", favourite: true },
-        };
-      case "/rest/api/3/search/jql":
-        return { status: 200, body: { issues: [issue("ABC-1")], nextPageToken: "next" } };
-      default:
-        return { status: 404, body: null };
-    }
-  });
-  return run(
-    config,
-    jira.client,
-    Effect.gen(function* () {
-      const service = yield* JiraService.JiraService;
-      const result = yield* service.search({ filterId: "10000" });
-      expect(result.filter).toMatchObject({ id: "10000", name: "Mine", favourite: true });
-      expect(result.nextPageToken).toBe("next");
-      expect(result.issues.map((summary) => summary.key)).toEqual(["ABC-1"]);
-      const search = jira.requests.find((request) => request.url.endsWith("/search/jql"));
-      expect(search?.body).toEqual({
-        jql: "assignee = currentUser()",
-        fields: [
-          "summary",
-          "status",
-          "issuetype",
-          "parent",
-          "priority",
-          "assignee",
-          "updated",
-          "labels",
-        ],
-        maxResults: 100,
-      });
-
-      const count = jira.requests.length;
-      yield* service.search({ filterId: "10000" });
-      expect(jira.requests.length).toBe(count);
-
-      // A refresh re-reads the filter and the page, then serves later reads from the cache.
-      yield* service.search({ filterId: "10000", refresh: true });
-      expect(jira.requests.slice(count).map((request) => new URL(request.url).pathname)).toEqual([
-        "/ex/jira/cloud-1/rest/api/3/filter/10000",
-        "/ex/jira/cloud-1/rest/api/3/search/jql",
-      ]);
-      yield* service.search({ filterId: "10000" });
-      expect(jira.requests.length).toBe(count + 2);
-
-      const both = yield* service.search({ filterId: "10000", jql: "x" }).pipe(Effect.flip);
-      expect(both.reason).toBe("invalid");
-      expect((yield* service.search({}).pipe(Effect.flip)).reason).toBe("invalid");
-    }),
-  );
-});
-
-it.effect("reads an issue once until a refresh asks Jira again", () => {
-  const jira = makeJira((path) => {
-    switch (path) {
-      case "/rest/api/3/issue/ABC-1":
-        return { status: 200, body: issue("ABC-1") };
-      case "/rest/api/3/issue/ABC-1/comment":
-        return { status: 200, body: { comments: [], total: 0 } };
-      case "/rest/api/3/issue/ABC-1/transitions":
-        return { status: 200, body: { transitions: [] } };
-      default:
-        return { status: 404, body: null };
-    }
-  });
-  const issueReads = () =>
-    jira.requests.filter((request) => new URL(request.url).pathname.endsWith("/issue/ABC-1"))
-      .length;
-  return run(
-    config,
-    jira.client,
-    Effect.gen(function* () {
-      const service = yield* JiraService.JiraService;
-      const input = { site: SITE, key: "ABC-1" };
-      expect((yield* service.issue(input)).summary).toBe("Issue ABC-1");
-      yield* service.issue(input);
-      expect(issueReads()).toBe(1);
-      yield* service.issue({ ...input, refresh: true });
-      expect(issueReads()).toBe(2);
-      yield* service.issue(input);
-      expect(issueReads()).toBe(2);
-    }),
-  );
-});
-
-it.effect("reports rejected JQL with Jira's own message", () => {
-  const jira = makeJira(() => ({
-    status: 400,
-    body: { errorMessages: ["Error in the JQL Query: Expecting operator."], errors: {} },
-  }));
-  return run(
-    config,
-    jira.client,
-    Effect.gen(function* () {
-      const error = yield* (yield* JiraService.JiraService)
-        .search({ jql: "project ABC" })
-        .pipe(Effect.flip);
-      expect(error).toMatchObject({
-        reason: "invalid",
-        message: "Error in the JQL Query: Expecting operator.",
       });
     }),
   );
@@ -318,137 +195,6 @@ it.effect("fetches many keys in one request per hundred, dropping malformed keys
   );
 });
 
-const encodePayload = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
-
-it.effect("finds known pull requests that name the issue in their branch or title", () => {
-  const jira = makeJira(() => ({ status: 500, body: null }));
-  return run(
-    config,
-    jira.client,
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      const createdAt = "2026-09-01T00:00:00.000Z";
-      const link = (
-        number: number,
-        source: string,
-        snapshot: { title: string; headBranch: string } | null,
-      ) => ({
-        host: "github.com",
-        repository: "acme/web",
-        number,
-        url: `https://github.com/acme/web/pull/${number}`,
-        source,
-        linkedAt: createdAt,
-        stack: null,
-        snapshot:
-          snapshot === null
-            ? null
-            : {
-                ...snapshot,
-                state: "open",
-                baseBranch: "main",
-                isDraft: false,
-                updatedAt: null,
-                syncedAt: createdAt,
-              },
-      });
-      const threads = [
-        {
-          id: "t1",
-          deleted: false,
-          pullRequests: [
-            link(1, "manual", { title: "Login fix", headBranch: "feature/abc-12-login" }),
-            link(2, "manual", { title: "ABC-12: follow-up", headBranch: "follow-up" }),
-            link(3, "manual", { title: "ABC-123 is different", headBranch: "abc-123" }),
-            link(4, "stack-dismissed", { title: "ABC-12 dismissed", headBranch: "x" }),
-            link(5, "manual", null),
-          ],
-        },
-        {
-          id: "t2",
-          deleted: false,
-          pullRequests: [
-            link(1, "agent", { title: "Login fix", headBranch: "feature/abc-12-login" }),
-          ],
-        },
-        {
-          id: "t3",
-          deleted: true,
-          pullRequests: [link(6, "manual", { title: "ABC-12 deleted", headBranch: "y" })],
-        },
-      ];
-      for (const thread of threads) {
-        const payload = yield* encodePayload({ pullRequests: thread.pullRequests });
-        yield* sql`
-          INSERT INTO orchestration_v2_projection_threads (
-            thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
-            created_at, updated_at, deleted_at, payload_json
-          ) VALUES (
-            ${thread.id}, 'project-1', ${thread.id}, 'codex', 'full-access', 'default',
-            ${createdAt}, ${createdAt}, ${thread.deleted ? createdAt : null}, ${payload}
-          )
-        `;
-      }
-
-      const found = yield* (yield* JiraService.JiraService).pullRequestsForIssue({
-        site: "acme.atlassian.net",
-        key: "ABC-12",
-      });
-      expect(
-        found
-          .map((pullRequest) => ({ number: pullRequest.number, threadIds: pullRequest.threadIds }))
-          .toSorted((a, b) => a.number - b.number),
-      ).toEqual([
-        { number: 1, threadIds: ["t1", "t2"] },
-        { number: 2, threadIds: ["t1"] },
-      ]);
-      expect(found.find((pullRequest) => pullRequest.number === 1)).toMatchObject({
-        host: "github.com",
-        repository: "acme/web",
-        title: "Login fix",
-        state: "open",
-        headBranch: "feature/abc-12-login",
-      });
-    }),
-  );
-});
-
-it.effect("linked threads leave out unlinked issues and deleted threads", () => {
-  const jira = makeJira(() => ({ status: 500, body: null }));
-  return Effect.gen(function* () {
-    const kept = ThreadId.make("thread:kept");
-    const archived = ThreadId.make("thread:archived");
-    const dismissed = ThreadId.make("thread:dismissed");
-    const deleted = ThreadId.make("thread:deleted");
-    for (const threadId of [kept, archived, dismissed, deleted]) yield* createThread(threadId);
-    yield* linkIssue(kept, "ABC-7", "manual");
-    yield* linkIssue(archived, "ABC-7", "agent");
-    yield* archiveThread(archived);
-    yield* linkIssue(dismissed, "ABC-7", "manual");
-    yield* unlinkIssue(dismissed, "ABC-7");
-    yield* linkIssue(deleted, "ABC-7", "agent");
-    yield* deleteThread(deleted);
-
-    const found = yield* (yield* JiraService.JiraService).linkedThreads({
-      site: SITE,
-      key: "ABC-7",
-    });
-    expect(
-      found
-        .map((thread) => [thread.id, thread.archivedAt !== null])
-        .toSorted(([left], [right]) => String(left).localeCompare(String(right))),
-    ).toEqual([
-      [archived, true],
-      [kept, false],
-    ]);
-    expect(jira.requests).toEqual([]);
-  }).pipe(
-    Effect.provide(
-      Layer.mergeAll(serviceLayer(config, jira.client), layerOrchestration("jira-linked-threads")),
-    ),
-  );
-});
-
 const ALICE = AuthUserId.make("alice");
 const BOB = AuthUserId.make("bob");
 const basic = (who: string) =>
@@ -466,8 +212,11 @@ const makePeopleJira = (rejected: Set<string>) =>
     switch (path) {
       case "/rest/api/3/myself":
         return { status: 200, body: { accountId: `acc-${who}`, displayName: who } };
-      case "/rest/api/3/filter/10000":
-        return { status: 200, body: { id: "10000", name: `Seen by ${who}`, jql: "x" } };
+      case "/rest/api/3/filter/search":
+        return {
+          status: 200,
+          body: { values: [{ id: "10000", name: `Seen by ${who}`, jql: "x" }] },
+        };
       default:
         return { status: 404, body: null };
     }
@@ -489,9 +238,11 @@ it.effect("reads as the acting user's own token, and as the reader for everyone 
       yield* storeToken(ALICE, "alice");
       yield* storeToken(BOB, "bob");
       const filterReads = () =>
-        jira.requests.filter((request) => request.url.endsWith("/filter/10000")).length;
+        jira.requests.filter((request) => request.url.endsWith("/filter/search")).length;
       const nameFor = (actingUserId?: AuthUserId) =>
-        service.filter({ id: "10000" }, { actingUserId }).pipe(Effect.map((view) => view.name));
+        service
+          .filters({ query: "Seen" }, { actingUserId })
+          .pipe(Effect.map((result) => result.filters[0]?.name));
 
       expect(yield* nameFor(ALICE)).toBe("Seen by alice");
       expect(yield* nameFor(BOB)).toBe("Seen by bob");
@@ -527,7 +278,7 @@ it.effect("a personal token Jira rejects is recorded and never falls back to the
       const count = jira.requests.length;
 
       const error = yield* service
-        .filter({ id: "10000" }, { actingUserId: ALICE })
+        .filters({ query: "Seen" }, { actingUserId: ALICE })
         .pipe(Effect.flip);
       expect(error.reason).toBe("unauthorized");
       expect(error.message).toContain("Settings → Account");
@@ -584,138 +335,6 @@ it.effect("offers a project's issue types for editing a proposal, as the caller"
       });
       const reads = people.requests.filter((request) => request.url.includes("createmeta"));
       expect(reads.map((request) => request.authorization)).toEqual([basic("alice")]);
-    }),
-  );
-});
-
-/** Jira for direct writes: Alice's token is accepted, and ABC-1 offers only transition 31. */
-const makeWritableJira = () =>
-  makeJira((path, body, authorization) => {
-    if (path === "/_edge/tenant_info") return { status: 200, body: { cloudId: "cloud-1" } };
-    if (authorization !== basic("alice") && authorization !== "Bearer secret-token") {
-      return { status: 401, body: null };
-    }
-    switch (path) {
-      case "/rest/api/3/myself":
-        return { status: 200, body: { accountId: "acc-alice", displayName: "alice" } };
-      case "/rest/api/3/issue/ABC-1":
-        return { status: 200, body: issue("ABC-1") };
-      case "/rest/api/3/issue/ABC-1/comment":
-        return body === undefined
-          ? { status: 200, body: { comments: [], total: 0 } }
-          : {
-              status: 201,
-              body: {
-                id: "10001",
-                author: { accountId: "acc-alice", displayName: "alice" },
-                body: (body as { readonly body: unknown }).body,
-                created: "2026-10-14T09:00:00.000+0000",
-              },
-            };
-      case "/rest/api/3/issue/ABC-1/transitions":
-        return body === undefined
-          ? { status: 200, body: { transitions: [{ id: "31", name: "Done" }] } }
-          : { status: 200, body: null };
-      default:
-        return { status: 404, body: null };
-    }
-  });
-
-const writes = (requests: ReadonlyArray<Recorded>) =>
-  requests.filter((request) => request.method !== "GET");
-
-it.effect("refuses direct writes without the caller's own token, before asking Jira", () => {
-  const jira = makeWritableJira();
-  return run(
-    config,
-    jira.client,
-    Effect.gen(function* () {
-      const service = yield* JiraService.JiraService;
-      const comment = { site: SITE, key: "ABC-1", body: "Looks good" };
-      const transition = { site: SITE, key: "ABC-1", transitionId: "31" };
-      for (const error of [
-        yield* service.addComment(ALICE, comment).pipe(Effect.flip),
-        yield* service.transitionIssue(ALICE, transition).pipe(Effect.flip),
-      ]) {
-        expect(error).toMatchObject({
-          reason: "personal-token-required",
-          message:
-            "Add your Jira token in Settings → Account to comment or move issues as yourself.",
-        });
-      }
-      expect((yield* service.addComment(undefined, comment).pipe(Effect.flip)).reason).toBe(
-        "forbidden",
-      );
-      expect(jira.requests).toEqual([]);
-    }),
-  );
-});
-
-it.effect("comments as the caller and has their next issue read ask Jira again", () => {
-  const jira = makeWritableJira();
-  return run(
-    config,
-    jira.client,
-    Effect.gen(function* () {
-      yield* storeToken(ALICE, "alice");
-      const service = yield* JiraService.JiraService;
-      const issueReads = () =>
-        jira.requests.filter((request) => new URL(request.url).pathname.endsWith("/issue/ABC-1"))
-          .length;
-      const read = { site: SITE, key: "ABC-1" };
-      yield* service.issue(read, { actingUserId: ALICE });
-      yield* service.issue(read, { actingUserId: ALICE });
-      expect(issueReads()).toBe(1);
-
-      const comment = yield* service.addComment(ALICE, { ...read, body: "Looks **good**" });
-      expect(comment).toMatchObject({
-        id: "10001",
-        author: { accountId: "acc-alice" },
-        body: "Looks **good**",
-      });
-      const [posted] = writes(jira.requests);
-      expect(posted).toMatchObject({
-        url: "https://api.atlassian.com/ex/jira/cloud-1/rest/api/3/issue/ABC-1/comment",
-        authorization: basic("alice"),
-        body: { body: { type: "doc", version: 1 } },
-      });
-      expect(writes(jira.requests)).toHaveLength(1);
-
-      yield* service.issue(read, { actingUserId: ALICE });
-      expect(issueReads()).toBe(2);
-    }),
-  );
-});
-
-it.effect("takes a transition as the caller only while the issue still offers it", () => {
-  const jira = makeWritableJira();
-  return run(
-    config,
-    jira.client,
-    Effect.gen(function* () {
-      yield* storeToken(ALICE, "alice");
-      const service = yield* JiraService.JiraService;
-      const input = { site: SITE, key: "ABC-1" };
-
-      const gone = yield* service
-        .transitionIssue(ALICE, { ...input, transitionId: "41" })
-        .pipe(Effect.flip);
-      expect(gone).toMatchObject({
-        reason: "invalid",
-        message: "That transition is no longer available on ABC-1.",
-      });
-      expect(writes(jira.requests)).toEqual([]);
-
-      yield* service.transitionIssue(ALICE, { ...input, transitionId: "31" });
-      expect(writes(jira.requests)).toMatchObject([
-        {
-          url: "https://api.atlassian.com/ex/jira/cloud-1/rest/api/3/issue/ABC-1/transitions",
-          authorization: basic("alice"),
-          body: { transition: { id: "31" } },
-        },
-      ]);
-      const reads = jira.requests.filter((request) => request.url.endsWith("/transitions"));
-      expect(reads.every((request) => request.authorization === basic("alice"))).toBe(true);
     }),
   );
 });
@@ -823,10 +442,9 @@ it.effect("tells a watch which comments T3 Code posted and which accounts are it
     agentConfig,
     jira.client,
     Effect.gen(function* () {
-      yield* storeToken(ALICE, "alice");
       const service = yield* JiraService.JiraService;
-      yield* service.addComment(ALICE, { site: SITE, key: "ABC-1", body: "On it" });
-      // An approved proposal's comment, posted elsewhere, is recorded the same way.
+      // Comments T3 Code posted, such as an approved proposal's or one from the Issues page.
+      yield* service.recordPostedComment(SITE, "ABC-1", "10001");
       yield* service.recordPostedComment(SITE, "ABC-1", "10003");
 
       const read = yield* service.watchComments(SITE, "ABC-1");
