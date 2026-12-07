@@ -207,25 +207,16 @@ import {
   InsightsSettingsUpdateInput,
 } from "./insights.ts";
 import {
-  JiraAddCommentInput,
   JiraCapabilities,
-  JiraComment,
   JiraCreateMeta,
   JiraCreateMetaInput,
   JiraError,
-  JiraFilterInput,
-  JiraFilterView,
   JiraFiltersInput,
   JiraFiltersResult,
-  JiraIssueDetail,
-  JiraIssueInput,
   JiraPersonalCredential,
   JiraPersonalTokenSetInput,
   JiraProposalDecisionInput,
   JiraProposalDecisionResult,
-  JiraSearchInput,
-  JiraSearchResult,
-  JiraTransitionIssueInput,
 } from "./jira.ts";
 import {
   WorktreeSetupCancelInput,
@@ -885,10 +876,8 @@ export const WS_METHODS = {
 
   // Jira (fork-only), read as the server's designated reader identity
   jiraCapabilities: "jira.capabilities",
+  // Saved filters a JQL trigger may poll
   jiraFilters: "jira.filters",
-  jiraFilter: "jira.filter",
-  jiraSearch: "jira.search",
-  jiraIssue: "jira.issue",
   // The caller's own Jira token, stored server-side for a signed-in portal user
   jiraSetPersonalToken: "jira.setPersonalToken",
   jiraTestPersonalToken: "jira.testPersonalToken",
@@ -896,9 +885,6 @@ export const WS_METHODS = {
   // Proposals: agent-proposed Jira writes a user approves, performed with their personal token
   jiraCreateMeta: "jira.createMeta",
   jiraDecideProposal: "jira.decideProposal",
-  // Direct changes a signed-in user makes as themselves from an issue's detail
-  jiraAddComment: "jira.addComment",
-  jiraTransitionIssue: "jira.transitionIssue",
 
   // Insights (fork-only), administrators only
   insightsOverview: "insights.overview",
@@ -1867,24 +1853,6 @@ const WsJiraFiltersRpc = Rpc.make(WS_METHODS.jiraFilters, {
   error: JiraRpcError,
 });
 
-const WsJiraFilterRpc = Rpc.make(WS_METHODS.jiraFilter, {
-  payload: JiraFilterInput,
-  success: JiraFilterView,
-  error: JiraRpcError,
-});
-
-const WsJiraSearchRpc = Rpc.make(WS_METHODS.jiraSearch, {
-  payload: JiraSearchInput,
-  success: JiraSearchResult,
-  error: JiraRpcError,
-});
-
-const WsJiraIssueRpc = Rpc.make(WS_METHODS.jiraIssue, {
-  payload: JiraIssueInput,
-  success: JiraIssueDetail,
-  error: JiraRpcError,
-});
-
 /** Verifies the token against Jira before storing it; a rejected token is never stored. */
 const WsJiraSetPersonalTokenRpc = Rpc.make(WS_METHODS.jiraSetPersonalToken, {
   payload: JiraPersonalTokenSetInput,
@@ -1917,19 +1885,6 @@ const WsJiraCreateMetaRpc = Rpc.make(WS_METHODS.jiraCreateMeta, {
 const WsJiraDecideProposalRpc = Rpc.make(WS_METHODS.jiraDecideProposal, {
   payload: JiraProposalDecisionInput,
   success: JiraProposalDecisionResult,
-  error: JiraRpcError,
-});
-
-/** Needs the caller's personal token for the issue's site; never a service account. */
-const WsJiraAddCommentRpc = Rpc.make(WS_METHODS.jiraAddComment, {
-  payload: JiraAddCommentInput,
-  success: JiraComment,
-  error: JiraRpcError,
-});
-
-/** Needs the caller's personal token; refused when the issue no longer offers the transition. */
-const WsJiraTransitionIssueRpc = Rpc.make(WS_METHODS.jiraTransitionIssue, {
-  payload: JiraTransitionIssueInput,
   error: JiraRpcError,
 });
 
@@ -3234,16 +3189,11 @@ export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthori
 export const WsJiraRpcGroup = RpcGroup.make(
   WsJiraCapabilitiesRpc,
   WsJiraFiltersRpc,
-  WsJiraFilterRpc,
-  WsJiraSearchRpc,
-  WsJiraIssueRpc,
   WsJiraSetPersonalTokenRpc,
   WsJiraTestPersonalTokenRpc,
   WsJiraClearPersonalTokenRpc,
   WsJiraCreateMetaRpc,
   WsJiraDecideProposalRpc,
-  WsJiraAddCommentRpc,
-  WsJiraTransitionIssueRpc,
 ).middleware(RpcScopeAuthorization);
 
 /** The fork's Insights RPCs, in a group of their own for the same reason as `WsJiraRpcGroup`. */

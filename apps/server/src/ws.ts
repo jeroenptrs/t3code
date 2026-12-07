@@ -4953,9 +4953,6 @@ const layerWsJiraRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
       return ServerWsJiraRpcGroup.of({
         [WS_METHODS.jiraCapabilities]: () => jira.capabilities(request),
         [WS_METHODS.jiraFilters]: (input) => jira.filters(input, request),
-        [WS_METHODS.jiraFilter]: (input) => jira.filter(input, request),
-        [WS_METHODS.jiraSearch]: (input) => jira.search(input, request),
-        [WS_METHODS.jiraIssue]: (input) => jira.issue(input, request),
         [WS_METHODS.jiraSetPersonalToken]: (input) => credentials.set(currentSession.userId, input),
         [WS_METHODS.jiraTestPersonalToken]: () => credentials.test(currentSession.userId),
         [WS_METHODS.jiraClearPersonalToken]: () => credentials.clear(currentSession.userId),
@@ -4964,9 +4961,6 @@ const layerWsJiraRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
           Effect.annotateCurrentSpan("orchestration_v2.thread_id", input.threadId).pipe(
             Effect.andThen(proposals.decide(currentSession.userId, input)),
           ),
-        [WS_METHODS.jiraAddComment]: (input) => jira.addComment(currentSession.userId, input),
-        [WS_METHODS.jiraTransitionIssue]: (input) =>
-          jira.transitionIssue(currentSession.userId, input),
       });
     }),
   );
