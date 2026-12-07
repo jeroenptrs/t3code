@@ -9,11 +9,7 @@ import type {
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 
-import {
-  adfToMarkdown,
-  markdownToAdf,
-  type AdfNode,
-} from "@t3tools/issue-tracker-jira/server/adf";
+import { adfToMarkdown, markdownToAdf, type AdfNode } from "@t3tools/issue-tracker-jira/server/adf";
 
 import type { JiraRawComment, JiraRawFilter, JiraRawIssue, JiraRawTransition } from "./JiraApi.ts";
 
