@@ -2,8 +2,6 @@ import type {
   JiraComment,
   JiraFilterView,
   JiraIssueSummary,
-  JiraProjectSprint,
-  JiraSprint,
   JiraStatusCategory,
   JiraTransition,
   JiraUser,
@@ -12,26 +10,10 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 
 import { adfToMarkdown } from "./adfToMarkdown.ts";
-import type {
-  JiraRawComment,
-  JiraRawField,
-  JiraRawFilter,
-  JiraRawIssue,
-  JiraRawTransition,
-} from "./JiraApi.ts";
+import type { JiraRawComment, JiraRawFilter, JiraRawIssue, JiraRawTransition } from "./JiraApi.ts";
 
-/** Custom field ids differ per site; null when the site has no such field. */
-export interface JiraFieldIds {
-  readonly sprint: string | null;
-  readonly storyPoints: string | null;
-}
-
-const SPRINT_FIELD_TYPE = "com.pyxis.greenhopper.jira:gh-sprint";
-const STORY_POINTS_FIELD_TYPE = "com.pyxis.greenhopper.jira:jsw-story-points";
-const FLOAT_FIELD_TYPE = "com.atlassian.jira.plugin.system.customfieldtypes:float";
-
-/** Fields a row needs, before the site's sprint and story point field ids. */
-const SUMMARY_FIELDS = [
+/** Fields a row needs. */
+export const SUMMARY_FIELDS: ReadonlyArray<string> = [
   "summary",
   "status",
   "issuetype",
@@ -41,31 +23,6 @@ const SUMMARY_FIELDS = [
   "updated",
   "labels",
 ];
-
-export const summaryFields = (ids: JiraFieldIds): ReadonlyArray<string> => [
-  ...SUMMARY_FIELDS,
-  ...(ids.sprint === null ? [] : [ids.sprint]),
-  ...(ids.storyPoints === null ? [] : [ids.storyPoints]),
-];
-
-/**
- * Finds the sprint and story point fields from `GET /rest/api/3/field`. Team-managed projects
- * use "Story point estimate" and company-managed ones "Story Points"; the former wins.
- */
-export const resolveFieldIds = (fields: ReadonlyArray<JiraRawField>): JiraFieldIds => {
-  const sprint = fields.find((field) => field.schema?.custom === SPRINT_FIELD_TYPE);
-  const floatNamed = (name: string) =>
-    fields.find(
-      (field) =>
-        field.schema?.custom === FLOAT_FIELD_TYPE &&
-        field.name?.trim().toLowerCase() === name.toLowerCase(),
-    );
-  const storyPoints =
-    floatNamed("Story point estimate") ??
-    fields.find((field) => field.schema?.custom === STORY_POINTS_FIELD_TYPE) ??
-    floatNamed("Story Points");
-  return { sprint: sprint?.id ?? null, storyPoints: storyPoints?.id ?? null };
-};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -103,50 +60,6 @@ export const toJiraUser = (user: unknown): JiraUser | null => {
   };
 };
 
-const SPRINT_STATES = new Set(["active", "future", "closed"]);
-
-/**
- * A sprint field's sprint objects in field order, with their dates. Legacy string-encoded sprints
- * and anything malformed are skipped.
- */
-export const toProjectSprints = (value: unknown): Array<JiraProjectSprint> =>
-  (Array.isArray(value) ? value : []).flatMap((sprint): Array<JiraProjectSprint> => {
-    if (!isRecord(sprint)) return [];
-    const state = typeof sprint.state === "string" ? sprint.state.toLowerCase() : "";
-    if (
-      typeof sprint.id !== "number" ||
-      !Number.isInteger(sprint.id) ||
-      sprint.id <= 0 ||
-      typeof sprint.name !== "string" ||
-      !SPRINT_STATES.has(state)
-    ) {
-      return [];
-    }
-    return [
-      {
-        id: sprint.id,
-        name: sprint.name,
-        state: state as JiraSprint["state"],
-        startDate: toIsoDateTime(sprint.startDate),
-        endDate: toIsoDateTime(sprint.endDate),
-        completeDate: toIsoDateTime(sprint.completeDate),
-      },
-    ];
-  });
-
-/** Rows carry sprints without dates, to keep them small. */
-const toSprints = (value: unknown): Array<JiraSprint> =>
-  toProjectSprints(value).map(({ id, name, state }) => ({ id, name, state }));
-
-/** The issue's story points, or null when the site has no such field or it is unset. */
-export const toStoryPoints = (
-  fields: Readonly<Record<string, unknown>>,
-  fieldIds: JiraFieldIds,
-): number | null => {
-  const value = fieldIds.storyPoints === null ? null : fields[fieldIds.storyPoints];
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-};
-
 /**
  * Jira translates status and issue type names into the reading account's language, and keeps the
  * name the admin gave it as `untranslatedName` on the objects that have one.
@@ -160,7 +73,7 @@ export const browseUrl = (site: string, key: string) => `https://${site}/browse/
 /** One raw issue as a row. `site` is the lowercase host the issue was read from. */
 export const toIssueSummary = (
   issue: JiraRawIssue,
-  context: { readonly site: string; readonly fieldIds: JiraFieldIds },
+  context: { readonly site: string },
 ): JiraIssueSummary => {
   const fields = issue.fields ?? {};
   const status = isRecord(fields.status) ? fields.status : {};
@@ -177,8 +90,6 @@ export const toIssueSummary = (
     parentKey: isRecord(fields.parent) ? stringOrNull(fields.parent.key) : null,
     priority: nameOf(fields.priority),
     assignee: toJiraUser(fields.assignee),
-    sprints: context.fieldIds.sprint === null ? [] : toSprints(fields[context.fieldIds.sprint]),
-    storyPoints: toStoryPoints(fields, context.fieldIds),
     updated: toIsoDateTime(fields.updated),
     labels: Array.isArray(fields.labels)
       ? fields.labels.filter((label): label is string => stringOrNull(label) !== null)

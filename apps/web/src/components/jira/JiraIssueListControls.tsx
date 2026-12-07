@@ -7,7 +7,6 @@ import {
   FilterIcon,
   FlagIcon,
   ListFilterIcon,
-  RepeatIcon,
   SearchIcon,
   ShapesIcon,
   StarIcon,
@@ -155,7 +154,6 @@ const FACETS: ReadonlyArray<{ key: JiraIssueFacetKey; label: string; Icon: Lucid
   { key: "assignee", label: "Assignee", Icon: CircleUserRoundIcon },
   { key: "priority", label: "Priority", Icon: FlagIcon },
   { key: "issueType", label: "Issue type", Icon: ShapesIcon },
-  { key: "sprint", label: "Sprint", Icon: RepeatIcon },
   { key: "status", label: "Status", Icon: CircleDotIcon },
 ];
 
@@ -232,7 +230,7 @@ function JiraFacetSubmenu({
 }
 
 /**
- * Narrows the loaded rows by assignee, priority, issue type, sprint and status, without asking Jira again. The
+ * Narrows the loaded rows by assignee, priority, issue type and status, without asking Jira again. The
  * trigger counts the values chosen, so a narrowed list is never a mystery.
  */
 export function JiraIssueFacetsMenu({
