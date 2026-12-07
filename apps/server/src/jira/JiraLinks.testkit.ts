@@ -73,7 +73,7 @@ export const layerOrchestration = (name: string) =>
 const PROJECT_ID = ProjectId.make("project:jira");
 
 /** The neutral key of a Jira issue on `site`. */
-export const jiraKey = (key: string, site = SITE) => ({
+const jiraKey = (key: string, site = SITE) => ({
   tracker: IssueTrackerKind.make(JIRA_ISSUE_TRACKER_KIND),
   host: site,
   scope: jiraProjectKeyOf(key),
