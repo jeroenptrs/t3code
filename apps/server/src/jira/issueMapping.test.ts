@@ -103,6 +103,22 @@ describe("toIssueSummary", () => {
 });
 
 describe("markdownToJiraAdf", () => {
+  it("keeps a single newline as a hard break, except in a code block", () => {
+    expect(markdownToJiraAdf("First line\n**second** line\n\n```\na\nb\n```").content).toEqual([
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "First line" },
+          { type: "hardBreak" },
+          { type: "text", text: "second", marks: [{ type: "strong" }] },
+          { type: "text", text: " line" },
+        ],
+      },
+      { type: "codeBlock", content: [{ type: "text", text: "a\nb" }] },
+    ]);
+  });
+
+
   it("keeps a link Jira cannot open as text, so the whole write is not refused", () => {
     expect(
       markdownToJiraAdf("See [readme](./README.md) and **[docs](https://example.com/d)**.").content,
