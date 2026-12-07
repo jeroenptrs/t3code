@@ -164,8 +164,8 @@ id, so they run only that trigger and never another trigger over the same item.
   connected to works, with the same auth and host config. A listing is capped,
   so an item a poll does not list is not a change; ended items are forgotten
   after 30 days.
-- **A poll never reads Jira as a person.** The neutral Jira tracker reads as the
-  `JiraActingUser` when one is set, which only WebSocket handlers do. The
+- **A poll never reads Jira as a person.** The neutral Jira tracker's credential is
+  the `JiraActingUser`'s personal token when one is set, which only WebSocket handlers do. The
   poller sets it to none around its listing, so Jira answers as the site's
   service identity from `T3CODE_JIRA_IDENTITIES`. A test holds this.
 - **Jira query and GitLab projects stay their own sources.** The neutral
