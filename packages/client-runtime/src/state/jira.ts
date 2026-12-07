@@ -1,12 +1,9 @@
 /**
  * Fork-only Jira client state. Reads go through the server's reader identity, or the caller's
- * personal token on its site; thread shells carry only each linked issue's key, summary and status
- * category, so lists render from those and the detail query runs only where an issue is actually
- * opened. A client writes to Jira as the signed-in user, with their personal token: by approving an
- * agent's proposal, or by commenting and moving an issue directly.
+ * personal token on its site. A client writes to Jira as the signed-in user, with their personal
+ * token: by approving an agent's proposal, or by commenting and moving an issue directly.
  */
 import {
-  JIRA_ISSUE_KEY_PATTERN,
   WS_METHODS,
   type EnvironmentId,
   type JiraCapabilities,
@@ -236,51 +233,6 @@ export function resolveJiraCapabilities(
   return result._tag === "Failure" ? JIRA_NOT_CONFIGURED : null;
 }
 
-/** A stable string identity for an issue, for React keys and comparisons. */
-export function jiraIssueKeyOf(issue: JiraIssueKey): string {
-  return `${issue.site.toLowerCase()}/${issue.key.toUpperCase()}`;
-}
-
-export function jiraIssueKeysEqual(left: JiraIssueKey, right: JiraIssueKey): boolean {
-  return jiraIssueKeyOf(left) === jiraIssueKeyOf(right);
-}
-
 export function jiraIssueUrl(issue: JiraIssueKey): string {
   return `https://${issue.site}/browse/${issue.key}`;
-}
-
-function normalizeIssueKey(candidate: string | null | undefined): string | null {
-  if (!candidate) return null;
-  const key = candidate.trim().toUpperCase();
-  return JIRA_ISSUE_KEY_PATTERN.test(key) ? key : null;
-}
-
-/**
- * The issue a user typed or pasted: a bare key such as `abc-123` on `defaultSite`, or a link to
- * the issue on any site (`/browse/ABC-123`, a board or project URL ending in `/issues/ABC-123`, or
- * one carrying `?selectedIssue=ABC-123`). Null when the text names no issue, or names a bare key
- * while there is no default site to put it on.
- */
-export function parseJiraIssueInput(text: string, defaultSite: string | null): JiraIssueKey | null {
-  const trimmed = text.trim();
-  if (trimmed.length === 0) return null;
-  const bareKey = normalizeIssueKey(trimmed);
-  if (bareKey !== null) {
-    return defaultSite === null ? null : { site: defaultSite.toLowerCase(), key: bareKey };
-  }
-  let url: URL;
-  try {
-    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
-  } catch {
-    return null;
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-  const site = url.hostname.toLowerCase();
-  if (!site.includes(".")) return null;
-  const segments = url.pathname.split("/").filter((segment) => segment.length > 0);
-  const marker = segments.findLastIndex((segment) => segment === "browse" || segment === "issues");
-  const key =
-    normalizeIssueKey(url.searchParams.get("selectedIssue")) ??
-    (marker === -1 ? null : normalizeIssueKey(segments[marker + 1]));
-  return key === null ? null : { site, key };
 }
