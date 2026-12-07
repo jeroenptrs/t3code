@@ -72,7 +72,9 @@ const make = Effect.gen(function* () {
     orchestrator
       .dispatch({
         type: "thread.issue.link",
-        commandId: CommandId.make(`server:jira-branch-link:${thread.threadId}:${site}:${issue.key}`),
+        commandId: CommandId.make(
+          `server:jira-branch-link:${thread.threadId}:${site}:${issue.key}`,
+        ),
         threadId: thread.threadId,
         tracker: IssueTrackerKind.make(JIRA_ISSUE_TRACKER_KIND),
         host: site,
@@ -130,7 +132,8 @@ const make = Effect.gen(function* () {
     }
     const asked = new Set(candidates.flatMap(({ key }) => (unresolved.has(key) ? [] : [key])));
     const read = new Map<string, JiraIssueSummary>();
-    for (const entry of unresolved.values()) if (entry.issue) read.set(entry.issue.key, entry.issue);
+    for (const entry of unresolved.values())
+      if (entry.issue) read.set(entry.issue.key, entry.issue);
     if (asked.size > 0) {
       const issues = yield* jira.issuesByKeys(reader.site, [...asked]).pipe(
         Effect.catchTags({
