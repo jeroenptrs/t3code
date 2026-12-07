@@ -128,7 +128,7 @@ export function createJiraEnvironmentAtoms<R, E>(
     issue,
     /** Re-reads an issue past the server's cache, for an explicit refresh. */
     refreshIssue,
-    /** Issue types and sprints a proposal card offers for drafts in one project. */
+    /** Issue types a proposal card offers for drafts in one project. */
     createMeta: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:jira:create-meta",
       tag: WS_METHODS.jiraCreateMeta,

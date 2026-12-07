@@ -9,7 +9,6 @@ import type {
   JiraFilterView,
   JiraIssueSummary,
   JiraSearchResult,
-  JiraSprintState,
   JiraStatusCategory,
 } from "@t3tools/contracts";
 import { formatGeneratedBranchName } from "@t3tools/shared/git";
@@ -79,24 +78,22 @@ export function personalCredentialForSite(
     : null;
 }
 
-export type JiraIssueFacetKey = "assignee" | "priority" | "issueType" | "sprint" | "status";
+export type JiraIssueFacetKey = "assignee" | "priority" | "issueType" | "status";
 
 const FACET_KEYS: ReadonlyArray<JiraIssueFacetKey> = [
   "assignee",
   "priority",
   "issueType",
-  "sprint",
   "status",
 ];
 
-/** The value an issue without an assignee, priority, type or sprint carries; no real one is empty. */
+/** The value an issue without an assignee, priority or type carries; no real one is empty. */
 export const JIRA_FACET_NONE = "";
 
 const NONE_LABEL: Record<JiraIssueFacetKey, string> = {
   assignee: "Unassigned",
   priority: "No priority",
   issueType: "No type",
-  sprint: "No sprint",
   status: "No status",
 };
 
@@ -114,11 +111,8 @@ export const EMPTY_JIRA_FACET_SELECTION: JiraIssueFacetSelection = {
   assignee: [],
   priority: [],
   issueType: [],
-  sprint: [],
   status: [],
 };
-
-const SPRINT_STATE_RANK: Record<JiraSprintState, number> = { active: 0, future: 1, closed: 2 };
 
 interface FacetEntry {
   readonly value: string;
@@ -128,7 +122,6 @@ interface FacetEntry {
   readonly rank?: number;
 }
 
-/** What an issue offers a facet. Only sprint can offer several: an issue may sit in more than one. */
 function facetEntries(issue: JiraIssueSummary, key: JiraIssueFacetKey): ReadonlyArray<FacetEntry> {
   switch (key) {
     case "assignee":
@@ -157,15 +150,6 @@ function facetEntries(issue: JiraIssueSummary, key: JiraIssueFacetKey): Readonly
           avatarUrl: null,
         },
       ];
-    case "sprint":
-      return issue.sprints.length === 0
-        ? [{ value: JIRA_FACET_NONE, label: NONE_LABEL.sprint, avatarUrl: null }]
-        : issue.sprints.map((sprint) => ({
-            value: String(sprint.id),
-            label: sprint.name,
-            avatarUrl: null,
-            rank: SPRINT_STATE_RANK[sprint.state],
-          }));
     case "status":
       return [
         {
@@ -183,8 +167,8 @@ function compareByName(left: string, right: string): number {
 }
 
 /**
- * The choices each facet offers over the loaded rows, most common first and "none" last; sprints
- * run active, future, closed, then by name, and statuses by category then name. A value still selected but no longer among the rows
+ * The choices each facet offers over the loaded rows, most common first and "none" last;
+ * statuses run by category then name. A value still selected but no longer among the rows
  * stays listed with a zero count, so it can be cleared.
  */
 export function collectJiraIssueFacets(
@@ -225,7 +209,7 @@ export function collectJiraIssueFacets(
         const none =
           Number(left.value === JIRA_FACET_NONE) - Number(right.value === JIRA_FACET_NONE);
         if (none !== 0) return none;
-        if (key === "sprint" || key === "status") {
+        if (key === "status") {
           return (
             (left.rank ?? Infinity) - (right.rank ?? Infinity) ||
             compareByName(left.label, right.label)
@@ -239,14 +223,12 @@ export function collectJiraIssueFacets(
     assignee: collect("assignee"),
     priority: collect("priority"),
     issueType: collect("issueType"),
-    sprint: collect("sprint"),
     status: collect("status"),
   };
 }
 
 /**
- * Values within a facet are alternatives (an issue in several sprints matches any of them); facets
- * narrow each other. An empty facet is off.
+ * Values within a facet are alternatives; facets narrow each other. An empty facet is off.
  */
 export function matchesJiraIssueFacets(
   issue: JiraIssueSummary,
