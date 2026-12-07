@@ -413,7 +413,7 @@ it.effect("finds known pull requests that name the issue in their branch or titl
   );
 });
 
-it.effect("linked threads leave out dismissed links and deleted threads", () => {
+it.effect("linked threads leave out unlinked issues and deleted threads", () => {
   const jira = makeJira(() => ({ status: 500, body: null }));
   return Effect.gen(function* () {
     const kept = ThreadId.make("thread:kept");
@@ -424,7 +424,7 @@ it.effect("linked threads leave out dismissed links and deleted threads", () => 
     yield* linkIssue(kept, "ABC-7", "manual");
     yield* linkIssue(archived, "ABC-7", "agent");
     yield* archiveThread(archived);
-    yield* linkIssue(dismissed, "ABC-7", "branch");
+    yield* linkIssue(dismissed, "ABC-7", "manual");
     yield* unlinkIssue(dismissed, "ABC-7");
     yield* linkIssue(deleted, "ABC-7", "agent");
     yield* deleteThread(deleted);
@@ -435,11 +435,11 @@ it.effect("linked threads leave out dismissed links and deleted threads", () => 
     });
     expect(
       found
-        .map((thread) => [thread.id, thread.source, thread.archivedAt !== null])
+        .map((thread) => [thread.id, thread.archivedAt !== null])
         .toSorted(([left], [right]) => String(left).localeCompare(String(right))),
     ).toEqual([
-      [archived, "agent", true],
-      [kept, "manual", false],
+      [archived, true],
+      [kept, false],
     ]);
     expect(jira.requests).toEqual([]);
   }).pipe(

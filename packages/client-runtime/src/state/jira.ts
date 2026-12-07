@@ -11,7 +11,6 @@ import {
   type EnvironmentId,
   type JiraCapabilities,
   type JiraIssueKey,
-  type ThreadJiraIssueLink,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -235,13 +234,6 @@ export function resolveJiraCapabilities(
   const value = Option.getOrNull(AsyncResult.value(result));
   if (value !== null) return value;
   return result._tag === "Failure" ? JIRA_NOT_CONFIGURED : null;
-}
-
-/** Links a client shows: `branch-dismissed` is a tombstone that keeps the detector from re-adding. */
-export function visibleThreadJiraIssues(
-  links: ReadonlyArray<ThreadJiraIssueLink> | undefined,
-): ReadonlyArray<ThreadJiraIssueLink> {
-  return (links ?? []).filter((link) => link.source !== "branch-dismissed");
 }
 
 /** A stable string identity for an issue, for React keys and comparisons. */

@@ -2,9 +2,9 @@ import { IssueOperationError, JIRA_ISSUE_TRACKER_KIND } from "@t3tools/contracts
 import * as Effect from "effect/Effect";
 
 const PROPOSAL_TOOL = {
-  create: "propose_jira_issues",
-  comment: "propose_jira_comment",
-  setState: "propose_jira_transition",
+  create: "propose_issues",
+  comment: "propose_issue_comment",
+  setState: "propose_issue_state",
 } as const;
 
 /**

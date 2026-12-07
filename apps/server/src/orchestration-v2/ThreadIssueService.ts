@@ -7,7 +7,7 @@
  */
 import {
   CommandId,
-  threadLinksIssue,
+  threadIssueKeysEqual,
   type IssueLinkedThreadsResult,
   type IssueOperationError,
   type IssueRef,
@@ -69,7 +69,11 @@ const make = Effect.gen(function* () {
   const isLinked = (threadId: ThreadId, key: ThreadIssueKey) =>
     orchestrator
       .getThreadShell(threadId)
-      .pipe(Effect.map((thread) => thread !== null && threadLinksIssue(thread, key)));
+      .pipe(
+        Effect.map(
+          (thread) => thread?.issues?.some((link) => threadIssueKeysEqual(link, key)) === true,
+        ),
+      );
 
   const link: ThreadIssueService["Service"]["link"] = Effect.fn("ThreadIssueService.link")(
     function* (input) {

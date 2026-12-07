@@ -403,10 +403,10 @@ it.effect("approves a proposal only as a signed-in user with their own token, on
     });
     assert.isNull((yield* projections.getThreadShell(threadId))?.pendingRuntimeRequest ?? null);
     assert.deepStrictEqual(
-      (yield* threadLinks(threadId)).map((link) => [link.key, link.source, link.linkedByUserId]),
+      (yield* threadLinks(threadId)).map((link) => [link.key, link.source]),
       [
-        ["ABC-101", "agent", ALICE],
-        ["ABC-102", "agent", ALICE],
+        ["ABC-101", "agent"],
+        ["ABC-102", "agent"],
       ],
     );
     const sql = yield* SqlClient.SqlClient;
