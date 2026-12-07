@@ -1,11 +1,11 @@
 # Jira
 
-T3 Code reads your Jira Cloud site so you can see issues next to your threads. You
-can browse issues by saved filter, open an issue, link it to a thread, and start a
-thread from it.
+T3 Code reads your Jira Cloud site so you can see issues next to your threads. Jira
+issues show on the Issues page with your projects' other issues, where you can open
+one and link it to a thread.
 
 T3 Code changes Jira as you, with your own token. That covers changes you approve
-after an agent proposes them, and the comments and status moves you make yourself. The
+after an agent proposes them, and the changes you make yourself on the Issues page. The
 one thing the server writes with its own identity is a link on the Jira issue back to a
 linked thread. Everything else is read-only. See
 [Agents that write to Jira](#agents-that-write-to-jira) and
@@ -13,18 +13,15 @@ linked thread. Everything else is read-only. See
 
 ## What you can do
 
-- Browse issues on the Issues page, using a Jira saved filter as the view.
-- Open an issue to see its summary, status, assignee, description, and comments.
-  The detail also lists the pull requests and threads that mention the issue.
+- [Read a Jira project's issues](#read-jira-issues) on the Issues page, and open an
+  issue to see its description and comments.
 - Link an issue to a thread.
-- Start a new thread from an issue.
 - [Start a thread automatically](#start-a-thread-from-jira) when a linked issue
-  changes status, labels, or assignee.
+  changes status, labels, or assignee, or when an issue matches a
+  [Jira query](../project-settings.md#jira-query).
 - Approve issues, comments, and transitions that an agent proposes.
-- Post a comment or move an issue to another status from the issue's detail. You act
-  as yourself, so this needs your [personal Jira token](#use-your-own-jira-token) for
-  the issue's site and permission to operate the environment. Readers cannot. A move
-  offers only the statuses Jira currently allows for the issue.
+- Comment on an issue, change its status, and edit it from the Issues page. You act as
+  yourself, so this needs your [personal Jira token](#use-your-own-jira-token).
 - Let an agent [watch a linked issue](#watch-linked-issues) and pick up where it
   left off when the issue changes.
 
@@ -102,11 +99,10 @@ permissions. Pick the reader's Jira permissions with that in mind, and use a
 dedicated service account if you want to limit what the team can see.
 
 When the server uses organisation sign-in, each signed-in user can store a personal
-Jira token instead. While it is stored, your Issues page and issue details read Jira
-as you, so you see what your own Jira account can see, and changes you approve are
-made as you. So are the comments and moves you make from an issue's detail. Everyone
-without a token still reads as the reader identity and cannot approve changes,
-comment, or move issues.
+Jira token instead. While it is stored, the Issues page reads Jira as you, so you see
+what your own Jira account can see, and the changes you make or approve are made as
+you. Everyone without a token still reads as the reader identity and cannot approve
+changes or change issues.
 
 Agents never receive your token. Background work, such as linking branches,
 refreshing linked issues, watching issues, and writing thread links, always uses the
@@ -120,7 +116,7 @@ server's identities.
 2. In T3 Code, open Settings → Account and enter the email of your Atlassian account
    and the token.
 
-The token needs `write:jira-work` for approvals, comments, and status moves.
+The token needs `write:jira-work` for approvals and changes you make on the Issues page.
 
 T3 Code checks the token with Jira before saving it. A rejected token is not saved.
 The token can only be for a site the server is configured for. The server stores it
@@ -130,38 +126,18 @@ If Jira later rejects the stored token, the Issues page says so and points you t
 Settings → Account. There you can test, replace, or remove the token. Without a
 token, you read as the reader identity again.
 
-## Views from saved filters
+## Read Jira issues
 
-The Issues page shows one Jira saved filter at a time. Pick any filter you can see.
-Favourites come first.
-
-T3 Code reads the filter's name and JQL from Jira each time, so editing the filter in
-Jira changes the view. To mirror a board, use the board's filter.
-
-Issues are grouped by status category, which is To Do, In Progress, or Done. Status
-names differ between projects, so the category is the only grouping that works
-across them. You can narrow the list by assignee, priority, issue type, and status,
-and clear the filters again. For a one-off query, use ad-hoc JQL.
-
-To list a sprint, save a filter with JQL like this:
-
-```text
-project = ABC AND sprint in openSprints() ORDER BY Rank
-project = ABC AND sprint in futureSprints()
-project = ABC AND sprint in closedSprints()
-```
-
-## List a Jira project with a project's other issues
-
-A project can also list a Jira project's issues in the tracker-neutral issue list, the
-one that shows GitHub, GitLab, and Linear issues. Under Settings → Source control &
+Jira issues show on the Issues page, with the GitHub, GitLab, and Linear issues of your
+projects. A project lists the Jira projects bound to it: under Settings → Source control &
 issues, expand **Jira** and pick one or more Jira projects for the project. There is no
 key to enter: the server's reader identity reads Jira, so the row offers no connect or
 disconnect control. Only projects on the reader identity's site are offered.
 
 In that list you can search the Jira group, filter it by state, label, and assignee,
-and open an issue to read its description and comments. A Jira issue URL in a message
-opens the same panel.
+and open an issue to read its description and comments. To find one issue, type its
+key, such as `ABC-123`, in the search box. A Jira issue URL in a message opens the same
+panel, and so does an issue key on an agent's proposal card.
 
 With [your own Jira token](#use-your-own-jira-token) stored, the list and the panel
 read Jira as you, so the **Assigned to me**, **Opened by me**, and **Mentioning me**
@@ -176,7 +152,10 @@ Markdown cannot keep, such as attachments, mentions or panels, can only be edite
 Without a token the Jira group is read-only and reads as the reader identity. The
 panel says so where the comment box would be. Agents cannot change Jira this way
 either. See [Agents that write to Jira](#agents-that-write-to-jira).
-To use a saved filter, use the Jira Issues page described above.
+
+Saved filters and JQL are not used for reading on the Issues page. A
+[Jira query](../project-settings.md#jira-query) trigger can still run a saved filter or
+JQL to start threads.
 
 ## Link issues to threads
 
@@ -194,16 +173,8 @@ When Jira is configured, agents also get `watch_issue` and `unwatch_issue`, and 
 proposal tools described under [Agents that write to Jira](#agents-that-write-to-jira).
 These tools work only on Jira issues.
 
-An issue's detail on the Jira Issues page lists pull requests whose branch or title
-contains its key. Only pull requests linked to threads in T3 Code are considered.
-
-Choosing "Start thread from issue" on the Issues page fills a new thread's message
-with the issue. When the thread starts in a new worktree, the worktree's branch is
-named after the issue and contains its key, so the thread links itself. If a branch
-with that name already exists, T3 Code adds a numbered suffix. Clear the name before
-you send to let T3 Code name the branch as usual, then link the issue by hand if the
-branch lacks the key. A thread that runs locally only gets the suggested branch name
-in its message.
+To start work on an issue in a new thread, name the thread's branch after the issue
+key, such as `abc-123-login`, so the thread links itself.
 
 ## Link back to the thread
 
