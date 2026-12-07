@@ -180,21 +180,22 @@ To use a saved filter, use the Jira Issues page described above.
 
 ## Link issues to threads
 
-Link an issue from the thread's details or the command palette. Enter the key, such as
-`ABC-123`, or the issue's browse URL.
+A Jira issue links to a thread like any other issue and shows with the thread's other
+linked issues. Open the issue, for example from the project's issue list or a Jira
+issue URL in a message, and choose **Link to this thread**. Agents link issues with
+`link_issue`.
 
 T3 Code also links automatically. If a thread's branch name contains the key of an
 issue that exists, for example `feature/abc-123-login`, the link appears shortly after
 the branch is set. When a branch contains several keys, the first one counts. Once you
 unlink an issue, the branch does not link it again.
 
-When Jira is configured, agents in a thread are told about T3 Code's link tools
-`link_jira_issue`, `unlink_jira_issue`, `list_thread_jira_issues`, `watch_jira_issue`
-and `unwatch_jira_issue`, and can use them to manage links and watches.
+When Jira is configured, agents also get `watch_issue` and `unwatch_issue`, and the
+proposal tools described under [Agents that write to Jira](#agents-that-write-to-jira).
+These tools work only on Jira issues.
 
-Linked issues refresh their summary and status every few minutes. An issue's detail
-lists pull requests whose branch or title contains its key. Only pull requests
-linked to threads in T3 Code are considered.
+An issue's detail on the Jira Issues page lists pull requests whose branch or title
+contains its key. Only pull requests linked to threads in T3 Code are considered.
 
 Choosing "Start thread from issue" on the Issues page fills a new thread's message
 with the issue. When the thread starts in a new worktree, the worktree's branch is
@@ -217,9 +218,10 @@ skips the link without an error. This is the only thing the server writes on its
 
 ## Watch linked issues
 
-A thread can watch a linked issue. Use the eye on the issue's row in the thread's
-Jira section, or ask the agent to watch it and it calls `watch_jira_issue`. The
-agent stops watching with `unwatch_jira_issue`.
+A thread can watch a linked issue. Open the issue from the thread and use the eye next
+to **Unlink from this thread**, or ask the agent to watch it and it calls
+`watch_issue`. The agent stops watching with `unwatch_issue`. While a watch runs, the
+thread lists it with its other background work.
 
 The server checks a watched issue every two minutes, with the server's identity, and
 wakes the agent when someone else comments, the issue moves to another status
@@ -235,8 +237,9 @@ archived, or settles. Subagents cannot watch issues.
 
 ## Agents that write to Jira
 
-An agent can propose creating issues, posting a comment, moving an issue to
-another status, or adding labels to an issue. Adding labels keeps the labels the
+An agent can propose creating issues (`propose_issues`), posting a comment
+(`propose_issue_comment`), moving an issue to another status (`propose_issue_state`),
+or adding labels to an issue (`propose_issue_labels`). Adding labels keeps the labels the
 issue already has. The proposal appears as a card in the thread, and the thread shows
 as waiting for you. You can edit the proposal, then approve or reject it. Nothing is
 written until someone approves, whatever the thread's access mode, and the card
@@ -272,7 +275,7 @@ thread links, use a [Jira query](../project-settings.md#jira-query) trigger or a
 
    ```text
    Work on Jira issue {{event.key}}: {{event.summary}} ({{event.url}}).
-   Link the issue to this thread with link_jira_issue, then plan the change and
+   Link the issue to this thread with link_issue, then plan the change and
    start on it.
    ```
 
@@ -295,7 +298,7 @@ URL: a [T3 Connect](../remote-access.md) tunnel or a server deployed with
    ```text
    Work on Jira issue {{body.issue.key}}: {{body.issue.summary}} ({{body.issue.url}}).
    Requested by {{body.actor}} in Jira. Link the issue to this thread with
-   link_jira_issue, then plan the change and start on it.
+   link_issue, then plan the change and start on it.
    ```
 
 3. In Jira, open **Project settings → Automation** and create a rule. Use the
@@ -317,6 +320,6 @@ URL: a [T3 Connect](../remote-access.md) tunnel or a server deployed with
    ```
 
 `jsonEncode` escapes quotes in the summary and name so the body stays valid JSON.
-The agent links the issue with `link_jira_issue`, or the thread links itself when
+The agent links the issue with `link_issue`, or the thread links itself when
 its branch name contains the key. To start exactly one thread per label, add an
 **Edit issue** action to the rule that removes the label afterwards.

@@ -33,7 +33,7 @@ describe("renderTriageInstructions", () => {
     );
     assert.include(
       text,
-      "Propose the label `needs-triage` on the issue with `propose_jira_labels` and wait for the decision.",
+      "Propose the label `needs-triage` on the issue with `propose_issue_labels` and wait for the decision.",
     );
     assert.notInclude(text, "If no tool can add a label");
     assert.include(text, "`<trigger-data-…>`");
@@ -46,7 +46,7 @@ describe("renderTriageInstructions", () => {
       "Add the label `needs-triage` to the item through the tool for its source",
     );
     assert.include(text, "If no tool can add a label, say so.");
-    assert.notInclude(text, "propose_jira_labels");
+    assert.notInclude(text, "propose_issue_labels");
   });
 
   it.each([
