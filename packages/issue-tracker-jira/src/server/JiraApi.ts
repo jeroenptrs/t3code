@@ -117,6 +117,8 @@ interface JiraSite {
   readonly origin: string;
   readonly email: string;
   readonly token: string;
+  // Fork: where requests go; the gateway when the credential carries a cloud id.
+  readonly api: string;
 }
 
 export const fail = (
@@ -150,15 +152,19 @@ export function siteOrigin(site: string): string | null {
 const toSite = (operation: string, credential: IssueTrackerCredential) => {
   const origin = siteOrigin(credential.fields["site"] ?? "");
   const email = credential.fields["email"]?.trim() ?? "";
+  // Fork: a cloud id goes through Atlassian's gateway, where a scoped token needs no email.
+  const cloudId = credential.fields["cloudId"]?.trim() ?? "";
   if (origin === null) {
     return Effect.fail(
       fail(operation, "unauthenticated", "Enter the Jira site as yourteam.atlassian.net."),
     );
   }
-  if (email.length === 0) {
+  if (email.length === 0 && cloudId.length === 0) {
     return Effect.fail(fail(operation, "unauthenticated", "Enter the Jira account's email."));
   }
-  return Effect.succeed<JiraSite>({ origin, email, token: credential.token });
+  // Fork: issue URLs still name the site.
+  const api = cloudId ? `https://api.atlassian.com/ex/jira/${encodeURIComponent(cloudId)}` : origin;
+  return Effect.succeed<JiraSite>({ origin, email, token: credential.token, api });
 };
 
 function retryAt(value: string | undefined, now: number): number | undefined {
@@ -309,11 +315,17 @@ export const make = Effect.gen(function* () {
       request.credential === undefined
         ? yield* storedSite(operation)
         : yield* toSite(operation, request.credential);
-    const base = HttpClientRequest.make(request.method)(`${site.origin}${request.path}`, {
+    const base = HttpClientRequest.make(request.method)(`${site.api}${request.path}`, {
       urlParams: Object.entries(request.query ?? {}).flatMap(([key, value]) =>
         value === undefined ? [] : [[key, String(value)] as const],
       ),
-    }).pipe(HttpClientRequest.acceptJson, HttpClientRequest.basicAuth(site.email, site.token));
+    }).pipe(
+      HttpClientRequest.acceptJson,
+      // Fork: a credential with no email is a scoped token, sent as a bearer token.
+      site.email
+        ? HttpClientRequest.basicAuth(site.email, site.token)
+        : HttpClientRequest.bearerToken(site.token),
+    );
     const unreachable = (cause: unknown) =>
       fail(operation, "failed", "Jira could not be reached.", { cause });
     // The deadline covers the body too: a site can send its headers and then stall.
