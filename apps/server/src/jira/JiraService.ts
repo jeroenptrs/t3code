@@ -20,14 +20,7 @@ import {
   type JiraProjectSprint,
   type JiraSearchInput,
   type JiraSearchResult,
-  type JiraSetSprintInput,
-  type JiraSetSprintResult,
-  type JiraSetStoryPointsInput,
-  type JiraSprintsInput,
-  type JiraSprintsResult,
   type JiraTransitionIssueInput,
-  type JiraVelocityInput,
-  type JiraVelocityResult,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -52,19 +45,16 @@ import {
   toIssueSummary,
   toJiraUser,
   toProjectSprints,
-  toStoryPoints,
   toTransition,
   type JiraFieldIds,
 } from "./issueMapping.ts";
 import { listJiraIssueLinkedThreads, listJiraIssuePullRequests } from "./localLinks.ts";
 import { markdownToAdf } from "./markdownToAdf.ts";
 import {
-  aggregateVelocity,
   mergeProjectSprints,
   parseSprintSuggestion,
   sprintNameHasPrefix,
   sprintSuggestionPrefixes,
-  type JiraVelocityRow,
 } from "./sprints.ts";
 
 /** Who a UI request is for. */
@@ -105,11 +95,6 @@ const SPRINT_SEARCH_LIMIT = 100;
 const SPRINT_SEARCH_ROUNDS = 5;
 /** Autocomplete requests per sprints read, each for one name prefix. */
 const SPRINT_SUGGESTION_PREFIXES = 3;
-const VELOCITY_PAGE_SIZE = 100;
-/** Issues a velocity read pages through, newest created first, before calling it partial. */
-const VELOCITY_ISSUE_LIMIT = 500;
-const DEFAULT_VELOCITY_SPRINTS = 6;
-const SET_SPRINT_CONCURRENCY = 4;
 
 const signInRequired = new JiraError({
   reason: "forbidden",
@@ -201,22 +186,6 @@ export class JiraService extends Context.Service<
       input: JiraCreateMetaInput,
       options?: JiraRequestOptions,
     ) => Effect.Effect<JiraCreateMeta, JiraError>;
-    /**
-     * The project's active and future sprints as the caller sees them, empty ones included when
-     * Jira's JQL autocomplete finds them by name.
-     */
-    readonly sprints: (
-      input: JiraSprintsInput,
-      options?: JiraRequestOptions,
-    ) => Effect.Effect<JiraSprintsResult, JiraError>;
-    /**
-     * Committed and completed points of the project's recent closed sprints, from the issues the
-     * caller can see. The sprint report is Agile API only, so this sums the issues' sprint fields.
-     */
-    readonly velocity: (
-      input: JiraVelocityInput,
-      options?: JiraRequestOptions,
-    ) => Effect.Effect<JiraVelocityResult, JiraError>;
     /** The site's sprint and story point field ids as `identity` sees them. */
     readonly fieldIds: (identity: JiraServerIdentity) => Effect.Effect<JiraFieldIds, JiraError>;
     /**
@@ -234,20 +203,6 @@ export class JiraService extends Context.Service<
     readonly transitionIssue: (
       userId: AuthUserId | undefined,
       input: JiraTransitionIssueInput,
-    ) => Effect.Effect<void, JiraError>;
-    /**
-     * Moves issues into a sprint, or back to the backlog, as the caller's personal token. Each
-     * issue is written on its own and a refusal is reported per issue; a rejected token fails
-     * the call. Rank is left alone, and Jira decides which sprints take issues.
-     */
-    readonly setSprint: (
-      userId: AuthUserId | undefined,
-      input: JiraSetSprintInput,
-    ) => Effect.Effect<JiraSetSprintResult, JiraError>;
-    /** Sets or clears an issue's story points as the caller's personal token. */
-    readonly setStoryPoints: (
-      userId: AuthUserId | undefined,
-      input: JiraSetStoryPointsInput,
     ) => Effect.Effect<void, JiraError>;
   }
 >()("t3/jira/JiraService") {}
@@ -767,84 +722,13 @@ const make = Effect.gen(function* () {
   const projectSprints = (
     identity: JiraServerIdentity,
     projectKey: string,
-    refresh?: boolean,
   ): Effect.Effect<ReadonlyArray<JiraProjectSprint>, JiraError> =>
-    cache.get("sprints", cacheKey(identity, projectKey), readProjectSprints(identity, projectKey), {
-      refresh,
-    });
-
-  const sprints: JiraService["Service"]["sprints"] = Effect.fn("JiraService.sprints")(
-    function* (input, options) {
-      yield* annotateActingUser(options);
-      const identity = yield* readIdentity(input.site, options);
-      const found = yield* projectSprints(identity, input.projectKey, input.refresh).pipe(
-        asIdentity(identity),
-      );
-      return { sprints: found };
-    },
-  );
-
-  /**
-   * The project's issues in closed sprints, newest first, up to the cap. Created order keeps
-   * recent sprints' issues ahead of a bulk edit to old ones, so a cap cuts the oldest sprints.
-   */
-  const readVelocityRows = Effect.fn("JiraService.readVelocityRows")(function* (
-    identity: JiraServerIdentity,
-    projectKey: string,
-  ) {
-    const ids = yield* fieldIds(identity);
-    const rows: Array<JiraVelocityRow> = [];
-    if (ids.sprint === null) return { rows, partial: false };
-    const sprintField = ids.sprint;
-    const fields = [
-      sprintField,
-      ...(ids.storyPoints === null ? [] : [ids.storyPoints]),
-      "resolutiondate",
-    ];
-    let nextPageToken: string | undefined;
-    while (true) {
-      const page = yield* api.searchJql(identity, {
-        jql: `project = "${projectKey}" AND sprint in closedSprints() ORDER BY created DESC`,
-        fields,
-        maxResults: Math.min(VELOCITY_PAGE_SIZE, VELOCITY_ISSUE_LIMIT - rows.length),
-        nextPageToken,
-      });
-      const issues = page.issues ?? [];
-      for (const issue of issues) {
-        const issueFields = issue.fields ?? {};
-        rows.push({
-          sprints: toProjectSprints(issueFields[sprintField]),
-          storyPoints: toStoryPoints(issueFields, ids),
-          resolutionDate: toIsoDateTime(issueFields.resolutiondate),
-        });
-      }
-      nextPageToken = page.nextPageToken ?? undefined;
-      if (nextPageToken === undefined || issues.length === 0) return { rows, partial: false };
-      if (rows.length >= VELOCITY_ISSUE_LIMIT) return { rows, partial: true };
-    }
-  });
-
-  const velocity: JiraService["Service"]["velocity"] = Effect.fn("JiraService.velocity")(
-    function* (input, options) {
-      yield* annotateActingUser(options);
-      const identity = yield* readIdentity(input.site, options);
-      const { rows, partial } = yield* cache
-        .get(
-          "velocity",
-          cacheKey(identity, input.projectKey),
-          readVelocityRows(identity, input.projectKey),
-          { refresh: input.refresh },
-        )
-        .pipe(asIdentity(identity));
-      return { ...aggregateVelocity(rows, input.lastN ?? DEFAULT_VELOCITY_SPRINTS), partial };
-    },
-  );
+    cache.get("sprints", cacheKey(identity, projectKey), readProjectSprints(identity, projectKey));
 
   const createMeta: JiraService["Service"]["createMeta"] = Effect.fn("JiraService.createMeta")(
     function* (input, options) {
       yield* annotateActingUser(options);
       const identity = yield* readIdentity(input.site, options);
-      // Sprints are cached on their own, so a sprints refresh reaches the proposal card too.
       const [issueTypes, sprints] = yield* Effect.all(
         [
           cache.get(
@@ -918,80 +802,6 @@ const make = Effect.gen(function* () {
     yield* cache.invalidate("issue", cacheKey(identity, input.key));
   });
 
-  /**
-   * After a write as `identity`, its reads the write changed: the issues, and every search, since
-   * list pages and planning sections are JQL searches. Sprints and velocity stay: moving issues
-   * between open sprints or the backlog changes neither the list of sprints nor closed sprints'
-   * points. Other identities' reads, such as the service reader's, are left to expire.
-   */
-  const invalidateWritten = (identity: JiraServerIdentity, keys: ReadonlyArray<string>) =>
-    Effect.all(
-      [
-        Effect.forEach(keys, (key) => cache.invalidate("issue", cacheKey(identity, key)), {
-          discard: true,
-        }),
-        cache.invalidateMatching(
-          "search",
-          (key) => (JSON.parse(key) as ReadonlyArray<unknown>)[0] === identity.name,
-        ),
-      ],
-      { discard: true },
-    );
-
-  const setSprint: JiraService["Service"]["setSprint"] = Effect.fn("JiraService.setSprint")(
-    function* (userId, input) {
-      const identity = yield* writeIdentity(userId, input.site);
-      const sprintField = (yield* fieldIds(identity).pipe(asIdentity(identity))).sprint;
-      if (sprintField === null) {
-        return yield* new JiraError({
-          reason: "invalid",
-          message: `Jira at ${identity.site} has no sprint field.`,
-        });
-      }
-      const keys = [...new Set(input.keys)];
-      // A rejected token would fail every other issue the same way, so it fails the call; the
-      // writes that landed before it are still invalidated.
-      const outcomes = yield* Effect.forEach(
-        keys,
-        (key) =>
-          api.editIssue(identity, key, { [sprintField]: input.sprintId }).pipe(
-            asIdentity(identity),
-            Effect.as({ key, message: null }),
-            Effect.catchTags({
-              JiraError: (error) =>
-                error.reason === "unauthorized"
-                  ? Effect.fail(error)
-                  : Effect.succeed({ key, message: error.message }),
-            }),
-          ),
-        { concurrency: SET_SPRINT_CONCURRENCY },
-      ).pipe(Effect.ensuring(invalidateWritten(identity, keys)));
-      return {
-        updated: outcomes.flatMap((outcome) => (outcome.message === null ? [outcome.key] : [])),
-        failed: outcomes.flatMap(({ key, message }) =>
-          message === null ? [] : [{ key, message }],
-        ),
-      };
-    },
-  );
-
-  const setStoryPoints: JiraService["Service"]["setStoryPoints"] = Effect.fn(
-    "JiraService.setStoryPoints",
-  )(function* (userId, input) {
-    const identity = yield* writeIdentity(userId, input.site);
-    const storyPointsField = (yield* fieldIds(identity).pipe(asIdentity(identity))).storyPoints;
-    if (storyPointsField === null) {
-      return yield* new JiraError({
-        reason: "invalid",
-        message: `Jira at ${identity.site} has no story points field.`,
-      });
-    }
-    yield* api
-      .editIssue(identity, input.key, { [storyPointsField]: input.storyPoints })
-      .pipe(asIdentity(identity));
-    yield* invalidateWritten(identity, [input.key]);
-  });
-
   return JiraService.of({
     readAs,
     capabilities,
@@ -1005,13 +815,9 @@ const make = Effect.gen(function* () {
     linkedThreads,
     pullRequestsForIssue,
     createMeta,
-    sprints,
-    velocity,
     fieldIds,
     addComment,
     transitionIssue,
-    setSprint,
-    setStoryPoints,
   });
 });
 
