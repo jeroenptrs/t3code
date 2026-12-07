@@ -1337,8 +1337,8 @@ export function withSessionUserAttribution(
   userId: AuthUserId | null,
 ): OrchestrationV2Command {
   if (command.type !== "thread.create") return command;
-    const { createdByUserId: _clientValue, ...rest } = command;
-    return userId === null ? rest : { ...rest, createdByUserId: userId };
+  const { createdByUserId: _clientValue, ...rest } = command;
+  return userId === null ? rest : { ...rest, createdByUserId: userId };
 }
 
 function hasCompatibleOrchestrationProtocol(url: URL): boolean {
@@ -4219,27 +4219,27 @@ export const layerWsRpc = (
         [WS_METHODS.filesystemGetMetadata]: Effect.fn("ws.filesystemGetMetadata")(function* (
           input: FilesystemGetMetadataInput,
         ) {
-            // Paths a confined session cannot read report no metadata, like a missing file,
-            // so one outside path does not fail the whole batch.
-            const readable = yield* Effect.forEach(
-              input.paths,
-              (targetPath) =>
-                workspaceReadAccess.ensureReadable(currentSession.scopes, targetPath).pipe(
-                  Effect.as(true),
-                  Effect.orElseSucceed(() => false),
-                ),
-              { concurrency: 8 },
-            );
-            const paths = input.paths.filter((_, index) => readable[index]);
-            const { entries } =
-              paths.length === 0
-                ? { entries: [] }
-                : yield* workspaceFileSystem.getMetadata({ paths });
-            let next = 0;
-            return {
-              entries: readable.map((allowed) => (allowed ? (entries[next++] ?? null) : null)),
-            };
-          }),
+          // Paths a confined session cannot read report no metadata, like a missing file,
+          // so one outside path does not fail the whole batch.
+          const readable = yield* Effect.forEach(
+            input.paths,
+            (targetPath) =>
+              workspaceReadAccess.ensureReadable(currentSession.scopes, targetPath).pipe(
+                Effect.as(true),
+                Effect.orElseSucceed(() => false),
+              ),
+            { concurrency: 8 },
+          );
+          const paths = input.paths.filter((_, index) => readable[index]);
+          const { entries } =
+            paths.length === 0
+              ? { entries: [] }
+              : yield* workspaceFileSystem.getMetadata({ paths });
+          let next = 0;
+          return {
+            entries: readable.map((allowed) => (allowed ? (entries[next++] ?? null) : null)),
+          };
+        }),
         [WS_METHODS.filesystemBrowse]: (input) =>
           workspaceEntries.browse(input).pipe(
             Effect.mapError(
@@ -4970,9 +4970,6 @@ const layerWsJiraRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
       return ServerWsJiraRpcGroup.of({
         [WS_METHODS.jiraCapabilities]: () => jira.capabilities(request),
         [WS_METHODS.jiraFilters]: (input) => jira.filters(input, request),
-        [WS_METHODS.jiraFilter]: (input) => jira.filter(input, request),
-        [WS_METHODS.jiraSearch]: (input) => jira.search(input, request),
-        [WS_METHODS.jiraIssue]: (input) => jira.issue(input, request),
         [WS_METHODS.jiraSetPersonalToken]: (input) => credentials.set(currentSession.userId, input),
         [WS_METHODS.jiraTestPersonalToken]: () => credentials.test(currentSession.userId),
         [WS_METHODS.jiraClearPersonalToken]: () => credentials.clear(currentSession.userId),
@@ -4981,9 +4978,6 @@ const layerWsJiraRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
           Effect.annotateCurrentSpan("orchestration_v2.thread_id", input.threadId).pipe(
             Effect.andThen(proposals.decide(currentSession.userId, input)),
           ),
-        [WS_METHODS.jiraAddComment]: (input) => jira.addComment(currentSession.userId, input),
-        [WS_METHODS.jiraTransitionIssue]: (input) =>
-          jira.transitionIssue(currentSession.userId, input),
       });
     }),
   );
@@ -5008,13 +5002,13 @@ const layerWsInsightsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession
 
 const layerWsFactoriesRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
   ServerWsFactoriesRpcGroup.toLayer(
-  Effect.gen(function* () {
-    const factories = yield* FactoryService.FactoryService;
+    Effect.gen(function* () {
+      const factories = yield* FactoryService.FactoryService;
       const skills = yield* FactorySkillStore.FactorySkillStore;
-    return ServerWsFactoriesRpcGroup.of({
-      [WS_METHODS.factoriesList]: (input) => factories.list(input.projectId),
-      [WS_METHODS.factoriesRead]: (input) => factories.read(input.factoryId),
-      [WS_METHODS.factoriesSave]: (input) => factories.save(input),
+      return ServerWsFactoriesRpcGroup.of({
+        [WS_METHODS.factoriesList]: (input) => factories.list(input.projectId),
+        [WS_METHODS.factoriesRead]: (input) => factories.read(input.factoryId),
+        [WS_METHODS.factoriesSave]: (input) => factories.save(input),
         [WS_METHODS.factoriesDelete]: (input) => factories.delete(input.factoryId),
         [WS_METHODS.factoriesSkillsList]: (input) => skills.list(input),
         [WS_METHODS.factoriesSkillsRead]: (input) => skills.read(input),
@@ -5030,8 +5024,8 @@ const layerWsFactoriesRpc = (currentSession: EnvironmentAuth.AuthenticatedSessio
           factories.setWorkItemFailureDismissed(currentSession.userId ?? null, input),
         [WS_METHODS.factoriesWorkItemsDrop]: (input) =>
           factories.dropWorkItem(currentSession.userId ?? null, input),
-    });
-  }),
+      });
+    }),
   );
 
 // Default socket-level Defect frames end every pending client request.

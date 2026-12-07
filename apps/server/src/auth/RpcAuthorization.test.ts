@@ -113,13 +113,6 @@ describe("RPC authorization scopes", () => {
     ]);
   });
 
-  it("lets only operators comment on or move a Jira issue", () => {
-    for (const method of [WS_METHODS.jiraAddComment, WS_METHODS.jiraTransitionIssue]) {
-      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
-      expect(clientRpcRequiredScopes(method, undefined)).toEqual([AuthOrchestrationOperateScope]);
-    }
-  });
-
   it("keeps Insights behind the administrator-only scopes", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.insightsOverview)).toBe(AuthInsightsReadScope);
     expect(requiredScopeForRpcMethod(WS_METHODS.insightsConfig)).toBe(AuthInsightsReadScope);
