@@ -12,8 +12,8 @@ import {
   type IssueRef,
   type ThreadIssueKey,
   type ThreadIssueLinkSource,
+  threadIssueKeysEqual,
 } from "@t3tools/contracts/issue";
-import { threadLinksIssue } from "@t3tools/contracts/jira";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -68,7 +68,11 @@ const make = Effect.gen(function* () {
   const isLinked = (threadId: ThreadId, key: ThreadIssueKey) =>
     orchestrator
       .getThreadShell(threadId)
-      .pipe(Effect.map((thread) => thread !== null && threadLinksIssue(thread, key)));
+      .pipe(
+        Effect.map(
+          (thread) => thread?.issues?.some((link) => threadIssueKeysEqual(link, key)) === true,
+        ),
+      );
 
   const link: ThreadIssueService["Service"]["link"] = Effect.fn("ThreadIssueService.link")(
     function* (input) {

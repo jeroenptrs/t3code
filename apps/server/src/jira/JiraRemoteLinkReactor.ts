@@ -1,6 +1,7 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { JiraError, ThreadJiraIssueLink } from "@t3tools/contracts/jira";
+import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type JiraError, JIRA_ISSUE_TRACKER_KIND } from "@t3tools/contracts/jira";
 import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
+import type { ThreadIssueLink } from "@t3tools/contracts/issue";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -22,7 +23,7 @@ import { forkParked } from "../serverActivation.ts";
 import type { JiraServerIdentity } from "./JiraConfig.ts";
 import * as JiraApi from "./JiraApi.ts";
 import * as JiraIdentities from "./JiraIdentities.ts";
-import { listActiveThreadJiraRemoteLinks } from "./localLinks.ts";
+import { listActiveThreadJiraLinks } from "./localLinks.ts";
 
 /** Events catch nearly every change; the full pass converges what they missed or failed. */
 const RECONCILE_INTERVAL = Duration.minutes(10);
@@ -124,13 +125,15 @@ const make = Effect.gen(function* () {
     return loaded;
   });
 
-  const linksOf = (title: string, jiraIssues: ReadonlyArray<ThreadJiraIssueLink>): Links =>
+  const linksOf = (title: string, issues: ReadonlyArray<ThreadIssueLink>): Links =>
     new Map(
-      jiraIssues
-        .filter((link) => link.source !== "branch-dismissed" && configuredSites.has(link.site))
+      issues
+        .filter(
+          (link) => link.tracker === JIRA_ISSUE_TRACKER_KIND && configuredSites.has(link.host),
+        )
         .map((link) => [
-          linkId(link.site, link.key),
-          { site: link.site, key: link.key, title: linkTitle(title) },
+          linkId(link.host, link.key),
+          { site: link.host, key: link.key, title: linkTitle(title) },
         ]),
     );
 
@@ -239,7 +242,7 @@ const make = Effect.gen(function* () {
       return yield* applyThread(origin, environmentId, work.threadId, work.links);
     }
     const all = yield* loadWritten;
-    const rows = yield* listActiveThreadJiraRemoteLinks().pipe(
+    const rows = yield* listActiveThreadJiraLinks().pipe(
       Effect.provideService(SqlClient.SqlClient, sql),
     );
     const byThread = new Map<ThreadId, Map<string, RemoteLink>>();
@@ -288,13 +291,13 @@ const make = Effect.gen(function* () {
       case "thread.unarchived":
       case "thread.deleted":
       case "thread.metadata-updated":
-      case "thread.jira-issues-synced": {
+      case "thread.issue-synced": {
         const thread = event.payload;
         const links =
           thread.archivedAt === null && thread.deletedAt === null
-            ? linksOf(thread.title, thread.jiraIssues ?? [])
+            ? linksOf(thread.title, thread.issues ?? [])
             : new Map<string, RemoteLink>();
-        // Snapshot syncs and unrelated metadata changes leave the links as written.
+        // Watch updates and unrelated metadata changes leave the links as written.
         if (written !== null && sameLinks(written.get(thread.id), links)) return Effect.void;
         return worker.enqueue({ threadId: thread.id, links });
       }
