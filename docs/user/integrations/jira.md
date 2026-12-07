@@ -165,14 +165,17 @@ opens the same panel.
 
 With [your own Jira token](#use-your-own-jira-token) stored, the list and the panel
 read Jira as you, so the **Assigned to me**, **Opened by me**, and **Mentioning me**
-filters mean your own account. For Jira, **Mentioning me** lists the issues you watch. You can also comment and change the status from the panel, and both are made
-as you. The status menu offers the statuses your Jira workflow lets you move the issue
-to from where it is. If two workflow transitions lead to the same status, T3 Code
-cannot tell which one you mean, so make that move in Jira.
+filters mean your own account. For Jira, **Mentioning me** lists the issues you watch.
+From the panel you can also comment, change the status, edit the title and description,
+and change labels and the assignee, as far as your Jira permissions allow. Every change
+is made as you. The status menu offers the statuses your Jira workflow lets you move the
+issue to from where it is. If two workflow transitions lead to the same status, T3 Code
+cannot tell which one you mean, so make that move in Jira. A description with content
+Markdown cannot keep, such as attachments, mentions or panels, can only be edited in Jira.
 
 Without a token the Jira group is read-only and reads as the reader identity. The
-panel says so where the comment box would be. Agents cannot comment or change the
-status this way either. See [Agents that write to Jira](#agents-that-write-to-jira).
+panel says so where the comment box would be. Agents cannot change Jira this way
+either. See [Agents that write to Jira](#agents-that-write-to-jira).
 To use a saved filter, use the Jira Issues page described above.
 
 ## Link issues to threads
