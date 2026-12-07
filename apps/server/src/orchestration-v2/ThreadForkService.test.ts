@@ -1,6 +1,5 @@
 import { assert, it } from "@effect/vitest";
 import {
-  AuthUserId,
   CommandId,
   ContextTransferId,
   EnvironmentId,
@@ -18,6 +17,8 @@ import type {
   OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { AuthUserId } from "@t3tools/contracts/authUser";
+import { IssueTrackerKind } from "@t3tools/contracts/issue";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
@@ -385,34 +386,29 @@ it.effect("marks only requested forks as side chats and inherits parent permissi
   }),
 );
 
-it.effect("keeps the source's Jira links on a fork but not their watches", () =>
+it.effect("does not copy the source's issue watches to a fork", () =>
   Effect.gen(function* () {
-    const link = {
-      site: "acme.atlassian.net",
-      key: "ABC-1",
-      source: "agent" as const,
-      linkedAt: "2026-07-24T09:01:00.000Z",
-      snapshot: null,
-    };
-    const watch = {
-      startedAt: "2026-07-24T09:02:00.000Z",
-      updatedThrough: null,
-      statusCategory: null,
-      assigneeAccountId: null,
-      commentsThrough: "2026-07-24T09:02:00.000Z",
-      wakes: 0,
-    };
     const sourceRun = makeSourceRun("completed");
     const result = yield* planFork(
       sourceRun,
       makeSourceProjection(sourceRun, {
         ...makeSourceThread(),
-        jiraIssues: [
-          { ...link, watch },
-          { ...link, key: "ABC-2" },
+        issueWatches: [
+          {
+            tracker: IssueTrackerKind.make("jira"),
+            host: "acme.atlassian.net",
+            scope: "ABC",
+            key: "ABC-1",
+            startedAt: "2026-07-24T09:02:00.000Z",
+            updatedThrough: null,
+            statusCategory: null,
+            assigneeAccountId: null,
+            commentsThrough: "2026-07-24T09:02:00.000Z",
+            wakes: 0,
+          },
         ],
       }),
     );
-    assert.deepEqual(result.targetThread.jiraIssues, [link, { ...link, key: "ABC-2" }]);
+    assert.equal(result.targetThread.issueWatches, undefined);
   }),
 );
