@@ -68,7 +68,7 @@ export const THREAD_SHELL_WIRE_POLICY = {
   pullRequests: "keep",
   branchPullRequest: "keep",
   issues: "keep",
-  jiraIssues: "keep",
+  issueWatches: "keep", // Fork: issue watches ride on the shell.
   lineage: "derived",
   forkedFrom: "null",
   activeProviderThreadId: "null",

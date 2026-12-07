@@ -43,7 +43,6 @@ import {
   reorderQueuedRun,
   resumeThreadQueue,
   retryWorkspacePreparation,
-  linkThreadJiraIssue,
   linkThreadPullRequest,
   linkThreadIssue,
   respondToThreadApproval,
@@ -63,7 +62,6 @@ import {
   startThreadTurn,
   stopThreadSession,
   unarchiveThread,
-  unlinkThreadJiraIssue,
   unlinkThreadPullRequest,
   unlinkThreadIssue,
   unpinThread,
@@ -72,7 +70,7 @@ import {
   updateThreadMetadata,
   visitThread,
   withCommandDispatch,
-  watchThreadJiraIssue,
+  watchThreadIssue,
   watchThreadPullRequest,
 } from "../operations/commands.ts";
 import { connectionProjectionPhase } from "../connection/model.ts";
@@ -284,9 +282,6 @@ export function createThreadEnvironmentAtoms<R, E>(
     updateMetadata: threadCommand("update-metadata", updateThreadMetadata),
     linkPullRequest: threadCommand("link-pull-request", linkThreadPullRequest),
     unlinkPullRequest: threadCommand("unlink-pull-request", unlinkThreadPullRequest),
-    linkJiraIssue: threadCommand("link-jira-issue", linkThreadJiraIssue),
-    unlinkJiraIssue: threadCommand("unlink-jira-issue", unlinkThreadJiraIssue),
-    watchJiraIssue: threadCommand("watch-jira-issue", watchThreadJiraIssue),
     watchPullRequest: threadCommand("watch-pull-request", watchThreadPullRequest),
     setModelSelection: threadCommand(
       "set-model-selection",
@@ -294,6 +289,8 @@ export function createThreadEnvironmentAtoms<R, E>(
         updateThreadMetadata(input),
     ),
     linkIssue: threadCommand("link-issue", linkThreadIssue),
+    // Fork: Jira issue watches, beside the neutral issue links.
+    watchIssue: threadCommand("watch-issue", watchThreadIssue),
     unlinkIssue: threadCommand("unlink-issue", unlinkThreadIssue),
     setGroup: threadCommand("set-group", setThreadGroup),
     setRuntimeMode: threadCommand("set-runtime-mode", setThreadRuntimeMode),

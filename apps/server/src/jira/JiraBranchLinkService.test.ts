@@ -63,13 +63,13 @@ const layerTest = (config: JiraConfig | undefined, jira: ReturnType<typeof makeJ
 
 const linkSummary = (threadId: ThreadId) =>
   Effect.map(threadLinks(threadId), (links) =>
-    links.map((link) => [link.site, link.key, link.source] as const),
+    links.map((link) => [link.host, link.key, link.source] as const),
   );
 
 it.effect(
-  "links branch keys Jira confirms, once, and leaves linked and dismissed keys alone",
+  "links branch keys Jira confirms, once, and leaves linked and unlinked keys alone",
   () => {
-    const jira = makeJira({ "ABC-12": "ABC-12", "ABC-17": "ABC-17" });
+    const jira = makeJira({ "ABC-12": "ABC-12", "ABC-14": "ABC-14", "ABC-17": "ABC-17" });
     return Effect.gen(function* () {
       const service = yield* JiraBranchLinkService.JiraBranchLinkService;
       const named = ThreadId.make("thread:named");
@@ -83,8 +83,6 @@ it.effect(
       yield* createThread(linked, "ABC-13-fix");
       yield* linkIssue(linked, "ABC-13", "manual");
       yield* createThread(dismissed, "ABC-14");
-      yield* linkIssue(dismissed, "ABC-14", "manual");
-      yield* unlinkIssue(dismissed, "ABC-14");
       yield* createThread(bogus, "gh-1234-bump-node");
       yield* createThread(plain, "main");
       yield* createThread(archived, "ABC-15");
@@ -92,27 +90,33 @@ it.effect(
 
       yield* service.scan(null);
       // One read for the pass, with only the keys that might still need a link.
-      assert.deepStrictEqual(jira.state.calls, [["ABC-12", "GH-1234"]]);
-      assert.deepStrictEqual(yield* linkSummary(named), [[SITE, "ABC-12", "branch"]]);
+      assert.deepStrictEqual(jira.state.calls, [["ABC-12", "ABC-14", "GH-1234"]]);
+      assert.deepStrictEqual(yield* linkSummary(named), [[SITE, "ABC-12", "manual"]]);
       assert.deepStrictEqual(yield* linkSummary(linked), [[SITE, "ABC-13", "manual"]]);
-      assert.deepStrictEqual(yield* linkSummary(dismissed), [[SITE, "ABC-14", "branch-dismissed"]]);
+      assert.deepStrictEqual(yield* linkSummary(dismissed), [[SITE, "ABC-14", "manual"]]);
       assert.deepStrictEqual(yield* linkSummary(bogus), []);
       assert.deepStrictEqual(yield* linkSummary(plain), []);
       assert.deepStrictEqual(yield* linkSummary(archived), []);
       assert.deepStrictEqual(yield* jiraCommandIds("server:jira-branch-link:"), [
+        `server:jira-branch-link:${dismissed}:${SITE}:ABC-14`,
         `server:jira-branch-link:${named}:${SITE}:ABC-12`,
       ]);
 
-      // The next pass finds everything linked or known missing and asks Jira nothing.
+      // The next pass finds everything handled or known missing and asks Jira nothing, and an
+      // issue the user unlinked stays unlinked.
+      yield* unlinkIssue(dismissed, "ABC-14");
+      yield* unlinkIssue(linked, "ABC-13");
       yield* service.scan(null);
       assert.lengthOf(jira.state.calls, 1);
-      assert.lengthOf(yield* jiraCommandIds("server:jira-branch-link:"), 1);
+      assert.lengthOf(yield* jiraCommandIds("server:jira-branch-link:"), 2);
+      assert.deepStrictEqual(yield* linkSummary(dismissed), []);
+      assert.deepStrictEqual(yield* linkSummary(linked), []);
 
       // A new key is asked about alone; the missing one waits out its hour.
       yield* createThread(later, "abc-17-bump-react-to-19");
       yield* service.scan(null);
       assert.deepStrictEqual(jira.state.calls[1], ["ABC-17"]);
-      assert.deepStrictEqual(yield* linkSummary(later), [[SITE, "ABC-17", "branch"]]);
+      assert.deepStrictEqual(yield* linkSummary(later), [[SITE, "ABC-17", "manual"]]);
 
       yield* TestClock.adjust("1 hour");
       yield* service.scan(null);
@@ -129,13 +133,13 @@ it.effect("links the key a moved issue answers under", () => {
     const threadId = ThreadId.make("thread:moved");
     yield* createThread(threadId, "old-5-rename");
     yield* service.scan(null);
-    assert.deepStrictEqual(yield* linkSummary(threadId), [[SITE, "NEW-9", "branch"]]);
+    assert.deepStrictEqual(yield* linkSummary(threadId), [[SITE, "NEW-9", "manual"]]);
 
     // The move is remembered, so another thread on the old key links without asking again.
     const other = ThreadId.make("thread:moved-too");
     yield* createThread(other, "OLD-5");
     yield* service.scan(other);
-    assert.deepStrictEqual(yield* linkSummary(other), [[SITE, "NEW-9", "branch"]]);
+    assert.deepStrictEqual(yield* linkSummary(other), [[SITE, "NEW-9", "manual"]]);
     assert.lengthOf(jira.state.calls, 1);
   }).pipe(Effect.provide(layerTest(jiraConfig, jira)));
 });
@@ -153,7 +157,7 @@ it.effect("links nothing while Jira fails and retries on the next pass", () => {
     jira.state.failing = false;
     yield* service.scan(null);
     assert.lengthOf(jira.state.calls, 2);
-    assert.deepStrictEqual(yield* linkSummary(threadId), [[SITE, "ABC-20", "branch"]]);
+    assert.deepStrictEqual(yield* linkSummary(threadId), [[SITE, "ABC-20", "manual"]]);
   }).pipe(Effect.provide(layerTest(jiraConfig, jira)));
 });
 
@@ -175,7 +179,7 @@ it.effect("scans one thread after its branch changes", () => {
       branch: "jeroen/ops-7-rotate-keys",
     });
     yield* service.scan(threadId);
-    assert.deepStrictEqual(yield* linkSummary(threadId), [[SITE, "OPS-7", "branch"]]);
+    assert.deepStrictEqual(yield* linkSummary(threadId), [[SITE, "OPS-7", "manual"]]);
   }).pipe(Effect.provide(layerTest(jiraConfig, jira)));
 });
 
