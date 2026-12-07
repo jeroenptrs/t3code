@@ -81,7 +81,7 @@ const stringOrNull = (value: unknown) =>
   typeof value === "string" && value.trim().length > 0 ? value : null;
 
 /** Jira writes offsets as `+0000`; clients get a strict ISO string. */
-export const toIsoDateTime = (value: unknown): string | null =>
+const toIsoDateTime = (value: unknown): string | null =>
   typeof value === "string"
     ? Option.getOrNull(Option.map(DateTime.make(value), DateTime.formatIso))
     : null;
@@ -145,14 +145,6 @@ export const toIssueSummary = (
       ? fields.labels.filter((label): label is string => stringOrNull(label) !== null)
       : [],
   };
-};
-
-/** Null when the description is absent or converts to nothing. */
-export const toDescription = (issue: JiraRawIssue): string | null => {
-  const description = issue.fields?.description;
-  if (description === null || description === undefined) return null;
-  const markdown = adfToMarkdown(description).trim();
-  return markdown.length > 0 ? markdown : null;
 };
 
 export const toComment = (comment: JiraRawComment): JiraComment | null => {
