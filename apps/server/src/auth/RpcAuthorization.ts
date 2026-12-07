@@ -201,8 +201,6 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.jiraFilter]: AuthOrchestrationReadScope,
   [WS_METHODS.jiraSearch]: AuthOrchestrationReadScope,
   [WS_METHODS.jiraIssue]: AuthOrchestrationReadScope,
-  [WS_METHODS.jiraSprints]: AuthOrchestrationReadScope,
-  [WS_METHODS.jiraVelocity]: AuthOrchestrationReadScope,
   // A user only manages their own personal token, Readers included: the server keys it by the
   // session's user, never by the payload.
   [WS_METHODS.jiraSetPersonalToken]: AuthOrchestrationReadScope,
@@ -211,12 +209,9 @@ export const RPC_REQUIRED_SCOPES = {
   // A proposal card's edit choices are a read as the caller; deciding one writes to Jira as them.
   [WS_METHODS.jiraCreateMeta]: AuthOrchestrationReadScope,
   [WS_METHODS.jiraDecideProposal]: AuthOrchestrationOperateScope,
-  // Commenting on, moving, or planning an issue writes to Jira as the caller, like approving a
-  // proposal.
+  // Commenting on or moving an issue writes to Jira as the caller, like approving a proposal.
   [WS_METHODS.jiraAddComment]: AuthOrchestrationOperateScope,
   [WS_METHODS.jiraTransitionIssue]: AuthOrchestrationOperateScope,
-  [WS_METHODS.jiraSetSprint]: AuthOrchestrationOperateScope,
-  [WS_METHODS.jiraSetStoryPoints]: AuthOrchestrationOperateScope,
   // Insights shows per-contributor numbers, so reading it needs the administrator-only scope. Its
   // writes are client-guarded above.
   [WS_METHODS.insightsOverview]: AuthInsightsReadScope,

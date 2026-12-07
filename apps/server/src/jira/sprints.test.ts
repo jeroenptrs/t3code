@@ -2,7 +2,6 @@ import type { JiraProjectSprint } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
 import {
-  aggregateVelocity,
   mergeProjectSprints,
   parseSprintSuggestion,
   sprintNameHasPrefix,
@@ -108,83 +107,5 @@ describe("mergeProjectSprints", () => {
       endDate: null,
       completeDate: null,
     });
-  });
-});
-
-describe("aggregateVelocity", () => {
-  const first = sprint(1, "closed", {
-    endDate: "2026-09-14T00:00:00.000Z",
-    completeDate: "2026-09-15T00:00:00.000Z",
-  });
-  const second = sprint(2, "closed", {
-    endDate: "2026-09-28T00:00:00.000Z",
-    completeDate: "2026-09-29T00:00:00.000Z",
-  });
-  const open = sprint(3, "active");
-
-  it("commits a carried-over issue in both sprints and completes it only where it resolved", () => {
-    const result = aggregateVelocity(
-      [
-        // Carried over from sprint 1 and resolved in sprint 2.
-        {
-          sprints: [first, second],
-          storyPoints: 5,
-          resolutionDate: "2026-09-20T00:00:00.000Z",
-        },
-        { sprints: [first], storyPoints: 3, resolutionDate: "2026-09-10T00:00:00.000Z" },
-        { sprints: [second, open], storyPoints: null, resolutionDate: "2026-09-21T00:00:00.000Z" },
-        { sprints: [second, open], storyPoints: 2, resolutionDate: null },
-      ],
-      6,
-    );
-    expect(result.sprints).toEqual([
-      {
-        sprint: second,
-        committedPoints: 7,
-        completedPoints: 5,
-        issueCount: 3,
-        completedIssueCount: 2,
-      },
-      {
-        sprint: first,
-        committedPoints: 8,
-        completedPoints: 3,
-        issueCount: 2,
-        completedIssueCount: 1,
-      },
-    ]);
-    expect(result.averageCompletedPoints).toBe(4);
-  });
-
-  it("keeps the last N completed sprints and falls back to end date, then resolution", () => {
-    const noComplete = sprint(4, "closed", { endDate: "2026-10-12T00:00:00.000Z" });
-    const undated = sprint(5, "closed");
-    const result = aggregateVelocity(
-      [
-        { sprints: [first], storyPoints: 1, resolutionDate: "2026-09-01T00:00:00.000Z" },
-        { sprints: [second], storyPoints: 2, resolutionDate: "2026-09-01T00:00:00.000Z" },
-        // Resolved after the end date: not completed in that sprint.
-        { sprints: [noComplete], storyPoints: 8, resolutionDate: "2026-10-13T00:00:00.000Z" },
-        { sprints: [undated], storyPoints: 13, resolutionDate: "2027-01-01T00:00:00.000Z" },
-      ],
-      2,
-    );
-    expect(result.sprints.map((entry) => [entry.sprint.id, entry.completedPoints])).toEqual([
-      [4, 0],
-      [2, 2],
-    ]);
-    expect(result.averageCompletedPoints).toBe(1);
-    expect(
-      aggregateVelocity(
-        [{ sprints: [undated], storyPoints: 13, resolutionDate: "2027-01-01T00:00:00.000Z" }],
-        6,
-      ).sprints[0]?.completedPoints,
-    ).toBe(13);
-  });
-
-  it("has no average without closed sprints", () => {
-    expect(
-      aggregateVelocity([{ sprints: [open], storyPoints: 3, resolutionDate: null }], 6),
-    ).toEqual({ sprints: [], averageCompletedPoints: null });
   });
 });
