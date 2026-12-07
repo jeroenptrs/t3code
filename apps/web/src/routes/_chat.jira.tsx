@@ -15,13 +15,7 @@ import type {
   JiraStatusCategory,
 } from "@t3tools/contracts";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  CalendarRangeIcon,
-  ChevronDownIcon,
-  CodeIcon,
-  ExternalLinkIcon,
-  TriangleAlertIcon,
-} from "lucide-react";
+import { ChevronDownIcon, CodeIcon, ExternalLinkIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
 
 import { JiraIcon } from "../components/Icons";
@@ -40,7 +34,6 @@ import {
   writeJiraIssuesViewId,
   type JiraIssueFacetSelection,
 } from "../components/jira/jiraIssueList.logic";
-import { sharedJiraProjectKey } from "../components/jira/jiraPlanning.logic";
 import { JIRA_STATUS_CATEGORY_LABEL, JiraStatusDot } from "../components/jira/jiraPresentation";
 import { useStartThreadFromJiraIssue } from "../components/jira/useStartThreadFromJiraIssue";
 import { PullRequestListGhost } from "../components/pullRequest/PullRequestGhosts";
@@ -154,7 +147,6 @@ function JiraIssuesList({
     matchesJiraIssueFacets(issue, facetSelection),
   );
   const groups = groupJiraIssuesByStatusCategory(shownIssues);
-  const planningProjectKey = sharedJiraProjectKey(merged.issues);
   const [collapsed, setCollapsed] = useState<Readonly<Record<JiraStatusCategory, boolean>>>({
     todo: false,
     "in-progress": false,
@@ -265,19 +257,6 @@ function JiraIssuesList({
             onChange={setFacetSelection}
           />
           <div className="min-w-0 flex-1" />
-          <Button
-            size="sm"
-            variant="outline"
-            render={
-              <Link
-                to="/sprint-planning"
-                search={planningProjectKey === null ? {} : { project: planningProjectKey }}
-              />
-            }
-          >
-            <CalendarRangeIcon aria-hidden />
-            Plan sprint
-          </Button>
           <Button
             size="icon"
             variant="outline"

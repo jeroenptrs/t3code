@@ -1,9 +1,9 @@
-import type { JiraProjectSprint, JiraSprintVelocity } from "@t3tools/contracts";
+import type { JiraProjectSprint } from "@t3tools/contracts";
 
 import type { JiraRawSuggestion } from "./JiraApi.ts";
 
 /**
- * Project sprints and velocity without the Agile API, which scoped tokens cannot call. Sprints
+ * Project sprints without the Agile API, which scoped tokens cannot call. Sprints
  * come from issues' sprint fields, which carry state and dates, and from JQL autocomplete, which
  * also lists empty sprints but nothing about them beyond id and name.
  */
@@ -112,74 +112,4 @@ export const mergeProjectSprints = (
       }
       return a.id - b.id;
     });
-};
-
-export interface JiraVelocityRow {
-  readonly sprints: ReadonlyArray<JiraProjectSprint>;
-  readonly storyPoints: number | null;
-  readonly resolutionDate: string | null;
-}
-
-/** When a closed sprint ended, as far as its dates tell. */
-const completedAt = (sprint: JiraProjectSprint) =>
-  timeOrNull(sprint.completeDate) ?? timeOrNull(sprint.endDate);
-
-/**
- * Committed and completed points for the `lastN` most recently completed sprints. An issue
- * counts toward every closed sprint its sprint field lists, so a carried-over issue is committed
- * in each, and completed in a sprint only when it was resolved by the time that sprint completed.
- */
-export const aggregateVelocity = (
-  rows: ReadonlyArray<JiraVelocityRow>,
-  lastN: number,
-): {
-  readonly sprints: ReadonlyArray<JiraSprintVelocity>;
-  readonly averageCompletedPoints: number | null;
-} => {
-  const bySprint = new Map<number, JiraSprintVelocity>();
-  for (const row of rows) {
-    const points = row.storyPoints ?? 0;
-    const resolvedAt = timeOrNull(row.resolutionDate);
-    const counted = new Set<number>();
-    for (const sprint of row.sprints) {
-      if (sprint.state !== "closed" || counted.has(sprint.id)) continue;
-      counted.add(sprint.id);
-      const cutoff = completedAt(sprint);
-      const completed = resolvedAt !== null && (cutoff === null || resolvedAt <= cutoff);
-      const current = bySprint.get(sprint.id) ?? {
-        sprint,
-        committedPoints: 0,
-        completedPoints: 0,
-        issueCount: 0,
-        completedIssueCount: 0,
-      };
-      bySprint.set(sprint.id, {
-        sprint: current.sprint,
-        committedPoints: current.committedPoints + points,
-        completedPoints: current.completedPoints + (completed ? points : 0),
-        issueCount: current.issueCount + 1,
-        completedIssueCount: current.completedIssueCount + (completed ? 1 : 0),
-      });
-    }
-  }
-  const sprints = [...bySprint.values()]
-    .toSorted((a, b) => {
-      const aEnded = completedAt(a.sprint);
-      const bEnded = completedAt(b.sprint);
-      if (aEnded !== bEnded) {
-        // An undated sprint goes after every dated one.
-        if (aEnded === null) return 1;
-        if (bEnded === null) return -1;
-        return bEnded - aEnded;
-      }
-      return b.sprint.id - a.sprint.id;
-    })
-    .slice(0, lastN);
-  return {
-    sprints,
-    averageCompletedPoints:
-      sprints.length === 0
-        ? null
-        : sprints.reduce((sum, entry) => sum + entry.completedPoints, 0) / sprints.length,
-  };
 };
