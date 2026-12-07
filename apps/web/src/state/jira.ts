@@ -39,8 +39,8 @@ export function jiraFailureReason(failure: unknown): JiraFailureReason | null {
 }
 
 /**
- * The environment the workspace-level Jira surfaces (the `/issues` page, its sidebar and palette
- * entries) read through: the portal. Threads read through their own environment instead.
+ * The environment workspace-level Jira settings, such as the personal token in Account settings,
+ * read through: the portal. Threads read through their own environment instead.
  */
 export function useJiraEnvironmentId(): EnvironmentId | null {
   return usePortalEnvironmentId();
