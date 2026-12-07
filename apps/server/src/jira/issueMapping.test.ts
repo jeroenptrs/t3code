@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { toIssueSummary, toTransition } from "./issueMapping.ts";
+import { markdownToJiraAdf, toIssueSummary, toTransition } from "./issueMapping.ts";
 
 describe("toIssueSummary", () => {
   it("maps a full issue, keying status off its category", () => {
@@ -99,5 +99,30 @@ describe("toIssueSummary", () => {
       toTransition({ id: "11", name: "Start", to: { name: "进行中", untranslatedName: "Doing" } })
         .toStatus,
     ).toBe("Doing");
+  });
+});
+
+describe("markdownToJiraAdf", () => {
+  it("keeps a link Jira cannot open as text, so the whole write is not refused", () => {
+    expect(
+      markdownToJiraAdf("See [readme](./README.md) and **[docs](https://example.com/d)**.").content,
+    ).toEqual([
+      {
+        type: "paragraph",
+        content: [
+          { type: "text", text: "See " },
+          { type: "text", text: "readme (./README.md)" },
+          { type: "text", text: " and " },
+          {
+            type: "text",
+            text: "docs",
+            marks: expect.arrayContaining([
+              { type: "link", attrs: { href: "https://example.com/d" } },
+            ]),
+          },
+          { type: "text", text: "." },
+        ],
+      },
+    ]);
   });
 });

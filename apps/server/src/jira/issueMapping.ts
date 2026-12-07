@@ -9,8 +9,39 @@ import type {
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 
-import { adfToMarkdown } from "./adfToMarkdown.ts";
+import {
+  adfToMarkdown,
+  markdownToAdf,
+  type AdfNode,
+} from "@t3tools/issue-tracker-jira/server/adf";
+
 import type { JiraRawComment, JiraRawFilter, JiraRawIssue, JiraRawTransition } from "./JiraApi.ts";
+
+const openable = (href: unknown) =>
+  typeof href === "string" && /^(?:https?|mailto):/iu.test(href) && URL.canParse(href);
+
+/** A link Jira cannot open, such as `./README.md`, as its text and target. */
+function withOpenableLinks(node: AdfNode): AdfNode {
+  const link = node.marks?.find((mark) => mark.type === "link");
+  if (node.type === "text" && link !== undefined && !openable(link.attrs?.["href"])) {
+    const { marks = [], ...rest } = node;
+    const kept = marks.filter((mark) => mark !== link);
+    return {
+      ...rest,
+      text: `${node.text ?? ""} (${String(link.attrs?.["href"] ?? "")})`,
+      ...(kept.length === 0 ? {} : { marks: kept }),
+    };
+  }
+  return node.content === undefined
+    ? node
+    : { ...node, content: node.content.map(withOpenableLinks) };
+}
+
+/**
+ * Markdown as the ADF a fork write sends. Jira refuses a whole comment or issue over one link it
+ * cannot open, and agents link files in the repository by relative path.
+ */
+export const markdownToJiraAdf = (markdown: string) => withOpenableLinks(markdownToAdf(markdown));
 
 /** Fields a row needs. */
 export const SUMMARY_FIELDS: ReadonlyArray<string> = [

@@ -3,7 +3,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./server/driver": "./src/server/driver.ts"
+    "./server/driver": "./src/server/driver.ts",
+    "./server/adf": {
+      "types": "./src/server/adf.ts",
+      "import": "./src/server/adf.ts"
+    }
   },
   "scripts": {
     "test": "vp test run --config ../../vite.config.ts --dir ."
