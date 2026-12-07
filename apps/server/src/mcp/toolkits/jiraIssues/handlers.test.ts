@@ -68,7 +68,11 @@ interface HarnessOptions {
   readonly links?: ReadonlyArray<ThreadIssueLink>;
   readonly issuesByKeys?: JiraService.JiraService["Service"]["issuesByKeys"];
   /** The tracker the thread's project is bound to; none by default. */
-  readonly projectTracker?: { readonly tracker: string; readonly host: string; readonly scope: string };
+  readonly projectTracker?: {
+    readonly tracker: string;
+    readonly host: string;
+    readonly scope: string;
+  };
   readonly subagent?: boolean;
 }
 
@@ -111,9 +115,7 @@ const apply = (
   const others = thread.issueWatches.filter((watch) => watch.key !== key || watch.host !== host);
   return {
     ...thread,
-    issueWatches: command.watching
-      ? [...others, { tracker, host, scope, key, ...WATCH }]
-      : others,
+    issueWatches: command.watching ? [...others, { tracker, host, scope, key, ...WATCH }] : others,
   };
 };
 
@@ -286,9 +288,9 @@ describe("Jira issue toolkit handlers", () => {
   it.effect("refuses a subagent, and an issue on another tracker naming the neutral tool", () =>
     Effect.gen(function* () {
       const subagent = yield* makeHarness({ subagent: true });
-      expect(
-        yield* subagent.call("watch_issue", { key: "ABC-3" }).pipe(Effect.flip),
-      ).toMatchObject({ _tag: "JiraIssueWatchFromSubagentError" });
+      expect(yield* subagent.call("watch_issue", { key: "ABC-3" }).pipe(Effect.flip)).toMatchObject(
+        { _tag: "JiraIssueWatchFromSubagentError" },
+      );
 
       const linear = yield* makeHarness({
         projectTracker: { tracker: "linear", host: "linear.app", scope: "ENG" },
