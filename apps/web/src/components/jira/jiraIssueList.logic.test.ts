@@ -30,8 +30,6 @@ function issue(key: string, patch: Partial<JiraIssueSummary> = {}): JiraIssueSum
     parentKey: null,
     priority: "Medium",
     assignee: null,
-    sprints: [],
-    storyPoints: null,
     updated: null,
     labels: [],
     ...patch,
@@ -146,6 +144,13 @@ describe("facets", () => {
       keys({ ...EMPTY_JIRA_FACET_SELECTION, assignee: ["acc-ada"], priority: ["High"] }),
     ).toEqual(["A-1"]);
     expect(keys({ ...EMPTY_JIRA_FACET_SELECTION, issueType: [JIRA_FACET_NONE] })).toEqual(["A-4"]);
+    expect(
+      countJiraFacetSelection({
+        ...EMPTY_JIRA_FACET_SELECTION,
+        assignee: ["acc-ada", JIRA_FACET_NONE],
+        priority: ["High"],
+      }),
+    ).toBe(3);
   });
 });
 
@@ -199,61 +204,6 @@ describe("status facet", () => {
         )
         .map((entry) => entry.key);
     expect(keys(["In Review", "Done"])).toEqual(["T-1", "T-2", "T-5"]);
-  });
-});
-
-describe("sprint facet", () => {
-  const sprint = (id: number, name: string, state: "active" | "future" | "closed") => ({
-    id,
-    name,
-    state,
-  });
-  const issues = [
-    issue("S-1", { sprints: [sprint(1, "Sprint 1", "closed"), sprint(2, "Sprint 2", "active")] }),
-    issue("S-2", { sprints: [sprint(3, "Alpha", "future")] }),
-    issue("S-3", { sprints: [sprint(2, "Sprint 2", "active")] }),
-    issue("S-4", { sprints: [sprint(4, "Beta", "future")] }),
-    issue("S-5"),
-  ];
-
-  it("lists active, future, then closed sprints by name, with no sprint last", () => {
-    const options = collectJiraIssueFacets(issues).sprint;
-    expect(options.map((option) => [option.label, option.count])).toEqual([
-      ["Sprint 2", 2],
-      ["Alpha", 1],
-      ["Beta", 1],
-      ["Sprint 1", 1],
-      ["No sprint", 1],
-    ]);
-    expect(options[0]?.value).toBe("2");
-  });
-
-  it("offers no 'No sprint' value when every issue has a sprint", () => {
-    expect(collectJiraIssueFacets(issues.slice(0, 4)).sprint.map((option) => option.label)).toEqual(
-      ["Sprint 2", "Alpha", "Beta", "Sprint 1"],
-    );
-  });
-
-  it("matches an issue when any of its sprints is selected", () => {
-    const keys = (values: string[]) =>
-      issues
-        .filter((entry) =>
-          matchesJiraIssueFacets(entry, { ...EMPTY_JIRA_FACET_SELECTION, sprint: values }),
-        )
-        .map((entry) => entry.key);
-    expect(keys(["1"])).toEqual(["S-1"]);
-    expect(keys(["2"])).toEqual(["S-1", "S-3"]);
-    expect(keys(["3", JIRA_FACET_NONE])).toEqual(["S-2", "S-5"]);
-  });
-
-  it("counts selected sprint values", () => {
-    expect(
-      countJiraFacetSelection({
-        ...EMPTY_JIRA_FACET_SELECTION,
-        sprint: ["1", "2"],
-        priority: ["High"],
-      }),
-    ).toBe(3);
   });
 });
 
