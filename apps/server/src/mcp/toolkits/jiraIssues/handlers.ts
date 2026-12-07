@@ -45,7 +45,8 @@ const NEUTRAL_INSTEAD = {
   unwatch_issue: "Other trackers' issues are never watched.",
   propose_issue_comment: "Call comment_on_issue for an issue on another tracker.",
   propose_issue_state: "Call set_issue_state for an issue on another tracker.",
-  propose_issue_labels: "Read and change labels on another tracker with read_issue and its own tools.",
+  propose_issue_labels:
+    "Read and change labels on another tracker with read_issue and its own tools.",
 } as const;
 
 /** What a propose tool reports from the proposal's outcome. */
@@ -117,9 +118,7 @@ const make = Effect.gen(function* () {
     const scope =
       projectId === undefined
         ? null
-        : yield* issues
-            .projectScope(projectId, { key })
-            .pipe(Effect.orElseSucceed(() => null));
+        : yield* issues.projectScope(projectId, { key }).pipe(Effect.orElseSucceed(() => null));
     if (scope?.tracker === JIRA_ISSUE_TRACKER_KIND) return { site: scope.host, key };
     if (scope !== null && scope.scope.toUpperCase() === jiraProjectKeyOf(key)) {
       return yield* notJira;
