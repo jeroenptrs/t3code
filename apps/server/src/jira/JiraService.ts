@@ -42,10 +42,10 @@ import {
   toIsoDateTime,
   toIssueSummary,
   toJiraUser,
+  markdownToJiraAdf,
   toTransition,
 } from "./issueMapping.ts";
 import { listJiraIssueLinkedThreads, listJiraIssuePullRequests } from "./localLinks.ts";
-import { markdownToAdf } from "./markdownToAdf.ts";
 
 /** Who a UI request is for. */
 export interface JiraRequestOptions {
@@ -606,7 +606,7 @@ const make = Effect.gen(function* () {
     function* (userId, input) {
       const identity = yield* writeIdentity(userId, input.site);
       const raw = yield* api
-        .addComment(identity, input.key, markdownToAdf(input.body))
+        .addComment(identity, input.key, markdownToJiraAdf(input.body))
         .pipe(asIdentity(identity));
       yield* recordPostedComment(identity.site, input.key, raw.id);
       yield* cache.invalidate("issue", cacheKey(identity, input.key));
