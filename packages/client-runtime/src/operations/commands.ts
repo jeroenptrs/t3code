@@ -1068,15 +1068,16 @@ export const interruptThreadTurn = Effect.fn("EnvironmentCommands.interruptThrea
           watching: false,
         });
       }
-      // Fork-only. Jira issue watches hold a thread the same way.
-      for (const link of projection.thread.jiraIssues ?? []) {
-        if (link.watch === undefined || link.source === "branch-dismissed") continue;
+      // Fork-only. Issue watches hold a thread the same way.
+      for (const watch of projection.thread.issueWatches ?? []) {
         result = yield* dispatch({
-          type: "thread.jira-issue.watch",
+          type: "thread.issue.watch",
           commandId: yield* allocateCommandId(result.sequence === 0 ? input : {}),
           threadId: input.threadId,
-          site: link.site,
-          key: link.key,
+          tracker: watch.tracker,
+          host: watch.host,
+          scope: watch.scope,
+          key: watch.key,
           watching: false,
         });
       }
@@ -1395,47 +1396,18 @@ export const unlinkThreadPullRequest = Effect.fn("EnvironmentCommands.unlinkThre
   },
 );
 
-/** Fork-only. The server records the session's user as `linkedByUserId`, whatever is sent. */
-export type LinkThreadJiraIssueInput = Omit<
-  Extract<OrchestrationV2Command, { type: "thread.jira-issue.link" }>,
+/** Fork-only. Starts or stops the server watching a linked Jira issue for the thread's agent. */
+export type WatchThreadIssueInput = Omit<
+  Extract<OrchestrationV2Command, { type: "thread.issue.watch" }>,
   "type" | "commandId"
 > &
   CommandMetadata;
-export type UnlinkThreadJiraIssueInput = Omit<
-  Extract<OrchestrationV2Command, { type: "thread.jira-issue.unlink" }>,
-  "type" | "commandId"
-> &
-  CommandMetadata;
-export const linkThreadJiraIssue = Effect.fn("EnvironmentCommands.linkThreadJiraIssue")(function* (
-  input: LinkThreadJiraIssueInput,
+export const watchThreadIssue = Effect.fn("EnvironmentCommands.watchThreadIssue")(function* (
+  input: WatchThreadIssueInput,
 ) {
   return yield* dispatch({
     ...input,
-    type: "thread.jira-issue.link",
+    type: "thread.issue.watch",
     commandId: yield* allocateCommandId(input),
   });
 });
-export const unlinkThreadJiraIssue = Effect.fn("EnvironmentCommands.unlinkThreadJiraIssue")(
-  function* (input: UnlinkThreadJiraIssueInput) {
-    return yield* dispatch({
-      ...input,
-      type: "thread.jira-issue.unlink",
-      commandId: yield* allocateCommandId(input),
-    });
-  },
-);
-/** Starts or stops the server watching a linked issue for the thread's agent. */
-export type WatchThreadJiraIssueInput = Omit<
-  Extract<OrchestrationV2Command, { type: "thread.jira-issue.watch" }>,
-  "type" | "commandId" | "linkedByUserId"
-> &
-  CommandMetadata;
-export const watchThreadJiraIssue = Effect.fn("EnvironmentCommands.watchThreadJiraIssue")(
-  function* (input: WatchThreadJiraIssueInput) {
-    return yield* dispatch({
-      ...input,
-      type: "thread.jira-issue.watch",
-      commandId: yield* allocateCommandId(input),
-    });
-  },
-);

@@ -78,14 +78,11 @@ import {
   PullRequestWatchUntil,
 } from "./threadPullRequest.ts";
 import {
-  JiraIssueKey,
+  IssueWatchState,
   JiraProposal,
   JiraProposalResult,
   JiraProposalStatus,
-  ThreadJiraIssueLink,
-  ThreadJiraIssueLinkSource,
-  ThreadJiraIssueSnapshot,
-  ThreadJiraIssueWatch,
+  ThreadIssueWatch,
 } from "./jira.ts";
 import {
   ProviderApprovalDecision,
@@ -594,8 +591,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   branchPullRequest: Schema.optional(Schema.NullOr(ThreadLinkedPullRequest)),
   /** Issues linked to this thread; optional so pre-linking servers still decode. */
   issues: Schema.optional(Schema.Array(ThreadIssueLink)),
-  /** Fork-only: Jira issues linked to this thread; optional so threads from before decode. */
-  jiraIssues: Schema.optional(Schema.Array(ThreadJiraIssueLink)),
+  // Fork: the linked issues the server watches for this thread's agent.
+  issueWatches: Schema.optional(Schema.Array(ThreadIssueWatch)),
   activeProviderThreadId: Schema.NullOr(ProviderThreadId),
   historyOrigin: Schema.optional(OrchestrationV2ThreadHistoryOrigin),
   linkOrigin: Schema.optional(OrchestrationV2LinkOrigin),
@@ -2418,7 +2415,6 @@ export const OrchestrationV2DomainEvent = Schema.Union([
       "thread.metadata-updated",
       "thread.pull-request-synced",
       "thread.issue-synced",
-      "thread.jira-issues-synced",
       "thread.runtime-mode-updated",
       "thread.interaction-mode-updated",
       "thread.model-selection-updated",
@@ -2631,8 +2627,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   branchPullRequest: Schema.optional(Schema.NullOr(ThreadLinkedPullRequest)),
   /** Issues linked to this thread; optional so pre-linking servers still decode. */
   issues: Schema.optional(Schema.Array(ThreadIssueLink)),
-  /** Fork-only: Jira issues linked to this thread, with key, summary and status category only. */
-  jiraIssues: Schema.optional(Schema.Array(ThreadJiraIssueLink)),
+  // Fork: the linked issues the server watches for this thread's agent.
+  issueWatches: Schema.optional(Schema.Array(ThreadIssueWatch)),
   lineage: OrchestrationV2AppThreadLineage,
   forkedFrom: Schema.NullOr(OrchestrationV2AppThread.fields.forkedFrom),
   activeProviderThreadId: Schema.NullOr(ProviderThreadId),
@@ -2727,7 +2723,7 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   pullRequests: OrchestrationV2ThreadShell.fields.pullRequests,
   branchPullRequest: OrchestrationV2ThreadShell.fields.branchPullRequest,
   issues: OrchestrationV2ThreadShell.fields.issues,
-  jiraIssues: OrchestrationV2ThreadShell.fields.jiraIssues,
+  issueWatches: OrchestrationV2ThreadShell.fields.issueWatches,
   lineage: Schema.optionalKey(OrchestrationV2ThreadShell.fields.lineage),
   forkedFrom: Schema.optionalKey(OrchestrationV2ThreadShell.fields.forkedFrom),
   activeProviderThreadId: Schema.optionalKey(
@@ -3543,7 +3539,6 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
       "thread.marked-unread",
       "thread.pull-request-synced",
       "thread.issue-synced",
-      "thread.jira-issues-synced",
       "thread.metadata-updated",
       "thread.runtime-mode-updated",
       "thread.interaction-mode-updated",
@@ -3886,33 +3881,15 @@ export const OrchestrationV2Command = Schema.Union([
     source: ThreadPullRequestLinkSource,
     repositoryWebUrl: Schema.optional(TrimmedNonEmptyString),
   }),
-  /** Fork-only. Link a Jira issue; `linkedByUserId` records the portal user it was done for. */
+  // Fork: start or stop the server watching an issue the thread links, for its agent.
   Schema.Struct({
-    type: Schema.Literal("thread.jira-issue.link"),
+    type: Schema.Literal("thread.issue.watch"),
     commandId: CommandId,
     threadId: ThreadId,
-    ...JiraIssueKey.fields,
-    source: ThreadJiraIssueLinkSource,
-    linkedByUserId: Schema.optional(AuthUserId),
-  }),
-  Schema.Struct({
-    type: Schema.Literal("thread.jira-issue.unlink"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    ...JiraIssueKey.fields,
-  }),
-  /**
-   * Fork-only. Start or stop the server watching a Jira issue for this thread's agent. Starting
-   * links the issue first, with `linkSource`, when the thread has not linked it.
-   */
-  Schema.Struct({
-    type: Schema.Literal("thread.jira-issue.watch"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    ...JiraIssueKey.fields,
+    ...ThreadIssueKey.fields,
     watching: Schema.Boolean,
-    linkSource: Schema.optional(Schema.Literals(["manual", "agent"])),
-    linkedByUserId: Schema.optional(AuthUserId),
+    /** `agent` when the thread's agent starts it, which a Stop that already landed refuses. */
+    source: Schema.optional(ThreadIssueLinkSource),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.pull-request.unlink"),
@@ -3940,8 +3917,6 @@ export const OrchestrationV2Command = Schema.Union([
     displayKey: TrimmedNonEmptyString,
     title: TrimmedNonEmptyString,
     source: ThreadIssueLinkSource,
-    /** Fork-only. The portal user a Jira link is recorded for; other trackers ignore it. */
-    linkedByUserId: Schema.optional(AuthUserId),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.issue.unlink"),
@@ -4321,26 +4296,18 @@ const OrchestrationV2InternalCommand = Schema.Union([
     commandId: CommandId,
     threadId: ThreadId,
   }),
-  /** Fork-only. The Jira sync sweep records what it read for a linked issue. */
-  Schema.Struct({
-    type: Schema.Literal("thread.jira-issue.sync"),
-    commandId: CommandId,
-    threadId: ThreadId,
-    ...JiraIssueKey.fields,
-    snapshot: ThreadJiraIssueSnapshot,
-  }),
   /**
-   * Fork-only. Records what a Jira issue watch saw, and wakes the agent in the same transaction
-   * when `wake` is set; rejected like the pull request watch sync below once the watch ended.
+   * Fork: records what an issue watch saw, and wakes the agent in the same transaction when
+   * `wake` is set; rejected like the pull request watch sync below once the watch ended.
    */
   Schema.Struct({
-    type: Schema.Literal("thread.jira-issue-watch.sync"),
+    type: Schema.Literal("thread.issue-watch.sync"),
     commandId: CommandId,
     threadId: ThreadId,
-    ...JiraIssueKey.fields,
+    ...ThreadIssueKey.fields,
     startedAt: IsoDateTime,
     /** The watch to record, or null to end it. */
-    watch: Schema.NullOr(ThreadJiraIssueWatch),
+    watch: Schema.NullOr(IssueWatchState),
     wake: Schema.optional(
       Schema.Struct({
         messageId: MessageId,
