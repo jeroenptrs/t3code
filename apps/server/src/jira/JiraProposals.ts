@@ -51,9 +51,8 @@ import { normalizeJiraSite, type JiraServerIdentity } from "./JiraConfig.ts";
 import * as JiraIdentities from "./JiraIdentities.ts";
 import * as JiraService from "./JiraService.ts";
 import * as JiraUserCredentials from "./JiraUserCredentials.ts";
-import { browseUrl, toTransition } from "./issueMapping.ts";
+import { browseUrl, markdownToJiraAdf, toTransition } from "./issueMapping.ts";
 import { makeKeyedLock } from "./keyedLock.ts";
-import { markdownToAdf } from "./markdownToAdf.ts";
 
 export class JiraProposalRunInactiveError extends Schema.TaggedError<JiraProposalRunInactiveError>()(
   "JiraProposalRunInactiveError",
@@ -272,7 +271,7 @@ const createFields = (draft: JiraIssueDraft): Record<string, unknown> => ({
   summary: draft.summary,
   ...(draft.description === null || draft.description.trim().length === 0
     ? {}
-    : { description: markdownToAdf(draft.description) }),
+    : { description: markdownToJiraAdf(draft.description) }),
   ...(draft.parentKey === null ? {} : { parent: { key: draft.parentKey } }),
   ...(draft.labels.length === 0 ? {} : { labels: draft.labels }),
   ...(draft.assigneeAccountId === null ? {} : { assignee: { accountId: draft.assigneeAccountId } }),
@@ -753,7 +752,7 @@ const make = Effect.gen(function* () {
           const posted = yield* api.addComment(
             identity,
             proposal.key,
-            markdownToAdf(proposal.body),
+            markdownToJiraAdf(proposal.body),
           );
           yield* jira.recordPostedComment(identity.site, proposal.key, posted.id);
           yield* advance((current) => ({
@@ -785,7 +784,7 @@ const make = Effect.gen(function* () {
             const posted = yield* api.addComment(
               identity,
               proposal.key,
-              markdownToAdf(proposal.comment),
+              markdownToJiraAdf(proposal.comment),
             );
             yield* jira.recordPostedComment(identity.site, proposal.key, posted.id);
             yield* advance((current) => ({ ...current, steps: [...current.steps, "comment"] }));
