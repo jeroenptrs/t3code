@@ -10,12 +10,10 @@ import * as Exit from "effect/Exit";
 import * as Hash from "effect/Hash";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   IssueOperationError,
   IssueTrackerKind,
   IssueUnavailableError,
-  issueTrackerBindingScopes,
   type IssueTrackerAccountId,
   type IssueCandidates,
   type IssueCandidatesInput,
@@ -40,10 +38,14 @@ import {
   type IssueTemplateList,
   type IssueTrackerSummary,
   type IssueTrackerProjectBinding,
+  issueTrackerBindingScopes,
   type IssueUpdateInput,
 } from "@t3tools/contracts/issue";
-import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import { JIRA_ISSUE_TRACKER_KIND } from "@t3tools/contracts/jira";
+import type { AuthUserId } from "@t3tools/contracts/authUser";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import {
   IssueTrackerError,
@@ -57,6 +59,8 @@ import {
 import { asIssueTrackerAccount } from "@t3tools/source-control-core/server/IssueTrackerHost";
 import { parseUrl } from "@t3tools/shared/url";
 
+// Fork: the signed-in user a Jira read is made for.
+import { JiraActingUser } from "../jira/JiraActingUser.ts";
 import * as IssueTrackerBindings from "../persistence/IssueTrackerBindings.ts";
 import {
   type ListSlice,
@@ -91,8 +95,14 @@ class DetailRead implements Equal.Equal {
 }
 
 /** One issue as one tracker account sees it; the host's credential is the server's own. */
-function detailCacheKey(project: ProjectTrackerBinding, key: string): string {
-  return [project.tracker, project.host, project.accountId ?? "", project.scope, key]
+function detailCacheKey(
+  project: ProjectTrackerBinding,
+  key: string,
+  actingUser: AuthUserId | null,
+): string {
+  // Fork: Jira reads as the signed-in user's own token, so no other caller shares their read.
+  const reader = project.tracker === JIRA_ISSUE_TRACKER_KIND ? (actingUser ?? "") : "";
+  return [project.tracker, project.host, project.accountId ?? "", project.scope, key, reader]
     .map((part) => part.toLowerCase())
     .join(" ");
 }
@@ -278,7 +288,12 @@ const make = Effect.gen(function* () {
   });
   /** After a write, the next read must see it. */
   const invalidateDetail = (project: ProjectTrackerBinding, key: string) =>
-    Cache.invalidate(details, new DetailRead(detailCacheKey(project, key), Effect.never));
+    Effect.flatMap(JiraActingUser, (actingUser) =>
+      Cache.invalidate(
+        details,
+        new DetailRead(detailCacheKey(project, key, actingUser), Effect.never),
+      ),
+    );
 
   const resolveStandaloneBindings = Effect.fn("IssueService.resolveStandaloneBindings")(function* (
     binding: IssueTrackerProjectBinding | undefined,
@@ -714,18 +729,20 @@ const make = Effect.gen(function* () {
         input.refresh === true ? invalidateDetail(project, input.key) : Effect.void,
       ),
       Effect.flatMap((project) =>
-        Cache.get(
-          details,
-          new DetailRead(
-            detailCacheKey(project, input.key),
-            project.api
-              .getIssue({
-                cwd: project.project.workspaceRoot,
-                host: project.host,
-                scope: project.scope,
-                key: input.key,
-              })
-              .pipe(Effect.mapError(toIssueError("detail"))),
+        Effect.flatMap(JiraActingUser, (actingUser) =>
+          Cache.get(
+            details,
+            new DetailRead(
+              detailCacheKey(project, input.key, actingUser),
+              project.api
+                .getIssue({
+                  cwd: project.project.workspaceRoot,
+                  host: project.host,
+                  scope: project.scope,
+                  key: input.key,
+                })
+                .pipe(Effect.mapError(toIssueError("detail"))),
+            ),
           ),
         ).pipe(Effect.map((issue) => toDetail(project, issue))),
       ),
