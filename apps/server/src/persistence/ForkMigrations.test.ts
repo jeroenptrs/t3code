@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Migrator from "effect/sql/Migrator";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
-import { DiffWalkthrough } from "@t3tools/contracts";
+import { DiffWalkthrough, ThreadIssueLink, ThreadIssueWatch } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
 import { forkMigrationManifest, forkMigrationsTable, runForkMigrations } from "./ForkMigrations.ts";
@@ -250,6 +250,7 @@ it.effect("adds fork migrations to a database already at upstream's latest", () 
       [25, "FactoryStaleWorkItems"],
       [26, "FactoryWorkItemWorking"],
       [27, "FactoryForemanResult"],
+      [28, "NeutralJiraThreadLinks"],
     ]);
     assert.deepStrictEqual(yield* readLedger("effect_sql_migrations"), migrationManifest);
     yield* assertEntraSchema;
@@ -686,5 +687,120 @@ it.effect("still runs upstream's next migration after fork migrations were appli
     `;
     assert.equal(tables.length, 1);
     assert.deepStrictEqual(yield* runForkMigrations(), []);
+  }).pipe(Effect.provide(memoryDatabase())),
+);
+
+it.effect("moves Jira thread links onto neutral issue links, in projections and events", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* runMigrations();
+    yield* runForkMigrations({ toMigrationInclusive: 27 });
+    const site = "acme.atlassian.net";
+    const watch = {
+      startedAt: "2026-11-02T10:00:00.000Z",
+      updatedThrough: "2026-11-02T10:05:00.000Z",
+      statusCategory: "in-progress",
+      assigneeAccountId: null,
+      commentsThrough: "2026-11-02T10:05:00.000Z",
+      wakes: 2,
+    };
+    const snapshot = (summary: string) => ({
+      summary,
+      statusCategory: "todo",
+      syncedAt: "2026-11-02T09:00:00.000Z",
+    });
+    const thread = {
+      id: "thread-jira",
+      projectId: "project-1",
+      title: "Jira thread",
+      jiraIssues: [
+        {
+          site,
+          key: "ABC-1",
+          source: "branch-dismissed",
+          linkedAt: "2026-11-01T00:00:00.000Z",
+          snapshot: snapshot("Dismissed"),
+        },
+        {
+          site,
+          key: "ABC-2",
+          source: "agent",
+          linkedAt: "2026-11-01T00:01:00.000Z",
+          linkedByUserId: "user-ada",
+          snapshot: snapshot(" Fix login "),
+          watch,
+        },
+        { site, key: "ABC-3", source: "branch", linkedAt: "2026-11-01T00:02:00.000Z", snapshot: null },
+      ],
+    };
+    yield* sql`
+      INSERT INTO orchestration_v2_projection_threads (
+        thread_id, project_id, title, default_provider, runtime_mode, interaction_mode,
+        created_at, updated_at, payload_json
+      ) VALUES (
+        'thread-jira', 'project-1', 'Jira thread', 'codex', 'full-access', 'default',
+        '2026-11-01T00:00:00.000Z', '2026-11-01T00:00:00.000Z', ${JSON.stringify(thread)}
+      )
+    `;
+    yield* sql`
+      INSERT INTO orchestration_events (
+        event_id, aggregate_kind, stream_id, stream_version, event_type, occurred_at,
+        actor_kind, payload_json, metadata_json, application_event_version
+      ) VALUES (
+        'event:jira', 'thread', 'thread-jira', 0, 'thread.jira-issues-synced',
+        '2026-11-01T00:00:00.000Z', 'server', ${JSON.stringify(thread)}, '{}', 2
+      )
+    `;
+
+    yield* runForkMigrations({ toMigrationInclusive: 28 });
+
+    const [projection] = yield* sql<{ readonly payload: string }>`
+      SELECT payload_json AS payload FROM orchestration_v2_projection_threads
+    `;
+    const [event] = yield* sql<{ readonly type: string; readonly payload: string }>`
+      SELECT event_type AS type, payload_json AS payload FROM orchestration_events
+      WHERE event_id = 'event:jira'
+    `;
+    const moved = JSON.parse(projection?.payload ?? "null");
+    const neutral = (key: string) => ({ tracker: "jira", host: site, scope: "ABC", key });
+    assert.deepStrictEqual(moved, {
+      id: "thread-jira",
+      projectId: "project-1",
+      title: "Jira thread",
+      issues: [
+        {
+          ...neutral("ABC-2"),
+          projectId: "project-1",
+          url: `https://${site}/browse/ABC-2`,
+          displayKey: "ABC-2",
+          title: "Fix login",
+          source: "agent",
+          linkedAt: "2026-11-01T00:01:00.000Z",
+        },
+        {
+          ...neutral("ABC-3"),
+          projectId: "project-1",
+          url: `https://${site}/browse/ABC-3`,
+          displayKey: "ABC-3",
+          title: "ABC-3",
+          source: "manual",
+          linkedAt: "2026-11-01T00:02:00.000Z",
+        },
+      ],
+      issueWatches: [{ ...neutral("ABC-2"), ...watch }],
+    });
+    assert.equal(event?.type, "thread.issue-synced");
+    assert.deepStrictEqual(JSON.parse(event?.payload ?? "null"), moved);
+    for (const link of moved.issues) yield* Schema.decodeUnknownEffect(ThreadIssueLink)(link);
+    yield* Schema.decodeUnknownEffect(ThreadIssueWatch)(moved.issueWatches[0]);
+    // The dismissed branch link stays dismissed: every key a link named is recorded.
+    const handled = yield* sql<{ readonly key: string }>`
+      SELECT issue_key AS key FROM fork_thread_branch_issue_keys
+      WHERE thread_id = 'thread-jira' AND site = ${site} ORDER BY issue_key
+    `;
+    assert.deepStrictEqual(
+      handled.map(({ key }) => key),
+      ["ABC-1", "ABC-2", "ABC-3"],
+    );
   }).pipe(Effect.provide(memoryDatabase())),
 );
