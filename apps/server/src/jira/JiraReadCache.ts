@@ -14,10 +14,8 @@ const JIRA_READ_TTL = {
   issue: Duration.seconds(30),
   filters: Duration.minutes(5),
   filter: Duration.minutes(5),
-  fields: Duration.hours(1),
   myself: Duration.minutes(5),
   createMeta: Duration.seconds(60),
-  sprints: Duration.seconds(60),
 } as const;
 export type JiraReadKind = keyof typeof JIRA_READ_TTL;
 

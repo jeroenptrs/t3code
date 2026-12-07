@@ -5,7 +5,7 @@ import * as Schema from "effect/Schema";
 
 import * as JiraApi from "../jira/JiraApi.ts";
 import * as JiraIdentities from "../jira/JiraIdentities.ts";
-import { summaryFields, toIssueSummary } from "../jira/issueMapping.ts";
+import { SUMMARY_FIELDS, toIssueSummary } from "../jira/issueMapping.ts";
 import * as ScheduledTaskPoller from "../scheduledTasks/ScheduledTaskPoller.ts";
 import {
   type JiraChangeHistory,
@@ -20,8 +20,6 @@ import * as TriggerSources from "./TriggerSources.ts";
 const PAGE_SIZE = 100;
 const MAX_ISSUES = 500;
 const MAX_CHANGELOG_PAGES = 10;
-// Sprints and story points are not watched, so the poll skips the field lookup they need.
-const NO_CUSTOM_FIELDS = { sprint: null, storyPoints: null };
 const isScheduledTaskError = Schema.is(ScheduledTaskError);
 
 export const make = Effect.gen(function* () {
@@ -60,12 +58,12 @@ export const make = Effect.gen(function* () {
       for (let page = 0; page < MAX_ISSUES / PAGE_SIZE; page += 1) {
         const result = yield* api.searchJql(identity, {
           jql,
-          fields: summaryFields(NO_CUSTOM_FIELDS),
+          fields: SUMMARY_FIELDS,
           maxResults: PAGE_SIZE,
           nextPageToken,
         });
         for (const issue of result.issues ?? []) {
-          issues.push(toIssueSummary(issue, { site: identity.site, fieldIds: NO_CUSTOM_FIELDS }));
+          issues.push(toIssueSummary(issue, { site: identity.site }));
           idsByKey.set(issue.key, issue.id);
         }
         nextPageToken = result.nextPageToken ?? undefined;
