@@ -60,7 +60,6 @@ import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as FactorySkills from "../factories/FactorySkills.ts";
 import * as FactoryThreads from "../factories/FactoryThreads.ts";
-import * as JiraBreakdownThreads from "../jira/JiraBreakdownThreads.ts";
 import * as JiraIdentities from "../jira/JiraIdentities.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import type * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
@@ -258,16 +257,6 @@ export class ProviderSessionActivityError extends Schema.TaggedError<ProviderSes
 ) {
   override get message(): string {
     return `Failed to update provider session activity for ${this.providerSessionId}.`;
-  }
-}
-
-/** Carried as the cause of the open or attach that refused to guess a thread's breakdown role. */
-class JiraBreakdownRoleUnknownError extends Schema.TaggedError<JiraBreakdownRoleUnknownError>()(
-  "JiraBreakdownRoleUnknownError",
-  { threadId: ThreadId },
-) {
-  override get message(): string {
-    return `Could not tell whether thread ${this.threadId} is a Jira breakdown, so its agent tools cannot be set up. Try again.`;
   }
 }
 
@@ -585,13 +574,6 @@ export const layerWithOptions = (
         yield* Effect.serviceOption(JiraIdentities.JiraIdentities),
         { onNone: () => false, onSome: (identities) => identities.configured },
       );
-      // Fork-only and optional like the identities above. Fixed per thread once it exists.
-      const jiraBreakdowns = yield* Effect.serviceOption(JiraBreakdownThreads.JiraBreakdownThreads);
-      const isJiraBreakdownThread = (threadId: ThreadId) =>
-        Option.match(jiraBreakdowns, {
-          onNone: () => Effect.succeed<boolean | undefined>(false),
-          onSome: (breakdowns) => breakdowns.isBreakdownThread(threadId),
-        });
       // Fork-only and optional like the above. Read on every prepare, so the next session of a
       // factory thread gets its role file as it is then.
       const factoryThreads = yield* Effect.serviceOption(FactoryThreads.FactoryThreads);
@@ -921,7 +903,7 @@ export const layerWithOptions = (
       const prepareMcpSession = (
         threadId: ThreadId,
         providerInstanceId: ProviderInstanceId,
-      ): Effect.Effect<PreparedMcpCredential, JiraBreakdownRoleUnknownError> =>
+      ): Effect.Effect<PreparedMcpCredential> =>
         mcpPrepareLock.withLock(
           threadId,
           Effect.gen(function* () {
@@ -952,11 +934,7 @@ export const layerWithOptions = (
             if (Option.getOrElse(backgroundWait, () => false)) {
               capabilities.add("background-wait");
             }
-                if (jiraConfigured) capabilities.add("jira");
-                const knownJiraBreakdown = yield* isJiraBreakdownThread(threadId);
-                // When the lookup fails, the existing credential's own answer stands, so a
-                // transient error neither revokes nor grants the breakdown instructions.
-            let jiraBreakdown = knownJiraBreakdown;
+            if (jiraConfigured) capabilities.add("jira");
             const subagent = yield* projectionStore.getThread(threadId).pipe(
               Effect.map((thread) => thread.lineage.relationshipToParent === "subagent"),
               Effect.orElseSucceed(() => false),
@@ -977,9 +955,6 @@ export const layerWithOptions = (
                     ),
                   ),
                 );
-                  if (knownJiraBreakdown === undefined && resolved?.thread.threadId === threadId) {
-                    jiraBreakdown = resolved.capabilities.has("jira-breakdown");
-                  }
               if (
                 resolved !== undefined &&
                 resolved.thread.threadId === threadId &&
@@ -989,7 +964,6 @@ export const layerWithOptions = (
                 // A failed capability read cannot tell that the live credential is wrong.
                 (Option.isNone(backgroundWait) ||
                   resolved.capabilities.has("background-wait") === backgroundWait.value) &&
-                    resolved.capabilities.has("jira-breakdown") === jiraBreakdown &&
                 // A credential issued while the lineage read failed is replaced once it works.
                 (resolved.thread.subagent === true) === subagent
               ) {
@@ -1001,10 +975,10 @@ export const layerWithOptions = (
                   yield* mcpSessions.set(
                     withFactoryRole(
                       {
-                    ...existing,
-                    mcpProject,
-                    ...gatewayHooks(threadId, routedFingerprint),
-                    tools: yield* routeThroughGateway(existing, tools, mcpGatewayEnabled),
+                        ...existing,
+                        mcpProject,
+                        ...gatewayHooks(threadId, routedFingerprint),
+                        tools: yield* routeThroughGateway(existing, tools, mcpGatewayEnabled),
                       },
                       factoryRole,
                     ),
@@ -1020,16 +994,6 @@ export const layerWithOptions = (
               }
               dropMcpCredentialReservation(threadId, existing.providerSessionId);
             }
-            if (jiraBreakdown === undefined) {
-              // Guessing would issue capabilities the next successful lookup rotates
-              // under the running provider process, so the open fails and is retried.
-                  yield* Effect.logWarning(
-                "Refusing an MCP credential without knowing whether the thread is a Jira breakdown",
-                { threadId },
-                  );
-              return yield* new JiraBreakdownRoleUnknownError({ threadId });
-                }
-            if (jiraBreakdown) capabilities.add("jira-breakdown");
             // The old bearer's gateway routes end with it, before routing the new one can be
             // interrupted, so its open relays don't outlive the revocation.
             yield* mcpSessionRegistry
@@ -1050,28 +1014,28 @@ export const layerWithOptions = (
             yield* mcpSessions.set(
               withFactoryRole(
                 {
-              ...credential.config,
-              subagent,
-              mcpProject,
-              ...gatewayHooks(threadId, routedFingerprint),
-              tools: yield* routeThroughGateway(credential.config, tools, mcpGatewayEnabled),
-              hasPendingWake: Effect.gen(function* () {
-                const { subagents } = yield* projectionStore.getThreadRecords(
-                  threadId,
-                  ["subagents"],
-                  { subagentStatuses: ACTIVE_SUBAGENT_STATUSES },
-                );
-                const runIds = subagents.flatMap((task) =>
-                  task.origin === "app_owned" && task.runId !== null ? [task.runId] : [],
-                );
-                if (runIds.length === 0) return false;
-                const { thread, runs } = yield* projectionStore.getThreadRecords(
-                  threadId,
-                  ["runs"],
-                  { runIds },
-                );
-                return delegatedTaskWillWake({ thread, runs, subagents });
-              }).pipe(Effect.orElseSucceed(() => false)),
+                  ...credential.config,
+                  subagent,
+                  mcpProject,
+                  ...gatewayHooks(threadId, routedFingerprint),
+                  tools: yield* routeThroughGateway(credential.config, tools, mcpGatewayEnabled),
+                  hasPendingWake: Effect.gen(function* () {
+                    const { subagents } = yield* projectionStore.getThreadRecords(
+                      threadId,
+                      ["subagents"],
+                      { subagentStatuses: ACTIVE_SUBAGENT_STATUSES },
+                    );
+                    const runIds = subagents.flatMap((task) =>
+                      task.origin === "app_owned" && task.runId !== null ? [task.runId] : [],
+                    );
+                    if (runIds.length === 0) return false;
+                    const { thread, runs } = yield* projectionStore.getThreadRecords(
+                      threadId,
+                      ["runs"],
+                      { runIds },
+                    );
+                    return delegatedTaskWillWake({ thread, runs, subagents });
+                  }).pipe(Effect.orElseSucceed(() => false)),
                 },
                 factoryRole,
               ),
@@ -2459,18 +2423,7 @@ export const layerWithOptions = (
               (slot !== undefined && slot.providerInstanceId !== input.providerInstanceId)
             ) {
               if (attached !== undefined) yield* cancelIdleFiber(attached.idleFiber);
-              const prepared = yield* prepareMcpSession(
-                input.threadId,
-                input.providerInstanceId,
-              ).pipe(
-                Effect.mapError(
-                  (cause) =>
-                    new ProviderSessionActivityError({
-                      providerSessionId: input.providerSessionId,
-                      cause,
-                    }),
-                ),
-              );
+              const prepared = yield* prepareMcpSession(input.threadId, input.providerInstanceId);
               preparedForCleanup = prepared;
               if (prepared.mcpCredentialId !== undefined) {
                 const mcpCredentialId = prepared.mcpCredentialId;
@@ -3996,15 +3949,6 @@ export const layerWithOptions = (
               const prepared = yield* prepareMcpSession(
                 input.threadId,
                 input.modelSelection.instanceId,
-              ).pipe(
-                Effect.mapError(
-                  (cause) =>
-                    new ProviderSessionOpenError({
-                      instanceId: input.modelSelection.instanceId,
-                      providerSessionId: input.providerSessionId,
-                      cause,
-                    }),
-                ),
               );
               const mcpCredentialId = prepared.mcpCredentialId;
               let reservationDropped = mcpCredentialId === undefined;
