@@ -33,7 +33,6 @@ import {
   isDeliveredProviderTurn,
   isOrchestrationV2WorkActive,
   isProviderNativeSubagentThread,
-  JIRA_ISSUE_KEY_PATTERN,
   JIRA_ISSUE_TRACKER_KIND,
   MessageId,
   type NodeId,
@@ -45,8 +44,7 @@ import {
   type OrchestrationV2ServerCommand,
   type JiraProposal,
   type JiraProposalStatus,
-  type ThreadJiraIssueLink,
-  type ThreadJiraIssueWatch,
+  type ThreadIssueWatch,
   type ThreadPullRequestLink,
   type ThreadPullRequestWatch,
   type PullRequestWatchUntil,
@@ -726,161 +724,53 @@ export function threadHasUnfinishedWork(records: {
   );
 }
 
-/** Fork-only. The Jira link with its watch replaced, or removed when `watch` is undefined. */
-function withJiraIssueWatch(
-  link: ThreadJiraIssueLink,
-  watch: ThreadJiraIssueWatch | undefined,
-): ThreadJiraIssueLink {
-  const { watch: _previous, ...rest } = link;
-  return watch === undefined ? rest : { ...rest, watch };
-}
-
-/** Fork-only. The thread with every Jira watch ended, for archive, settle and Stop. */
-function withoutJiraIssueWatches<T extends Pick<OrchestrationV2AppThread, "jiraIssues">>(
+/** Fork-only. The thread with every issue watch ended, for archive, settle and Stop. */
+function withoutIssueWatches<T extends Pick<OrchestrationV2AppThread, "issueWatches">>(
   thread: T,
 ): T {
-  return thread.jiraIssues?.some((link) => link.watch !== undefined)
-    ? {
-        ...thread,
-        jiraIssues: thread.jiraIssues.map((link) => withJiraIssueWatch(link, undefined)),
-      }
-    : thread;
-}
-
-/** Fork-only. The site and key a Jira command names, as links store them. */
-function jiraIssueKeyOf(command: { readonly site: string; readonly key: string }) {
-  return { site: command.site.trim().toLowerCase(), key: command.key.trim().toUpperCase() };
+  return thread.issueWatches?.length ? { ...thread, issueWatches: [] } : thread;
 }
 
 /**
- * Fork-only. A tracker-neutral link or unlink that names a Jira issue, as the Jira command that
- * stores it: `thread.jiraIssues` is the only store the Jira reactors, watches and triggers read.
- * Null for any other tracker.
+ * Fork-only. The thread's issue watches after a watch command or a recorded read, or null when
+ * the command changes nothing. A read recorded after its watch stopped or restarted is dropped.
  */
-function jiraIssueCommandOf(
+function decideIssueWatches(
+  watches: ReadonlyArray<ThreadIssueWatch>,
   command: Extract<
     OrchestrationV2ServerCommand,
-    { readonly type: "thread.issue.link" | "thread.issue.unlink" }
-  >,
-) {
-  if (command.tracker !== JIRA_ISSUE_TRACKER_KIND) return null;
-  const target = {
-    commandId: command.commandId,
-    threadId: command.threadId,
-    site: command.host,
-    key: command.key,
-  };
-  if (command.type === "thread.issue.unlink") {
-    return { ...target, type: "thread.jira-issue.unlink" as const };
-  }
-  return {
-    ...target,
-    type: "thread.jira-issue.link" as const,
-    source: command.source,
-    ...(command.linkedByUserId === undefined ? {} : { linkedByUserId: command.linkedByUserId }),
-  };
-}
-
-/**
- * Fork-only. The thread's Jira links after a link, unlink, sync or watch command, or null when
- * the command changes nothing. Unlinking any link leaves a `branch-dismissed` tombstone so the
- * branch detector does not re-add it, and ends its watch; a manual or agent link replaces the
- * tombstone. Starting a watch on an issue the thread does not link links it with `linkSource`.
- */
-function decideThreadJiraIssues(
-  links: ReadonlyArray<ThreadJiraIssueLink>,
-  command: Extract<
-    OrchestrationV2ServerCommand,
-    {
-      readonly type:
-        | "thread.jira-issue.link"
-        | "thread.jira-issue.unlink"
-        | "thread.jira-issue.sync"
-        | "thread.jira-issue.watch"
-        | "thread.jira-issue-watch.sync";
-    }
+    { readonly type: "thread.issue.watch" | "thread.issue-watch.sync" }
   >,
   now: DateTime.Utc,
-): ReadonlyArray<ThreadJiraIssueLink> | null {
-  const { site, key } = jiraIssueKeyOf(command);
-  const existing = links.find((link) => link.site === site && link.key === key);
-  const visible = existing?.source === "branch-dismissed" ? undefined : existing;
-  switch (command.type) {
-    case "thread.jira-issue.link": {
-      // A branch re-detection must not revive a link the user dismissed.
-      if (
-        existing &&
-        (existing.source !== "branch-dismissed" ||
-          command.source === "branch" ||
-          command.source === "branch-dismissed")
-      ) {
-        return null;
-      }
-      const link: ThreadJiraIssueLink = {
-        site,
-        key,
-        source: command.source,
-        linkedAt: DateTime.formatIso(now),
-        ...(command.linkedByUserId === undefined ? {} : { linkedByUserId: command.linkedByUserId }),
-        snapshot: existing?.snapshot ?? null,
+): ReadonlyArray<ThreadIssueWatch> | null {
+  const existing = watches.find((watch) => threadIssueKeysEqual(watch, command));
+  const others = watches.filter((watch) => watch !== existing);
+  const key = {
+    tracker: command.tracker,
+    host: command.host.trim().toLowerCase(),
+    scope: command.scope.trim(),
+    key: command.key.trim(),
       };
-      return [...links.filter((entry) => entry !== existing), link];
+  if (command.type === "thread.issue-watch.sync") {
+    if (existing?.startedAt !== command.startedAt) return null;
+    return command.watch === null ? others : [...others, { ...key, ...command.watch }];
     }
-    case "thread.jira-issue.unlink":
-      if (!visible) return null;
-      return links.map((link) =>
-        link === visible
-          ? { ...withJiraIssueWatch(link, undefined), source: "branch-dismissed" as const }
-          : link,
-      );
-    case "thread.jira-issue.sync":
-      if (!visible) return null;
-      return links.map((link) =>
-        link === visible ? { ...link, snapshot: command.snapshot } : link,
-      );
-    case "thread.jira-issue.watch": {
-      if (!command.watching) {
-        if (visible?.watch === undefined) return null;
-        return links.map((link) => (link === visible ? withJiraIssueWatch(link, undefined) : link));
-      }
-      if (visible?.watch !== undefined) return null;
+  if (!command.watching) return existing === undefined ? null : others;
+  if (existing !== undefined) return null;
+  // Changes count from now: the first read takes the issue's status and assignee as it finds them.
       const startedAt = DateTime.formatIso(now);
-      const linked: ThreadJiraIssueLink | null =
-        visible ??
-        (command.linkSource === undefined
-          ? null
-          : {
-              site,
-              key,
-              source: command.linkSource,
-              linkedAt: startedAt,
-              ...(command.linkedByUserId === undefined
-                ? {}
-                : { linkedByUserId: command.linkedByUserId }),
-              snapshot: existing?.snapshot ?? null,
-            });
-      if (linked === null) return null;
-      // Changes count from now: the first read takes the issue's status and assignee as it finds
-      // them. The link's snapshot may be older than the watch, so it is no baseline.
-      const watched = withJiraIssueWatch(linked, {
+  return [
+    ...watches,
+    {
+      ...key,
         startedAt,
         updatedThrough: null,
         statusCategory: null,
         assigneeAccountId: null,
         commentsThrough: startedAt,
         wakes: 0,
-      });
-      return visible
-        ? links.map((link) => (link === visible ? watched : link))
-        : [...links.filter((link) => link !== existing), watched];
-    }
-    case "thread.jira-issue-watch.sync":
-      // Progress read before a stop or restart must not bring the old watch back.
-      if (visible?.watch?.startedAt !== command.startedAt) return null;
-      return links.map((link) =>
-        link === visible ? withJiraIssueWatch(link, command.watch ?? undefined) : link,
-      );
-  }
+    },
+  ];
 }
 
 function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
@@ -915,11 +805,8 @@ function commandThreadId(command: OrchestrationV2ServerCommand): ThreadId {
     case "thread.pull-request-link.sync":
     case "thread.issue.link":
     case "thread.issue.unlink":
-    case "thread.jira-issue.link":
-    case "thread.jira-issue.unlink":
-    case "thread.jira-issue.sync":
-    case "thread.jira-issue.watch":
-    case "thread.jira-issue-watch.sync":
+    case "thread.issue.watch":
+    case "thread.issue-watch.sync":
     case "thread.pull-request.watch":
     case "thread.pull-request-watch.sync":
     case "thread.pull-request-watch.checks-reopen":
@@ -4937,7 +4824,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const dispatchWatchSync = Effect.fn("orchestrationV2.dispatch.watchSync")(function* (
     command: Extract<
       OrchestrationV2ServerCommand,
-      { readonly type: "thread.jira-issue-watch.sync" }
+      { readonly type: "thread.issue-watch.sync" }
     >,
     subject: string,
     watchStartedAt: (thread: OrchestrationV2AppThread) => string | undefined,
@@ -5085,7 +4972,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     function* (
       command: Extract<
         OrchestrationV2ServerCommand,
-        { readonly type: "thread.pull-request.watch" | "thread.jira-issue.watch" }
+        { readonly type: "thread.pull-request.watch" | "thread.issue.watch" }
       >,
       thread: OrchestrationV2AppThread,
       subject: string,
@@ -5160,11 +5047,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           | "thread.pull-request-link.sync"
           | "thread.issue.link"
           | "thread.issue.unlink"
-          | "thread.jira-issue.link"
-          | "thread.jira-issue.unlink"
-          | "thread.jira-issue.sync"
-          | "thread.jira-issue.watch"
-          | "thread.jira-issue-watch.sync"
+          | "thread.issue.watch"
+          | "thread.issue-watch.sync"
           | "thread.pull-request.watch"
           | "thread.pull-request-watch.sync"
           | "thread.pull-request-watch.checks-reopen"
@@ -5223,21 +5107,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       if (sameGroup(command.group)) return;
     }
-    // Fork-only. A Jira issue watch is refused where a pull request watch is, for the same
-    // reasons, and on an issue the thread does not link.
-    if (command.type === "thread.jira-issue.watch" && command.watching) {
-      yield* ensureThreadMayWatch(command, thread, "Jira issues", command.linkSource === "agent");
-      const { site, key } = jiraIssueKeyOf(command);
-      const linked = thread.jiraIssues?.some(
-        (link) => link.source !== "branch-dismissed" && link.site === site && link.key === key,
-      );
-      // An unlinked issue, including one the user unlinked, is watched only by linking it again.
-      if (!linked && command.linkSource === undefined) {
-        return yield* new OrchestratorDispatchError({
+    // Fork-only. An issue watch is refused where a pull request watch is, for the same reasons,
+    // and on an issue the thread does not link or that no sweep reads.
+    if (command.type === "thread.issue.watch" && command.watching) {
+      yield* ensureThreadMayWatch(command, thread, "issues", command.source === "agent");
+      const refuse = (cause: string) =>
+        new OrchestratorDispatchError({
           commandId: command.commandId,
           commandType: command.type,
-          cause: `Thread ${command.threadId} does not link Jira issue ${key}.`,
+          cause,
         });
+      if (command.tracker !== JIRA_ISSUE_TRACKER_KIND) {
+        return yield* refuse("Only Jira issues can be watched.");
+      }
+      if (!thread.issues?.some((link) => threadIssueKeysEqual(link, command))) {
+        return yield* refuse(`Thread ${command.threadId} does not link issue ${command.key}.`);
       }
     }
     if (
@@ -5828,7 +5712,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       switch (command.type) {
         case "thread.archive":
           return {
-            ...withoutJiraIssueWatches(thread),
+            // Fork: archiving ends the thread's issue watches.
+            ...withoutIssueWatches(thread),
             archivedAt: now,
             titleRegeneration: null,
             guestShare: null,
@@ -5842,7 +5727,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           const alreadySettled =
             thread.settledOverride === "settled" && thread.settledAt !== null && !wasPinned;
           return {
-            ...withoutJiraIssueWatches(thread),
+            // Fork: settling ends the thread's issue watches.
+            ...withoutIssueWatches(thread),
             settledOverride: "settled",
             settledAt: alreadySettled ? thread.settledAt : (command.settledAt ?? now),
             // Settled threads refuse recovery, so an armed resume would stay hidden until un-settled.
@@ -6223,7 +6109,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           const existing = links.find((link) => threadIssueKeysEqual(link, command));
           if (command.type === "thread.issue.unlink") {
             if (!existing) return thread;
-            return { ...thread, issues: links.filter((link) => link !== existing), updatedAt: now };
+            return {
+              ...thread,
+              issues: links.filter((link) => link !== existing),
+              // Fork: unlinking an issue ends its watch.
+              issueWatches: thread.issueWatches?.filter(
+                (watch) => !threadIssueKeysEqual(watch, command),
+              ),
+              updatedAt: now,
+            };
           }
           if (existing) return thread;
           return {
@@ -6258,24 +6152,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ),
           };
         }
-        case "thread.jira-issue.link":
-        case "thread.jira-issue.unlink":
-        case "thread.jira-issue.sync":
-        case "thread.jira-issue.watch":
-        case "thread.jira-issue-watch.sync": {
-          const jiraIssues = decideThreadJiraIssues(thread.jiraIssues ?? [], command, now);
-          if (jiraIssues === null) return thread;
+        case "thread.issue.watch":
+        case "thread.issue-watch.sync": {
+          // Fork-only.
+          const issueWatches = decideIssueWatches(thread.issueWatches ?? [], command, now);
+          if (issueWatches === null) return thread;
           return {
             ...thread,
-            jiraIssues,
-            // Syncs, recorded watch progress and branch auto-links are the server's bookkeeping,
-            // not thread activity.
-            updatedAt:
-              command.type === "thread.jira-issue.sync" ||
-              command.type === "thread.jira-issue-watch.sync" ||
-              (command.type === "thread.jira-issue.link" && command.source === "branch")
-                ? thread.updatedAt
-                : now,
+            issueWatches,
+            // A recorded read is the server's bookkeeping, not thread activity.
+            updatedAt: command.type === "thread.issue-watch.sync" ? thread.updatedAt : now,
           };
         }
         case "thread.pull-request.watch":
@@ -6540,13 +6426,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           return "thread.pull-request-synced" as const;
         case "thread.issue.link":
         case "thread.issue.unlink":
+        case "thread.issue.watch":
+        case "thread.issue-watch.sync":
           return "thread.issue-synced" as const;
-        case "thread.jira-issue.link":
-        case "thread.jira-issue.unlink":
-        case "thread.jira-issue.sync":
-        case "thread.jira-issue.watch":
-        case "thread.jira-issue-watch.sync":
-          return "thread.jira-issues-synced" as const;
         case "thread.runtime-mode.set":
           return "thread.runtime-mode-updated" as const;
         case "thread.interaction-mode.set":
@@ -15597,20 +15479,20 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         providerInstanceId: thread.providerInstanceId,
         occurredAt: input.now,
         payload: {
-          ...withoutJiraIssueWatches(thread),
+          ...thread,
           pullRequests: pullRequests.map((link) => withPullRequestWatch(link, undefined)),
         },
       });
     }
-    // Fork-only. Jira watches end in their own event, which keeps the reverse lookup in step.
-    if (thread.jiraIssues?.some((link) => link.watch !== undefined)) {
+    // Fork-only. A Stop ends issue watches too, after the pull request watches above.
+    if (thread.issueWatches?.length) {
       yield* emitEvent({
-        type: "thread.jira-issues-synced",
+        type: "thread.issue-synced",
         threadId: thread.id,
         providerInstanceId: thread.providerInstanceId,
         occurredAt: input.now,
         payload: {
-          ...withoutJiraIssueWatches(thread),
+          ...withoutIssueWatches(thread),
           ...(thread.pullRequests === undefined
             ? {}
             : {
@@ -18459,10 +18341,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.pull-request.link":
       case "thread.pull-request.unlink":
       case "thread.pull-request-link.sync":
-      case "thread.jira-issue.link":
-      case "thread.jira-issue.unlink":
-      case "thread.jira-issue.sync":
-      case "thread.jira-issue.watch":
+      case "thread.issue.link":
+      case "thread.issue.unlink":
+      case "thread.issue.watch": // Fork
       case "thread.pull-request.watch":
       case "thread.pull-request.sync":
       case "thread.title.regeneration.complete":
@@ -18486,31 +18367,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
         break;
       }
-      case "thread.issue.link":
-      case "thread.issue.unlink": {
-        const jiraCommand = jiraIssueCommandOf(command);
-        // Fork-only. The Jira link's key is typed, so a key Jira cannot issue is refused here.
-        if (jiraCommand !== null && !JIRA_ISSUE_KEY_PATTERN.test(jiraIssueKeyOf(jiraCommand).key)) {
-          return yield* new OrchestratorDispatchError({
-            commandId: command.commandId,
-            commandType: command.type,
-            cause: `${command.key} is not a Jira issue key.`,
-          });
-        }
-        // A neutral Jira link stored before this routing is still removed where it is.
-        const storedNeutral =
-          jiraCommand !== null &&
-          command.type === "thread.issue.unlink" &&
-          (yield* findThread(command.threadId))?.issues?.some((link) =>
-            threadIssueKeysEqual(link, command),
-          ) === true;
-        yield* dispatchThreadMutation(
-          storedNeutral ? command : (jiraCommand ?? command),
-          events,
-          effects,
-        );
-        break;
-      }
       case "thread.pull-request-watch.checks-reopen":
         yield* dispatchThreadMutation(command, events, effects);
         break;
@@ -18524,19 +18380,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.guest-message.dismiss":
         yield* dispatchGuestShare(command, events, effects);
         break;
-      case "thread.jira-issue-watch.sync": {
+      case "thread.issue-watch.sync": {
         // Fork-only.
-        const { site, key } = jiraIssueKeyOf(command);
         yield* dispatchWatchSync(
           command,
-          "Jira issue",
+          "issue",
           (thread) =>
-            thread.jiraIssues?.find(
-              (candidate) =>
-                candidate.source !== "branch-dismissed" &&
-                candidate.site === site &&
-                candidate.key === key,
-            )?.watch?.startedAt,
+            thread.issueWatches?.find((watch) => threadIssueKeysEqual(watch, command))?.startedAt,
           events,
           effects,
         );
