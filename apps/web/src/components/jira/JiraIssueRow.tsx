@@ -33,7 +33,6 @@ function JiraIssueRowImpl({
   onSelect: (issue: JiraIssueSummary) => void;
   onStartThread: (issue: JiraIssueSummary, project: EnvironmentProject) => void;
 }) {
-  const sprintNames = issue.sprints.map((sprint) => sprint.name).join(", ");
   return (
     <div
       className={cn(
@@ -53,13 +52,6 @@ function JiraIssueRowImpl({
         <PullRequestRowLines
           number={<span className={PULL_REQUEST_ROW_NUMBER_CLASS}>{issue.key}</span>}
           title={issue.summary}
-          status={
-            issue.storyPoints === null ? null : (
-              <span className="tabular-nums text-muted-foreground">
-                {issue.storyPoints} pt<span className="sr-only"> story points</span>
-              </span>
-            )
-          }
           meta={
             <>
               <JiraStatusBadge category={issue.statusCategory} status={issue.status} size="sm" />
@@ -80,7 +72,6 @@ function JiraIssueRowImpl({
                 />
                 <span className="truncate">{issue.assignee?.displayName ?? "Unassigned"}</span>
               </span>
-              {sprintNames ? <span className="min-w-0 truncate">{sprintNames}</span> : null}
             </>
           }
           updatedAt={issue.updated}
