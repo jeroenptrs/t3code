@@ -12,6 +12,8 @@ import * as SqlitePersistence from "./Sqlite.ts";
 
 const decodeWalkthrough = Schema.decodeUnknownEffect(DiffWalkthrough);
 const encodeWalkthrough = Schema.encodeEffect(DiffWalkthrough);
+const decodeIssueLink = Schema.decodeUnknownEffect(ThreadIssueLink);
+const decodeIssueWatch = Schema.decodeUnknownEffect(ThreadIssueWatch);
 
 const memoryDatabase = () => NodeSqliteClient.layer({ filename: ":memory:" });
 
@@ -730,7 +732,13 @@ it.effect("moves Jira thread links onto neutral issue links, in projections and 
           snapshot: snapshot(" Fix login "),
           watch,
         },
-        { site, key: "ABC-3", source: "branch", linkedAt: "2026-11-01T00:02:00.000Z", snapshot: null },
+        {
+          site,
+          key: "ABC-3",
+          source: "branch",
+          linkedAt: "2026-11-01T00:02:00.000Z",
+          snapshot: null,
+        },
       ],
     };
     yield* sql`
@@ -791,8 +799,8 @@ it.effect("moves Jira thread links onto neutral issue links, in projections and 
     });
     assert.equal(event?.type, "thread.issue-synced");
     assert.deepStrictEqual(JSON.parse(event?.payload ?? "null"), moved);
-    for (const link of moved.issues) yield* Schema.decodeUnknownEffect(ThreadIssueLink)(link);
-    yield* Schema.decodeUnknownEffect(ThreadIssueWatch)(moved.issueWatches[0]);
+    for (const link of moved.issues) yield* decodeIssueLink(link);
+    yield* decodeIssueWatch(moved.issueWatches[0]);
     // The dismissed branch link stays dismissed: every key a link named is recorded.
     const handled = yield* sql<{ readonly key: string }>`
       SELECT issue_key AS key FROM fork_thread_branch_issue_keys
