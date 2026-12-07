@@ -750,25 +750,25 @@ function decideIssueWatches(
     host: command.host.trim().toLowerCase(),
     scope: command.scope.trim(),
     key: command.key.trim(),
-      };
+  };
   if (command.type === "thread.issue-watch.sync") {
     if (existing?.startedAt !== command.startedAt) return null;
     return command.watch === null ? others : [...others, { ...key, ...command.watch }];
-    }
+  }
   if (!command.watching) return existing === undefined ? null : others;
   if (existing !== undefined) return null;
   // Changes count from now: the first read takes the issue's status and assignee as it finds them.
-      const startedAt = DateTime.formatIso(now);
+  const startedAt = DateTime.formatIso(now);
   return [
     ...watches,
     {
       ...key,
-        startedAt,
-        updatedThrough: null,
-        statusCategory: null,
-        assigneeAccountId: null,
-        commentsThrough: startedAt,
-        wakes: 0,
+      startedAt,
+      updatedThrough: null,
+      statusCategory: null,
+      assigneeAccountId: null,
+      commentsThrough: startedAt,
+      wakes: 0,
     },
   ];
 }
@@ -4822,10 +4822,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
    * The watch is recorded first so the wake's own thread events carry it.
    */
   const dispatchWatchSync = Effect.fn("orchestrationV2.dispatch.watchSync")(function* (
-    command: Extract<
-      OrchestrationV2ServerCommand,
-      { readonly type: "thread.issue-watch.sync" }
-    >,
+    command: Extract<OrchestrationV2ServerCommand, { readonly type: "thread.issue-watch.sync" }>,
     subject: string,
     watchStartedAt: (thread: OrchestrationV2AppThread) => string | undefined,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
@@ -4997,7 +4994,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ) {
         return yield* refuse(
           `Thread ${command.threadId} is settled or archived and cannot watch ${subject}.`,
-      );
+        );
       }
       // A subagent or delegated task reports to its parent thread, which owns the work. Its own
       // watch would wake it on every change of something it was not asked to babysit.
