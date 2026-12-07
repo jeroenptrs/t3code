@@ -38,6 +38,7 @@ import ForkMigration0025 from "./ForkMigrations/025_FactoryStaleWorkItems.ts";
 import ForkMigration0026 from "./ForkMigrations/026_FactoryWorkItemWorking.ts";
 import ForkMigration0027 from "./ForkMigrations/027_FactoryForemanResult.ts";
 import ForkMigration0028 from "./ForkMigrations/028_NeutralJiraThreadLinks.ts";
+import ForkMigration0029 from "./ForkMigrations/029_DropRetiredJiraTables.ts";
 
 export const forkMigrationsTable = "fork_sql_migrations";
 
@@ -70,6 +71,7 @@ export const forkMigrationEntries = [
   [26, "FactoryWorkItemWorking", ForkMigration0026],
   [27, "FactoryForemanResult", ForkMigration0027],
   [28, "NeutralJiraThreadLinks", ForkMigration0028],
+  [29, "DropRetiredJiraTables", ForkMigration0029],
 ] as const;
 
 export const forkMigrationManifest = forkMigrationEntries.map(([id, name]) => [id, name] as const);
