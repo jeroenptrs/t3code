@@ -217,8 +217,6 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.jiraTransitionIssue]: AuthOrchestrationOperateScope,
   [WS_METHODS.jiraSetSprint]: AuthOrchestrationOperateScope,
   [WS_METHODS.jiraSetStoryPoints]: AuthOrchestrationOperateScope,
-  // A breakdown starts a thread whose agent runs on this environment's providers.
-  [WS_METHODS.jiraStartBreakdown]: AuthOrchestrationOperateScope,
   // Insights shows per-contributor numbers, so reading it needs the administrator-only scope. Its
   // writes are client-guarded above.
   [WS_METHODS.insightsOverview]: AuthInsightsReadScope,

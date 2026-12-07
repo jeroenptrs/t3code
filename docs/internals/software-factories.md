@@ -127,8 +127,8 @@ keeps that shape and binds it to what T3 Code already has.
   one-line `description` in frontmatter, and its body replaces the preset's. The Factories view edits
   those files and validates the bindings against the provider catalog. The
   database never stores a prompt. At launch the server appends the role body
-  to the thread's instructions, the way Jira breakdown threads get theirs, and
-  binds the named skills into the provider's skill directory for that worktree.
+  to the thread's instructions and binds the named skills into the provider's
+  skill directory for that worktree.
   The Foreman's instructions also list the enabled roles it can delegate to,
   each with its description, so it can route to a custom role such as
   `checks` by what the role is for. The work item is its first user message.
@@ -221,7 +221,7 @@ finished while still running
 | Ingress            | Scheduled tasks (interval, fixed time, once, webhook with HMAC, dedupe, filters), Slack app, Jira and PR watches | No Slack producer (Slack events arrive only through `triggers.raise`), no delivery modes |
 | Orchestration      | `delegate_task` with roles, worktree isolation, cross-environment targets                                        | No stored roles, no work item ledger, no join over children                              |
 | Harness and access | Runtime modes, managed policy, scopes, Entra roles, provider instances, `request_secret`                         | Nothing binds them per role                                                              |
-| Tools and skills   | Per-provider skill discovery, `$skill` mentions, per-thread instruction injection for Jira breakdown             | No create, edit, or per-role injection                                                   |
+| Tools and skills   | Per-provider skill discovery, `$skill` mentions                                                                  | No create, edit, or per-role injection                                                   |
 | Verification       | Checkpoints, PR watch on checks, review guides, diff walkthroughs, browser and device preview, `evals/`          | No gate concept                                                                          |
 | Self-improvement   | Insights, run metrics, PostHog counts                                                                            | No per-run record, scorers, or memory                                                    |
 
@@ -283,8 +283,7 @@ Each milestone ships on its own.
 
 - List, create, and edit skills from T3, stored per project or in T3 home, and
   synced into each provider's skill directory.
-- Per-role skill injection at thread launch, generalised from the Jira breakdown
-  injection.
+- Per-role skill injection at thread launch.
 
 ### M6. Canvas
 
