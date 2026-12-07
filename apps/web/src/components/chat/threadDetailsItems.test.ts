@@ -73,7 +73,6 @@ describe("thread details items", () => {
       "git",
       "repositories",
       "servers",
-      "jiraIssues",
       "automations",
     ]);
   });
