@@ -24,6 +24,7 @@ import { useEnvironmentScope } from "~/state/session";
 import { environmentThreadShells, threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 
+import { JiraIssueWatchToggle } from "../jira/JiraIssueWatchToggle"; // Fork
 import { readableFailure } from "../pullRequest/pullRequestDetail.logic";
 import { ThreadLinkPicker } from "../ThreadLinkPicker";
 import { Button } from "../ui/button";
@@ -63,6 +64,10 @@ export function IssueThreadLinks({
   });
   const threadExists = linkState !== "missing";
   const linkedHere = linkState === "linked";
+  const issueWatches = useQuietThreadShellSelector(
+    sameEnvThreadRef,
+    (shell) => shell?.issueWatches,
+  );
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const listsThreads = useAtomValue(
     environmentPresentations.serverConfigsAtom,
@@ -193,6 +198,14 @@ export function IssueThreadLinks({
             <Link2Icon aria-hidden className="size-3.5" />
           )}
         </SharedTooltipTrigger>
+      ) : null}
+      {/* Fork: a linked Jira issue can be watched for the thread's agent. */}
+      {sameEnvThreadRef !== null && linkedHere ? (
+        <JiraIssueWatchToggle
+          environmentId={environmentId}
+          thread={{ id: sameEnvThreadRef.threadId, issueWatches }}
+          issueKey={key}
+        />
       ) : null}
       {pickerOpen ? (
         <Dialog open onOpenChange={setPickerOpen}>

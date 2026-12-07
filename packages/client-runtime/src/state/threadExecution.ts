@@ -987,7 +987,7 @@ export function deriveThreadPendingBackgroundTasks(
     hasActiveRun: false,
     runs: projection.runs,
     pullRequests: projection.thread.pullRequests,
-    jiraIssues: projection.thread.jiraIssues,
+    issueWatches: projection.thread.issueWatches, // Fork: issue watches hold a thread too.
   });
 }
 
