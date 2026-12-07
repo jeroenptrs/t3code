@@ -5,17 +5,8 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import {
-  IsoDateTime,
-  NonNegativeInt,
-  PositiveInt,
-  ProjectId,
-  ThreadId,
-  TrimmedNonEmptyString,
-} from "./baseSchemas.ts";
+import { IsoDateTime, NonNegativeInt, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ThreadIssueKey } from "./issue.ts";
-import { PullRequestState } from "./pullRequest.ts";
-import { ThreadPullRequestKey } from "./threadPullRequest.ts";
 
 /**
  * `scoped-token`: a service account's scoped API token, sent as a bearer token through
@@ -66,14 +57,7 @@ export const JiraUser = Schema.Struct({
 });
 export type JiraUser = typeof JiraUser.Type;
 
-/** The row shape: what a list, a facet or a link card needs, and nothing that is long. */
-export const JiraIssueInput = Schema.Struct({
-  ...JiraIssueKey.fields,
-  /** Skip the server's read cache, for an explicit refresh. */
-  refresh: Schema.optional(Schema.Boolean),
-});
-export type JiraIssueInput = typeof JiraIssueInput.Type;
-
+/** The row shape: what a watch, a trigger or a branch link needs, and nothing that is long. */
 export const JiraIssueSummary = Schema.Struct({
   ...JiraIssueKey.fields,
   /** Browse URL on the site. */
@@ -101,7 +85,7 @@ export const JiraComment = Schema.Struct({
 });
 export type JiraComment = typeof JiraComment.Type;
 
-/** A transition the reader could take. Read only in phase one; nothing in the UI performs it. */
+/** A transition the reader could take, which a transition proposal names. */
 export const JiraTransition = Schema.Struct({
   id: TrimmedNonEmptyString,
   name: Schema.String,
@@ -109,58 +93,6 @@ export const JiraTransition = Schema.Struct({
   toStatusCategory: JiraStatusCategory,
 });
 export type JiraTransition = typeof JiraTransition.Type;
-
-export const JiraLinkedThread = Schema.Struct({
-  id: ThreadId,
-  projectId: ProjectId,
-  title: Schema.String,
-  archivedAt: Schema.NullOr(IsoDateTime),
-});
-export type JiraLinkedThread = typeof JiraLinkedThread.Type;
-
-/**
- * A pull request that names the issue key in its branch, title or description, found among the
- * pull requests T3 already knows about. Jira's Development panel is never read.
- */
-export const JiraLinkedPullRequest = Schema.Struct({
-  ...ThreadPullRequestKey.fields,
-  url: TrimmedNonEmptyString,
-  title: Schema.String,
-  state: Schema.NullOr(PullRequestState),
-  headBranch: Schema.NullOr(TrimmedNonEmptyString),
-  /** Threads that link this pull request. */
-  threadIds: Schema.Array(ThreadId),
-});
-export type JiraLinkedPullRequest = typeof JiraLinkedPullRequest.Type;
-
-export const JiraIssueDetail = Schema.Struct({
-  ...JiraIssueSummary.fields,
-  reporter: Schema.NullOr(JiraUser),
-  created: Schema.NullOr(IsoDateTime),
-  /** Markdown converted from Atlassian Document Format on the server; null when empty. */
-  description: Schema.NullOr(Schema.String),
-  /** Most recent last is Jira's order; capped server side. */
-  comments: Schema.Array(JiraComment),
-  /** Total comments on the issue, which may exceed `comments.length`. */
-  commentCount: NonNegativeInt,
-  transitions: Schema.Array(JiraTransition),
-  linkedThreads: Schema.Array(JiraLinkedThread),
-  pullRequests: Schema.Array(JiraLinkedPullRequest),
-});
-export type JiraIssueDetail = typeof JiraIssueDetail.Type;
-
-/** A Jira saved filter, which is what a T3 view points at. Name and JQL are read at use time. */
-export const JiraFilterView = Schema.Struct({
-  site: TrimmedNonEmptyString,
-  id: TrimmedNonEmptyString,
-  name: Schema.String,
-  jql: Schema.String,
-  owner: Schema.NullOr(Schema.String),
-  /** Starred by the reader identity. */
-  favourite: Schema.Boolean,
-  url: TrimmedNonEmptyString,
-});
-export type JiraFilterView = typeof JiraFilterView.Type;
 
 /**
  * A portal user's own Jira token as clients may see it: never the token or the email. While one
@@ -212,7 +144,18 @@ export const JiraCapabilities = Schema.Struct({
 });
 export type JiraCapabilities = typeof JiraCapabilities.Type;
 
-const JiraJql = TrimmedNonEmptyString.check(Schema.isMaxLength(4000));
+/** A Jira saved filter, which a JQL trigger may poll. Name and JQL are read at use time. */
+export const JiraFilterView = Schema.Struct({
+  site: TrimmedNonEmptyString,
+  id: TrimmedNonEmptyString,
+  name: Schema.String,
+  jql: Schema.String,
+  owner: Schema.NullOr(Schema.String),
+  /** Starred by the reader identity. */
+  favourite: Schema.Boolean,
+  url: TrimmedNonEmptyString,
+});
+export type JiraFilterView = typeof JiraFilterView.Type;
 
 export const JiraFiltersInput = Schema.Struct({
   /** Narrow by filter name; absent lists the reader's favourites and its own filters. */
@@ -224,34 +167,6 @@ export const JiraFiltersResult = Schema.Struct({
   filters: Schema.Array(JiraFilterView),
 });
 export type JiraFiltersResult = typeof JiraFiltersResult.Type;
-
-export const JiraFilterInput = Schema.Struct({
-  id: TrimmedNonEmptyString.check(Schema.isMaxLength(40)),
-});
-export type JiraFilterInput = typeof JiraFilterInput.Type;
-
-/**
- * One page of issues. A view passes `filterId`; ad-hoc `jql` is the escape hatch. Exactly one of
- * the two must be present.
- */
-export const JiraSearchInput = Schema.Struct({
-  filterId: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(40))),
-  jql: Schema.optional(JiraJql),
-  /** Default 100, capped at 100 by Jira. */
-  maxResults: Schema.optional(PositiveInt.check(Schema.isLessThanOrEqualTo(100))),
-  nextPageToken: Schema.optional(TrimmedNonEmptyString),
-  /** Skip the server's read cache, for an explicit refresh. */
-  refresh: Schema.optional(Schema.Boolean),
-});
-export type JiraSearchInput = typeof JiraSearchInput.Type;
-
-export const JiraSearchResult = Schema.Struct({
-  issues: Schema.Array(JiraIssueSummary),
-  nextPageToken: Schema.NullOr(TrimmedNonEmptyString),
-  /** The filter the search ran, with its current name and JQL; null for ad-hoc JQL. */
-  filter: Schema.NullOr(JiraFilterView),
-});
-export type JiraSearchResult = typeof JiraSearchResult.Type;
 
 export class JiraError extends Schema.TaggedError<JiraError>()("JiraError", {
   /**
@@ -456,17 +371,3 @@ export const JiraCreateMeta = Schema.Struct({
   ),
 });
 export type JiraCreateMeta = typeof JiraCreateMeta.Type;
-
-/** Post a comment as the caller, with their personal token. */
-export const JiraAddCommentInput = Schema.Struct({
-  ...JiraIssueKey.fields,
-  body: JiraMarkdown.check(Schema.isMinLength(1)),
-});
-export type JiraAddCommentInput = typeof JiraAddCommentInput.Type;
-
-/** Take a transition as the caller, with their personal token, if the issue still offers it. */
-export const JiraTransitionIssueInput = Schema.Struct({
-  ...JiraIssueKey.fields,
-  transitionId: TrimmedNonEmptyString.check(Schema.isMaxLength(40)),
-});
-export type JiraTransitionIssueInput = typeof JiraTransitionIssueInput.Type;

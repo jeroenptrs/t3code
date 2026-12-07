@@ -1,42 +1,23 @@
 /**
  * Fork-only Jira client state. Reads go through the server's reader identity, or the caller's
- * personal token on its site; thread shells carry only each linked issue's key, summary and status
- * category, so lists render from those and the detail query runs only where an issue is actually
- * opened. A client writes to Jira as the signed-in user, with their personal token: by approving an
- * agent's proposal, or by commenting and moving an issue directly.
+ * personal token on its site. A client writes to Jira as the signed-in user, with their personal
+ * token, by approving an agent's proposal. Jira issues themselves are read through `issues`.
  */
-import { type JiraCapabilities, type JiraIssueKey } from "@t3tools/contracts/jira";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { JiraCapabilities, JiraIssueKey } from "@t3tools/contracts/jira";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import type * as Atom from "effect/reactivity/Atom";
-import * as Option from "effect/Option";
+import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
-import { createEnvironmentRpcQueryAtomFamily, createEnvironmentRpcCommand } from "./runtime.ts";
-import { request } from "../rpc/client.ts";
-
-/**
- * Query atoms per environment. Capabilities change only when the server's configuration does, so
- * they are kept for five minutes; an issue is re-read after thirty seconds when it is shown again.
- * Nothing here polls.
- */
-function createJiraCacheSkips() {
-  const marked = new Set<string>();
-  return {
-    mark: (input: unknown) => {
-      marked.add(JSON.stringify(input));
-    },
-    take: (input: unknown) => marked.delete(JSON.stringify(input)),
-  };
-}
+import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
 
 /**
  * Query atoms per environment. Capabilities change only when the server's configuration or the
- * caller's personal token does, so they are kept for five minutes; an issue is re-read after
- * thirty seconds when it is shown again. Nothing here polls.
+ * caller's personal token does, so they are kept for five minutes. Nothing here polls.
  */
 export function createJiraEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
@@ -62,39 +43,6 @@ export function createJiraEnvironmentAtoms<R, E>(
     { environmentId }: { readonly environmentId: EnvironmentId },
     registry: AtomRegistry.AtomRegistry,
   ) => Effect.sync(() => registry.update(readerEpoch(environmentId), (epoch) => epoch + 1));
-  // Search and issue reads are cached briefly on the server; the refreshes below skip that cache.
-  // They need no client grant, so the permission guard cannot refuse them.
-  const searchSkips = createJiraCacheSkips();
-  const search = createEnvironmentRpcQueryAtomFamily(runtime, {
-    label: "environment-data:jira:search",
-    tag: WS_METHODS.jiraSearch,
-    staleTimeMs: 30_000,
-    refreshTrigger,
-    execute: (input) =>
-      request(
-        WS_METHODS.jiraSearch,
-        searchSkips.take(input) ? { ...input, refresh: true } : input,
-      ).pipe(Effect.catchTags({ EnvironmentAuthorizationError: Effect.die })),
-  });
-  const issueSkips = createJiraCacheSkips();
-  const issue = createEnvironmentRpcQueryAtomFamily(runtime, {
-    label: "environment-data:jira:issue",
-    tag: WS_METHODS.jiraIssue,
-    staleTimeMs: 30_000,
-    refreshTrigger,
-    execute: (input) =>
-      request(
-        WS_METHODS.jiraIssue,
-        issueSkips.take(input) ? { ...input, refresh: true } : input,
-      ).pipe(Effect.catchTags({ EnvironmentAuthorizationError: Effect.die })),
-  });
-  const refreshIssue = (
-    registry: AtomRegistry.AtomRegistry,
-    target: Parameters<typeof issue>[0],
-  ) => {
-    issueSkips.mark(target.input);
-    registry.refresh(issue(target));
-  };
   return {
     capabilities: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:jira:capabilities",
@@ -102,29 +50,13 @@ export function createJiraEnvironmentAtoms<R, E>(
       staleTimeMs: 5 * 60_000,
       refreshTrigger: ({ environmentId }) => capabilitiesTrigger(environmentId),
     }),
-    /** The reader's favourite and own filters, or those matching a name. */
+    /** The reader's favourite and own filters, or those matching a name, for a JQL trigger. */
     filters: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:jira:filters",
       tag: WS_METHODS.jiraFilters,
       staleTimeMs: 60_000,
       refreshTrigger,
     }),
-    filter: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "environment-data:jira:filter",
-      tag: WS_METHODS.jiraFilter,
-      staleTimeMs: 60_000,
-      refreshTrigger,
-    }),
-    /** One page of a filter or ad-hoc JQL; pages are keyed by their `nextPageToken`. */
-    search,
-    /** Re-reads a page past the server's cache, for an explicit refresh. */
-    refreshSearch: (registry: AtomRegistry.AtomRegistry, target: Parameters<typeof search>[0]) => {
-      searchSkips.mark(target.input);
-      registry.refresh(search(target));
-    },
-    issue,
-    /** Re-reads an issue past the server's cache, for an explicit refresh. */
-    refreshIssue,
     /** Issue types a proposal card offers for drafts in one project. */
     createMeta: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:jira:create-meta",
@@ -132,10 +64,7 @@ export function createJiraEnvironmentAtoms<R, E>(
       staleTimeMs: 5 * 60_000,
       refreshTrigger,
     }),
-    /**
-     * Approves or rejects a proposal. Approval waits for the Jira write, so one decision per
-     * proposal is in flight; the issues it touched are re-read where they are shown.
-     */
+    /** Approves or rejects a proposal; approval waits for the Jira write, one per proposal. */
     decideProposal: createEnvironmentRpcCommand(runtime, {
       label: "environment-command:jira:decide-proposal",
       tag: WS_METHODS.jiraDecideProposal,
@@ -144,46 +73,6 @@ export function createJiraEnvironmentAtoms<R, E>(
         key: ({ environmentId, input }) =>
           JSON.stringify([environmentId, input.threadId, input.proposalId]),
       },
-      onSuccess: ({ environmentId }, registry, decision) =>
-        Effect.sync(() => {
-          for (const touched of decision.result?.issues ?? []) {
-            refreshIssue(registry, {
-              environmentId,
-              input: { site: touched.site, key: touched.key },
-            });
-          }
-        }),
-    }),
-    /**
-     * A comment as the caller, with their personal token. One write per issue is in flight; the
-     * issue is re-read so the comment appears with its server-side author and time.
-     */
-    addComment: createEnvironmentRpcCommand(runtime, {
-      label: "environment-command:jira:add-comment",
-      tag: WS_METHODS.jiraAddComment,
-      concurrency: {
-        mode: "singleFlight",
-        key: ({ environmentId, input }) =>
-          JSON.stringify([environmentId, input.site.toLowerCase(), input.key.toUpperCase()]),
-      },
-      onSuccess: ({ environmentId, input }, registry) =>
-        Effect.sync(() =>
-          refreshIssue(registry, { environmentId, input: { site: input.site, key: input.key } }),
-        ),
-    }),
-    /** Moves an issue to a status as the caller; the issue is re-read for its new status. */
-    transitionIssue: createEnvironmentRpcCommand(runtime, {
-      label: "environment-command:jira:transition-issue",
-      tag: WS_METHODS.jiraTransitionIssue,
-      concurrency: {
-        mode: "singleFlight",
-        key: ({ environmentId, input }) =>
-          JSON.stringify([environmentId, input.site.toLowerCase(), input.key.toUpperCase()]),
-      },
-      onSuccess: ({ environmentId, input }, registry) =>
-        Effect.sync(() =>
-          refreshIssue(registry, { environmentId, input: { site: input.site, key: input.key } }),
-        ),
     }),
     /**
      * The caller's own token. Setting or clearing re-reads capabilities and every cached read,

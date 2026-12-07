@@ -218,7 +218,7 @@ const make = Effect.fn("JiraServerTracker.make")(function* (
       tracker: KIND,
       operation,
       reason: "failed",
-      detail: JiraService.personalTokenRequired.message,
+      detail: "Add your Jira token in Settings → Account to comment or move issues as yourself.",
     });
 
   /** A write, made only as the signed-in user's own token. */
