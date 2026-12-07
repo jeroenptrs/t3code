@@ -113,13 +113,6 @@ describe("RPC authorization scopes", () => {
     ]);
   });
 
-  it("lets only operators comment on or move a Jira issue", () => {
-    for (const method of [WS_METHODS.jiraAddComment, WS_METHODS.jiraTransitionIssue]) {
-      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
-      expect(clientRpcRequiredScopes(method, undefined)).toEqual([AuthOrchestrationOperateScope]);
-    }
-  });
-
   it("keeps Insights behind the administrator-only scopes", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.insightsOverview)).toBe(AuthInsightsReadScope);
     expect(requiredScopeForRpcMethod(WS_METHODS.insightsConfig)).toBe(AuthInsightsReadScope);
@@ -683,12 +676,12 @@ describe("Factories authorization", () => {
   it.effect(
     "lets an administrator save a factory and its skills, create work items, answer gates, dismiss failures, and drop items",
     () =>
-    Effect.gen(function* () {
-      const handled: Array<string> = [];
-      const client = yield* clientWith(AuthUserRoleScopes.administrator, handled);
-      yield* client[WS_METHODS.factoriesSave](save);
-      yield* client[WS_METHODS.factoriesWorkItemsCreate](create);
-      yield* client[WS_METHODS.factoriesWorkItemsAnswerGate](answer);
+      Effect.gen(function* () {
+        const handled: Array<string> = [];
+        const client = yield* clientWith(AuthUserRoleScopes.administrator, handled);
+        yield* client[WS_METHODS.factoriesSave](save);
+        yield* client[WS_METHODS.factoriesWorkItemsCreate](create);
+        yield* client[WS_METHODS.factoriesWorkItemsAnswerGate](answer);
         yield* client[WS_METHODS.factoriesWorkItemsDismissFailure](dismiss);
         yield* client[WS_METHODS.factoriesWorkItemsDrop](drop);
         yield* client[WS_METHODS.factoriesSkillsSave](skillSave);
@@ -702,7 +695,7 @@ describe("Factories authorization", () => {
           "skills.save",
           "skills.delete",
         ]);
-    }).pipe(Effect.scoped),
+      }).pipe(Effect.scoped),
   );
 });
 describe("settings mutation authorization", () => {

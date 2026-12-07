@@ -10,10 +10,8 @@ import * as Layer from "effect/Layer";
 
 /** How long each kind of Jira read is reused. Failures are never cached. */
 const JIRA_READ_TTL = {
-  search: Duration.seconds(60),
-  issue: Duration.seconds(30),
+  issues: Duration.seconds(60),
   filters: Duration.minutes(5),
-  filter: Duration.minutes(5),
   myself: Duration.minutes(5),
   createMeta: Duration.seconds(60),
 } as const;
@@ -41,8 +39,7 @@ class Read {
 
 /**
  * In-memory cache for Jira reads, keyed by kind and a caller-built key that names the identity
- * and the request. A key must always map to the same value type within its kind. `refresh` runs
- * a fresh lookup, joining neither a stored nor an in-flight one, and stores its result.
+ * and the request. A key must always map to the same value type within its kind.
  */
 export class JiraReadCache extends Context.Service<
   JiraReadCache,
@@ -51,10 +48,7 @@ export class JiraReadCache extends Context.Service<
       kind: JiraReadKind,
       key: string,
       lookup: Effect.Effect<A, JiraError>,
-      options?: { readonly refresh?: boolean | undefined },
     ) => Effect.Effect<A, JiraError>;
-    /** Drops a stored read, so the next `get` of it asks Jira; used after a write changes it. */
-    readonly invalidate: (kind: JiraReadKind, key: string) => Effect.Effect<void>;
   }
 >()("t3/jira/JiraReadCache") {}
 
@@ -64,20 +58,9 @@ export const make = Effect.gen(function* () {
     timeToLive: (exit, read) => (Exit.isSuccess(exit) ? JIRA_READ_TTL[read.kind] : Duration.zero),
   });
   return JiraReadCache.of({
-    get: <A>(
-      kind: JiraReadKind,
-      key: string,
-      lookup: Effect.Effect<A, JiraError>,
-      options?: { readonly refresh?: boolean | undefined },
-    ) => {
-      const read = new Read(kind, key, lookup);
-      // The key namespace is per kind and per request, so the stored value is the lookup's `A`.
-      return (
-        options?.refresh ? Cache.refresh(cache, read) : Cache.get(cache, read)
-      ) as Effect.Effect<A, JiraError>;
-    },
-    // Equality ignores the lookup, so a placeholder names the stored read.
-    invalidate: (kind, key) => Cache.invalidate(cache, new Read(kind, key, Effect.void)),
+    // The key namespace is per kind and per request, so the stored value is the lookup's `A`.
+    get: <A>(kind: JiraReadKind, key: string, lookup: Effect.Effect<A, JiraError>) =>
+      Cache.get(cache, new Read(kind, key, lookup)) as Effect.Effect<A, JiraError>,
   });
 });
 
