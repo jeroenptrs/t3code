@@ -31,12 +31,14 @@ Fork columns on upstream tables:
 - `scheduled_tasks.triage_json` (018)
 - `scheduled_tasks.fork_target_json` (022)
 - `scheduled_tasks.schedule_json` gets `start: "current"` on GitLab projects triggers (023)
+- `orchestration_v2_projection_threads.payload_json` and `orchestration_events` move each
+  thread's `jiraIssues` onto `issues` and `issueWatches` (028)
 
 Fork-owned tables:
 
 - `auth_users`, `auth_user_access_changes` (001)
 - `fork_diff_walkthroughs` (005, documents rewritten by 006)
-- `fork_projection_thread_jira_issues` (007, `watch_json` added by 010)
+- `fork_projection_thread_jira_issues` (007, `watch_json` added by 010; unread since 028)
 - `fork_jira_user_credentials` (008)
 - `fork_jira_proposals` (009)
 - `fork_jira_remote_links` (011)
@@ -51,6 +53,7 @@ Fork-owned tables:
 - `fork_trigger_observations` (017)
 - `fork_factory_work_items`, `fork_factory_work_item_threads`,
   `fork_factory_work_item_transitions` (019)
+- `fork_thread_branch_issue_keys` (028)
 
 Fork indexes on upstream tables:
 
