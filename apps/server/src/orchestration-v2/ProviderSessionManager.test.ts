@@ -44,13 +44,13 @@ import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
+import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as FactorySkills from "../factories/FactorySkills.ts";
 import * as FactoryThreads from "../factories/FactoryThreads.ts";
-import * as JiraBreakdownThreads from "../jira/JiraBreakdownThreads.ts";
 import * as JiraIdentities from "../jira/JiraIdentities.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import {
@@ -663,7 +663,6 @@ function layerTest(input: {
   readonly installationGateLayer?: Layer.Layer<ProviderInstallationGate.ProviderInstallationGate>;
   readonly portDiscoveryLayer?: Layer.Layer<PortScanner.PortDiscovery>;
   readonly jiraIdentitiesLayer?: Layer.Layer<JiraIdentities.JiraIdentities>;
-  readonly jiraBreakdownThreadsLayer?: Layer.Layer<JiraBreakdownThreads.JiraBreakdownThreads>;
   readonly factoryThreadsLayer?: Layer.Layer<FactoryThreads.FactoryThreads>;
   readonly factorySkillsLayer?: Layer.Layer<FactorySkills.FactorySkills>;
 }) {
@@ -801,9 +800,6 @@ function layerTest(input: {
           layerTestProjectService,
           ...(input.portDiscoveryLayer === undefined ? [] : [input.portDiscoveryLayer]),
           ...(input.jiraIdentitiesLayer === undefined ? [] : [input.jiraIdentitiesLayer]),
-          ...(input.jiraBreakdownThreadsLayer === undefined
-            ? []
-            : [input.jiraBreakdownThreadsLayer]),
           ...(input.factoryThreadsLayer === undefined ? [] : [input.factoryThreadsLayer]),
           ...(input.factorySkillsLayer === undefined ? [] : [input.factorySkillsLayer]),
         ),
@@ -920,7 +916,6 @@ function runBrowserAccessScenario(input: {
   readonly projectMcpServers?: McpServerProjectOverrides;
   readonly disabledAgentMcpServers?: ReadonlyArray<string>;
   readonly jiraConfigured?: boolean;
-  readonly jiraBreakdown?: boolean;
 }) {
   return Effect.gen(function* () {
     const state = yield* Ref.make(emptyState);
@@ -965,14 +960,6 @@ function runBrowserAccessScenario(input: {
           state,
           idleTimeoutMs: 1_000,
           mcpConfigs,
-          ...(input.jiraBreakdown === undefined
-            ? {}
-            : {
-                jiraBreakdownThreadsLayer: Layer.mock(JiraBreakdownThreads.JiraBreakdownThreads)({
-                  isBreakdownThread: (requested) =>
-                    Effect.succeed(input.jiraBreakdown === true && requested === threadId),
-                }),
-              }),
           ...(input.jiraConfigured === undefined
             ? {}
             : {
@@ -2187,102 +2174,6 @@ it.effect("ProviderSessionManagerV2 grants the jira capability only when Jira is
     const absent = yield* runBrowserAccessScenario(scenario);
     assert.isFalse(absent?.capabilities?.has("jira"));
   }),
-);
-
-it.effect(
-  "ProviderSessionManagerV2 grants the jira-breakdown capability only to breakdown threads",
-  () =>
-    Effect.gen(function* () {
-      const scenario = {
-        enableAgentBrowserAccess: true,
-        projectOverride: true,
-        jiraConfigured: true,
-      };
-      const breakdown = yield* runBrowserAccessScenario({ ...scenario, jiraBreakdown: true });
-      assert.isTrue(breakdown?.capabilities?.has("jira-breakdown"));
-      assert.isTrue(breakdown?.capabilities?.has("jira"));
-      const ordinary = yield* runBrowserAccessScenario({ ...scenario, jiraBreakdown: false });
-      assert.isFalse(ordinary?.capabilities?.has("jira-breakdown"));
-      const absent = yield* runBrowserAccessScenario(scenario);
-      assert.isFalse(absent?.capabilities?.has("jira-breakdown"));
-    }),
-);
-
-it.effect(
-  "ProviderSessionManagerV2 keeps a breakdown thread's credential when it cannot tell whether it is one, and issues none without one",
-  () =>
-    Effect.gen(function* () {
-      const state = yield* Ref.make(emptyState);
-      const mcpConfigs = yield* Ref.make<
-        ReadonlyArray<McpProviderSession.McpProviderSessionConfig | undefined>
-      >([]);
-      const breakdownAnswer = yield* Ref.make<boolean | undefined>(true);
-      const effect = Effect.gen(function* () {
-        const eventSink = yield* EventSink.EventSinkV2;
-        const idAllocator = yield* IdAllocator.IdAllocatorV2;
-        const manager = yield* ProviderSessionManager.ProviderSessionManagerV2;
-        const registry = yield* McpSessionRegistry.McpSessionRegistry;
-        const now = yield* DateTime.now;
-        const open = Effect.fn(function* (
-          threadId: ThreadId,
-          providerSessionId: ProviderSessionId,
-        ) {
-          yield* manager.open({ threadId, providerSessionId, modelSelection, runtimePolicy });
-          const config = (yield* Ref.get(mcpConfigs)).at(-1)!;
-          const token = config.authorizationHeader.replace(/^Bearer\s+/, "");
-          return { config, resolved: yield* registry.resolve(token) };
-        });
-        const allocate = (threadId: ThreadId) =>
-          idAllocator.allocate.providerSession({
-            providerInstanceId: modelSelection.instanceId,
-            threadId,
-          });
-
-        const threadId = ThreadId.make("thread-provider-session-manager-breakdown-unknown");
-        yield* eventSink.write({
-          events: [yield* makeThreadCreatedEvent({ idAllocator, threadId, now })],
-        });
-        const providerSessionId = yield* allocate(threadId);
-        const first = yield* open(threadId, providerSessionId);
-        assert.isTrue(first.resolved?.capabilities.has("jira-breakdown"));
-
-        yield* manager.detach({ providerSessionId, threadId, detail: "Workspace changed." });
-        yield* Ref.set(breakdownAnswer, undefined);
-        const again = yield* open(threadId, providerSessionId);
-        assert.equal(again.config.providerSessionId, first.config.providerSessionId);
-        assert.isTrue(again.resolved?.capabilities.has("jira-breakdown"));
-
-        // With no credential to keep, the open fails rather than guess the capabilities.
-        const freshThreadId = ThreadId.make("thread-provider-session-manager-breakdown-fresh");
-        yield* eventSink.write({
-          events: [yield* makeThreadCreatedEvent({ idAllocator, threadId: freshThreadId, now })],
-        });
-        const freshSessionId = yield* allocate(freshThreadId);
-        const configsBefore = (yield* Ref.get(mcpConfigs)).length;
-        const refused = yield* open(freshThreadId, freshSessionId).pipe(Effect.flip);
-        assert.equal(refused._tag, "ProviderSessionOpenError");
-        assert.include(String(refused.cause), "is a Jira breakdown");
-        assert.equal((yield* Ref.get(mcpConfigs)).length, configsBefore);
-
-        // Once the lookup answers, the same open succeeds with the right capabilities.
-        yield* Ref.set(breakdownAnswer, true);
-        const fresh = yield* open(freshThreadId, freshSessionId);
-        assert.isTrue(fresh.resolved?.capabilities.has("jira-breakdown"));
-      });
-
-      yield* effect.pipe(
-        Effect.provide(
-          layerTest({
-            state,
-            idleTimeoutMs: 1_000,
-            mcpConfigs,
-            jiraBreakdownThreadsLayer: Layer.mock(JiraBreakdownThreads.JiraBreakdownThreads)({
-              isBreakdownThread: () => Ref.get(breakdownAnswer),
-            }),
-          }),
-        ),
-      );
-    }),
 );
 
 it.effect(

@@ -150,7 +150,6 @@ import * as DiffWalkthroughService from "./diffWalkthrough/DiffWalkthroughServic
 import * as FactoryService from "./factories/FactoryService.ts";
 import * as FactorySkillStore from "./factories/FactorySkillStore.ts";
 import * as InsightsService from "./insights/InsightsService.ts";
-import * as JiraBreakdownService from "./jira/JiraBreakdownService.ts";
 import * as JiraProposals from "./jira/JiraProposals.ts";
 import * as JiraService from "./jira/JiraService.ts";
 import * as JiraUserCredentials from "./jira/JiraUserCredentials.ts";
@@ -1910,7 +1909,6 @@ it.live.each([
         Layer.mock(FactoryService.FactoryService)({}),
         Layer.mock(FactorySkillStore.FactorySkillStore)({}),
         Layer.mock(InsightsService.InsightsService)({}),
-        Layer.mock(JiraBreakdownService.JiraBreakdownService)({}),
         Layer.mock(JiraProposals.JiraProposals)({}),
         Layer.mock(JiraService.JiraService)({}),
         Layer.mock(JiraUserCredentials.JiraUserCredentials)({}),

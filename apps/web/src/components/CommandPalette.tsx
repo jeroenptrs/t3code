@@ -79,7 +79,6 @@ import {
   FolderPlusIcon,
   MessageSquareDashedIcon,
   LinkIcon,
-  ListTreeIcon,
   MessageSquareIcon,
   PaletteIcon,
   RotateCcwIcon,
@@ -153,7 +152,6 @@ import { useNewProject } from "../hooks/useNewProject";
 import { useSetEnvironmentPinned } from "../hooks/useEnvironmentPin";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { reportProjectFailure, useProjectPin } from "../hooks/useProjectGroupUpdate";
-import { visibleThreadJiraIssues } from "@t3tools/client-runtime/state/jira";
 import {
   useEnvironmentProviders,
   useEnvironments,
@@ -203,8 +201,6 @@ import {
   ISSUES_PANEL_REF,
   PULL_REQUESTS_PANEL_REF,
   selectActiveRightPanel,
-  JIRA_ISSUES_PANEL_REF,
-  selectActiveRightPanelSurface,
   useRightPanelStore,
 } from "../rightPanelStore";
 import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
@@ -270,7 +266,6 @@ import {
 import {
   buildNewThreadInProjectItems,
   buildProjectSearchItems,
-  projectFaviconIcon,
 } from "./CommandPaletteProjectItems";
 import {
   CommandPaletteSubmitButton,
@@ -303,13 +298,6 @@ import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openUseInAnotherApp } from "./mcp/useInAnotherAppDialogStore";
 import { openJiraIssueDialog } from "./jira/LinkJiraIssueDialog";
-import {
-  JIRA_BREAKDOWN_NEEDS_TOKEN,
-  jiraBreakdownPaletteIssue,
-  jiraBreakdownProjects,
-} from "./jira/jiraBreakdown.logic";
-import { jiraIssueWriteAccess } from "./jira/jiraIssueWrite.logic";
-import { useBreakDownJiraIssue } from "./jira/useBreakDownJiraIssue";
 import { JiraIcon } from "./Icons";
 import { useJiraIssueLinking } from "../hooks/useJiraIssueLinking";
 import { useCanReadInsights } from "../state/insights";
@@ -317,7 +305,7 @@ import { factoriesEnvironment, useFactoryEnvironments } from "../state/factories
 import { showsFactoriesTab } from "./factories/factories.logic";
 import { openNewWorkItemDialog } from "./factories/NewWorkItemDialog";
 import { openFactoriesTab } from "./factories/useSidebarFactories";
-import { jiraEnvironment, useJiraCapabilities, useJiraEnvironmentId } from "../state/jira";
+import { useJiraCapabilities, useJiraEnvironmentId } from "../state/jira";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
 import {
   primaryServerConfigAtom,
@@ -646,9 +634,7 @@ function OpenCommandPaletteDialog(props: {
     canShareWithGuestAtom(activeThread?.environmentId ?? ("" as EnvironmentId)),
   );
   const activeThreadJira = useJiraIssueLinking(activeThread?.environmentId ?? null);
-  const workspaceJiraEnvironmentId = useJiraEnvironmentId();
-  const workspaceJiraCapabilities = useJiraCapabilities(workspaceJiraEnvironmentId);
-  const workspaceJiraConfigured = workspaceJiraCapabilities?.configured === true;
+  const workspaceJiraConfigured = useJiraCapabilities(useJiraEnvironmentId())?.configured === true;
   // Fork-only. Administrators only, like the sidebar entry.
   const canReadInsights = useCanReadInsights();
   const factoryEnvironments = useFactoryEnvironments();
@@ -664,24 +650,6 @@ function OpenCommandPaletteDialog(props: {
   const canCreateWorkItem = useAtomValue(
     factoriesEnvironment.createWorkItem.permissionAtom(factoryPage?.environmentId ?? null),
   );
-  // The Jira pages open issues in their own panel and read through the workspace environment;
-  // elsewhere an issue is open beside the active thread, in its environment.
-  const onJiraPage = pathname === "/issues" || pathname === "/sprint-planning";
-  const jiraPanelRef = onJiraPage
-    ? JIRA_ISSUES_PANEL_REF
-    : activeThread
-      ? scopeThreadRef(activeThread.environmentId, activeThread.id)
-      : null;
-  const jiraPanelSurface = useRightPanelStore((state) =>
-    selectActiveRightPanelSurface(state.byThreadKey, jiraPanelRef),
-  );
-  const jiraBreakdownEnvironmentId = onJiraPage
-    ? workspaceJiraEnvironmentId
-    : (activeThread?.environmentId ?? null);
-  const canBreakDownJiraIssue = useAtomValue(
-    jiraEnvironment.startBreakdown.permissionAtom(jiraBreakdownEnvironmentId),
-  );
-  const { breakDown: breakDownJiraIssue } = useBreakDownJiraIssue();
   const activeThreadReferenceCopyTarget = useActiveCopyReferenceTarget({
     panelRef: referencePanelRef,
     fallbackEnvironmentId: pathname === "/issues" ? issuesPanelEnvironmentId : null,
@@ -1927,80 +1895,6 @@ function OpenCommandPaletteDialog(props: {
         openJiraIssueDialog(threadRef, "open");
       },
     });
-  }
-
-  const jiraBreakdownIssue = jiraBreakdownPaletteIssue({
-    openIssue: jiraPanelSurface?.kind === "jira-issue" ? jiraPanelSurface : null,
-    linkedIssues: onJiraPage ? [] : visibleThreadJiraIssues(activeThread?.source.jiraIssues),
-  });
-  const jiraBreakdownCapabilities = onJiraPage
-    ? workspaceJiraCapabilities
-    : activeThreadJira.capabilities;
-  const jiraBreakdownAccess =
-    jiraBreakdownIssue === null || jiraBreakdownCapabilities?.configured !== true
-      ? "hidden"
-      : jiraIssueWriteAccess({
-          capabilities: jiraBreakdownCapabilities,
-          canOperate: canBreakDownJiraIssue,
-          site: jiraBreakdownIssue.site,
-        });
-  if (
-    jiraBreakdownIssue !== null &&
-    jiraBreakdownEnvironmentId !== null &&
-    jiraBreakdownAccess !== "hidden"
-  ) {
-    const issue = jiraBreakdownIssue;
-    const environmentId = jiraBreakdownEnvironmentId;
-    const searchTerms = ["break down", "jira", "issue", "split", "work packages", "plan"];
-    const choice = jiraBreakdownProjects({
-      environmentId,
-      threadProjectId: onJiraPage ? null : (activeThread?.projectId ?? null),
-      projects,
-    });
-    if (jiraBreakdownAccess === "needs-token" || choice.kind === "thread") {
-      actionItems.push({
-        kind: "action",
-        value: "action:break-down-jira-issue",
-        searchTerms,
-        title: `Break down ${issue.key}`,
-        description:
-          jiraBreakdownAccess === "needs-token"
-            ? JIRA_BREAKDOWN_NEEDS_TOKEN
-            : "Start a thread that proposes its work packages",
-        disabled: jiraBreakdownAccess === "needs-token",
-        icon: <ListTreeIcon className={ITEM_ICON_CLASS} />,
-        run: async () => {
-          if (choice.kind === "thread") {
-            await breakDownJiraIssue(issue, scopeProjectRef(environmentId, choice.projectId));
-          }
-        },
-      });
-    } else {
-      actionItems.push({
-        kind: "submenu",
-        value: "action:break-down-jira-issue",
-        searchTerms,
-        title: `Break down ${issue.key} in…`,
-        icon: <ListTreeIcon className={ITEM_ICON_CLASS} />,
-        addonIcon: <ListTreeIcon className={ADDON_ICON_CLASS} />,
-        groups: [
-          {
-            value: "projects",
-            label: "Projects",
-            items: choice.projects.map((project) => ({
-              kind: "action",
-              value: `break-down-jira-issue-in:${project.environmentId}:${project.id}`,
-              searchTerms: [project.title, project.workspaceRoot],
-              title: project.title,
-              description: project.workspaceRoot,
-              icon: projectFaviconIcon(project),
-              run: () =>
-                breakDownJiraIssue(issue, scopeProjectRef(project.environmentId, project.id)),
-            })),
-          },
-        ],
-      });
-    }
   }
 
   if (activeThread !== null) {
