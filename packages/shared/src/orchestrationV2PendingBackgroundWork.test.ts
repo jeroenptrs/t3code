@@ -625,22 +625,10 @@ describe("deriveRunningSubagentCount", () => {
     ).toBe(1);
   });
 
-  describe("Jira issue watches", () => {
-    const watch = {
-      startedAt: "2026-10-05T00:00:00.000Z",
-      updatedThrough: null,
-      statusCategory: null,
-      assigneeAccountId: null,
-      commentsThrough: "2026-10-05T00:00:00.000Z",
-      wakes: 0,
-    };
-    const jiraIssues = [
-      { site: "acme.atlassian.net", key: "ABC-1", source: "agent" as const, watch },
-      { site: "acme.atlassian.net", key: "ABC-2", source: "manual" as const },
-      { site: "acme.atlassian.net", key: "ABC-3", source: "branch-dismissed" as const, watch },
-    ];
+  describe("issue watches", () => {
+    const issueWatches = [{ host: "acme.atlassian.net", key: "ABC-1" }];
 
-    it("keeps a settled or never-run thread waiting on each visible watch", () => {
+    it("keeps a settled or never-run thread waiting on each watch", () => {
       for (const latestRun of [
         { id: "run-1" as never, ordinal: 1, status: "completed" as const },
         null,
@@ -649,7 +637,7 @@ describe("deriveRunningSubagentCount", () => {
           latestRun,
           providerThreads: [],
           turnItems: [],
-          jiraIssues,
+          issueWatches,
         });
         expect(tasks).toEqual([
           {
