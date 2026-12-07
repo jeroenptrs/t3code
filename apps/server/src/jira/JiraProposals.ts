@@ -173,13 +173,11 @@ const SETTLED_ITEM_STATUSES: ReadonlySet<OrchestrationV2TurnItem["status"]> = ne
 
 /**
  * What an approval has written so far: the issues, the steps done for a transition, comment or
- * labels, the drafts whose story points and sprint were set after creating them, and the labels
- * added.
+ * labels, and the labels added.
  */
 const Progress = Schema.Struct({
   issues: JiraProposalResult.fields.issues,
   steps: Schema.Array(Schema.Literals(["transition", "comment", "labels"])),
-  edited: Schema.optional(Schema.Array(Schema.Int)),
   addedLabels: JiraProposalResult.fields.addedLabels,
 });
 type Progress = typeof Progress.Type;
@@ -196,12 +194,10 @@ const mergeProgress = (left: Progress, right: Progress | undefined): Progress =>
   for (const entry of right.issues) {
     if (!issues.some((known) => known.key === entry.key)) issues.push(entry);
   }
-  const edited = [...new Set([...(left.edited ?? []), ...(right.edited ?? [])])];
   const addedLabels = [...new Set([...(left.addedLabels ?? []), ...(right.addedLabels ?? [])])];
   return {
     issues,
     steps: [...new Set([...left.steps, ...right.steps])],
-    ...(edited.length === 0 ? {} : { edited }),
     ...(addedLabels.length === 0 ? {} : { addedLabels }),
   };
 };
@@ -266,8 +262,6 @@ const toDraft = (draft: JiraIssueDraftInput): JiraIssueDraft => ({
   description: draft.description ?? null,
   parentKey: draft.parentKey ?? null,
   labels: draft.labels ?? [],
-  storyPoints: draft.storyPoints ?? null,
-  sprintId: draft.sprintId ?? null,
   assigneeAccountId: draft.assigneeAccountId ?? null,
 });
 
@@ -283,26 +277,6 @@ const createFields = (draft: JiraIssueDraft): Record<string, unknown> => ({
   ...(draft.labels.length === 0 ? {} : { labels: draft.labels }),
   ...(draft.assigneeAccountId === null ? {} : { assignee: { accountId: draft.assigneeAccountId } }),
 });
-
-/**
- * Story points and sprint, set by editing the created issue: many projects leave them off the
- * create screen, where Jira refuses the whole create. Null when there is nothing to set; a field
- * the site has no id for is left out.
- */
-const followUpFields = (
-  draft: JiraIssueDraft,
-  fieldIds: { readonly storyPoints: string | null; readonly sprint: string | null },
-): Record<string, unknown> | null => {
-  const fields = {
-    ...(draft.storyPoints === null || fieldIds.storyPoints === null
-      ? {}
-      : { [fieldIds.storyPoints]: draft.storyPoints }),
-    ...(draft.sprintId === null || fieldIds.sprint === null
-      ? {}
-      : { [fieldIds.sprint]: draft.sprintId }),
-  };
-  return Object.keys(fields).length === 0 ? null : fields;
-};
 
 /** An approver may edit a proposal, but not into another kind, site or issue. */
 const checkEdit = (
@@ -761,34 +735,15 @@ const make = Effect.gen(function* () {
     return Effect.gen(function* () {
       switch (proposal.kind) {
         case "create-issues": {
-          const fieldIds = yield* jira.fieldIds(identity);
           for (const [index, draft] of proposal.issues.entries()) {
-            let key = (yield* Ref.get(progress)).issues.find(
+            const done = (yield* Ref.get(progress)).issues.some(
               (entry) => entry.draftIndex === index,
-            )?.key;
-            if (key === undefined) {
-              const created = yield* api.createIssue(identity, createFields(draft));
-              key = created.key;
-              yield* advance((current) => ({
-                ...current,
-                issues: [...current.issues, issue(created.key, index)],
-              }));
-            }
-            const followUp = followUpFields(draft, fieldIds);
-            if (followUp === null || (yield* Ref.get(progress)).edited?.includes(index)) continue;
-            const created = key;
-            yield* api.editIssue(identity, created, followUp).pipe(
-              Effect.mapError(
-                (error) =>
-                  new JiraError({
-                    reason: error.reason,
-                    message: `Created ${created}, but Jira did not take its story points or sprint: ${error.message}`,
-                  }),
-              ),
             );
+            if (done) continue;
+            const created = yield* api.createIssue(identity, createFields(draft));
             yield* advance((current) => ({
               ...current,
-              edited: [...(current.edited ?? []), index],
+              issues: [...current.issues, issue(created.key, index)],
             }));
           }
           return;
