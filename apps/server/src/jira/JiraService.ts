@@ -2,32 +2,19 @@ import {
   JIRA_ISSUE_KEY_PATTERN,
   JiraError,
   type AuthUserId,
-  type JiraAddCommentInput,
   type JiraCapabilities,
   type JiraComment,
   type JiraCreateMeta,
   type JiraCreateMetaInput,
-  type JiraFilterInput,
   type JiraFiltersInput,
   type JiraFiltersResult,
-  type JiraFilterView,
-  type JiraIssueDetail,
-  type JiraIssueInput,
-  type JiraIssueKey,
   type JiraIssueSummary,
-  type JiraLinkedPullRequest,
-  type JiraLinkedThread,
-  type JiraSearchInput,
-  type JiraSearchResult,
-  type JiraTransitionIssueInput,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
-import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as SqlClient from "effect/sql/SqlClient";
 
 import type { JiraServerIdentity } from "./JiraConfig.ts";
 import * as JiraApi from "./JiraApi.ts";
@@ -37,15 +24,10 @@ import * as JiraUserCredentials from "./JiraUserCredentials.ts";
 import {
   SUMMARY_FIELDS,
   toComment,
-  toDescription,
   toFilterView,
-  toIsoDateTime,
   toIssueSummary,
   toJiraUser,
-  markdownToJiraAdf,
-  toTransition,
 } from "./issueMapping.ts";
-import { listJiraIssueLinkedThreads, listJiraIssuePullRequests } from "./localLinks.ts";
 
 /** Who a UI request is for. */
 export interface JiraRequestOptions {
@@ -57,9 +39,7 @@ export interface JiraRequestOptions {
   readonly actingUserId?: AuthUserId | undefined;
 }
 
-const DEFAULT_SEARCH_PAGE_SIZE = 100;
 const BULK_FETCH_CHUNK = 100;
-const COMMENT_LIMIT = 50;
 /** Comments a watch reads per changed issue; more since the last read are left to jtk. */
 const WATCH_COMMENT_LIMIT = 20;
 const FILTER_SEARCH_LIMIT = 50;
@@ -69,42 +49,20 @@ const FILTER_SEARCH_LIMIT = 50;
  */
 const POSTED_COMMENT_TTL = Duration.hours(4);
 const POSTED_COMMENT_CAPACITY = 2000;
-const DETAIL_FIELDS = ["description", "reporter", "created"];
-
-const signInRequired = new JiraError({
-  reason: "forbidden",
-  message: "Sign in to T3 Code with your organisation account to comment or move Jira issues.",
-});
-
-export const personalTokenRequired = new JiraError({
-  reason: "personal-token-required",
-  message: "Add your Jira token in Settings → Account to comment or move issues as yourself.",
-});
 
 export class JiraService extends Context.Service<
   JiraService,
   {
     /** Never fails: a reader Jira refuses is reported as `readerError`. */
     readonly capabilities: (options?: JiraRequestOptions) => Effect.Effect<JiraCapabilities>;
-    /** With a query, filters whose name matches; without, the reader's favourites and own filters. */
+    /**
+     * For a JQL trigger's picker: with a query, filters whose name matches; without, the reader's
+     * favourites and own filters.
+     */
     readonly filters: (
       input: JiraFiltersInput,
       options?: JiraRequestOptions,
     ) => Effect.Effect<JiraFiltersResult, JiraError>;
-    readonly filter: (
-      input: JiraFilterInput,
-      options?: JiraRequestOptions,
-    ) => Effect.Effect<JiraFilterView, JiraError>;
-    /** One page of a saved filter's issues, or of ad-hoc JQL. `refresh` re-reads the filter too. */
-    readonly search: (
-      input: JiraSearchInput,
-      options?: JiraRequestOptions,
-    ) => Effect.Effect<JiraSearchResult, JiraError>;
-    /** The issue with comments and transitions, joined with the threads and pull requests T3 links to it. */
-    readonly issue: (
-      input: JiraIssueInput,
-      options?: JiraRequestOptions,
-    ) => Effect.Effect<JiraIssueDetail, JiraError>;
     /**
      * Rows for many keys on one site; issues the identity cannot see are absent. They feed state
      * every user shares, so this always reads as the service identity.
@@ -131,41 +89,19 @@ export class JiraService extends Context.Service<
       JiraError
     >;
     /**
-     * Remembers a comment T3 Code posted outside `addComment`, such as an approved proposal's,
-     * so a watch on the issue does not wake its agent for it.
+     * Remembers a comment T3 Code posted, such as an approved proposal's or one written on the
+     * Issues page, so a watch on the issue does not wake its agent for it.
      */
     readonly recordPostedComment: (
       site: string,
       key: string,
       commentId: string,
     ) => Effect.Effect<void>;
-    readonly linkedThreads: (
-      input: JiraIssueKey,
-    ) => Effect.Effect<ReadonlyArray<JiraLinkedThread>, JiraError>;
-    readonly pullRequestsForIssue: (
-      input: JiraIssueKey,
-    ) => Effect.Effect<ReadonlyArray<JiraLinkedPullRequest>, JiraError>;
     /** The issue types the caller may create in a project, for editing a proposal's drafts. */
     readonly createMeta: (
       input: JiraCreateMetaInput,
       options?: JiraRequestOptions,
     ) => Effect.Effect<JiraCreateMeta, JiraError>;
-    /**
-     * Posts a comment as the caller's personal token for the issue's site, never a service
-     * identity. Their next issue read asks Jira again.
-     */
-    readonly addComment: (
-      userId: AuthUserId | undefined,
-      input: JiraAddCommentInput,
-    ) => Effect.Effect<JiraComment, JiraError>;
-    /**
-     * Takes a transition as the caller's personal token, if the issue still offers it to them.
-     * Their next issue read asks Jira again.
-     */
-    readonly transitionIssue: (
-      userId: AuthUserId | undefined,
-      input: JiraTransitionIssueInput,
-    ) => Effect.Effect<void, JiraError>;
   }
 >()("t3/jira/JiraService") {}
 
@@ -184,7 +120,6 @@ const make = Effect.gen(function* () {
   const api = yield* JiraApi.JiraApi;
   const cache = yield* JiraReadCache.JiraReadCache;
   const credentials = yield* JiraUserCredentials.JiraUserCredentials;
-  const sql = yield* SqlClient.SqlClient;
 
   /**
    * The identity a UI read of `site` (the reader's when absent) runs as: the acting user's
@@ -284,33 +219,6 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  const filterById = (identity: JiraServerIdentity, id: string, refresh?: boolean) =>
-    cache.get(
-      "filter",
-      cacheKey(identity, id),
-      api.getFilter(identity, id).pipe(Effect.map((filter) => toFilterView(filter, identity.site))),
-      { refresh },
-    );
-
-  const searchPage = (
-    identity: JiraServerIdentity,
-    request: { readonly jql: string; readonly maxResults: number; readonly nextPageToken?: string },
-    refresh: boolean | undefined,
-  ) =>
-    cache.get(
-      "search",
-      cacheKey(identity, request.jql, request.maxResults, request.nextPageToken ?? null),
-      api.searchJql(identity, { ...request, fields: SUMMARY_FIELDS }).pipe(
-        Effect.map((page) => ({
-          issues: (page.issues ?? []).map((issue) =>
-            toIssueSummary(issue, { site: identity.site }),
-          ),
-          nextPageToken: page.nextPageToken ?? null,
-        })),
-      ),
-      { refresh },
-    );
-
   const capabilities: JiraService["Service"]["capabilities"] = Effect.fn(
     "JiraService.capabilities",
   )(function* (options) {
@@ -395,102 +303,6 @@ const make = Effect.gen(function* () {
     },
   );
 
-  const filter: JiraService["Service"]["filter"] = Effect.fn("JiraService.filter")(
-    function* (input, options) {
-      yield* annotateActingUser(options);
-      const identity = yield* readIdentity(undefined, options);
-      return yield* filterById(identity, input.id).pipe(asIdentity(identity));
-    },
-  );
-
-  const search: JiraService["Service"]["search"] = Effect.fn("JiraService.search")(
-    function* (input, options) {
-      yield* annotateActingUser(options);
-      if ((input.filterId === undefined) === (input.jql === undefined)) {
-        return yield* new JiraError({
-          reason: "invalid",
-          message: "Search needs exactly one of a filter id or JQL.",
-        });
-      }
-      const reader = yield* readIdentity(undefined, options);
-      const savedFilter =
-        input.filterId === undefined
-          ? null
-          : yield* filterById(reader, input.filterId, input.refresh).pipe(asIdentity(reader));
-      const jql = savedFilter?.jql ?? input.jql ?? "";
-      if (jql.trim().length === 0) {
-        return yield* new JiraError({ reason: "invalid", message: "The filter has no JQL." });
-      }
-      const page = yield* searchPage(
-        reader,
-        {
-          jql,
-          maxResults: input.maxResults ?? DEFAULT_SEARCH_PAGE_SIZE,
-          ...(input.nextPageToken === undefined ? {} : { nextPageToken: input.nextPageToken }),
-        },
-        input.refresh,
-      ).pipe(asIdentity(reader));
-      return { ...page, filter: savedFilter };
-    },
-  );
-
-  const linkedThreads: JiraService["Service"]["linkedThreads"] = (input) =>
-    listJiraIssueLinkedThreads(input).pipe(Effect.provideService(SqlClient.SqlClient, sql));
-
-  const pullRequestsForIssue: JiraService["Service"]["pullRequestsForIssue"] = (input) =>
-    listJiraIssuePullRequests(input).pipe(Effect.provideService(SqlClient.SqlClient, sql));
-
-  const issue: JiraService["Service"]["issue"] = Effect.fn("JiraService.issue")(
-    function* (input, options) {
-      yield* annotateActingUser(options);
-      const identity = yield* readIdentity(input.site, options);
-      // Jira's part is cached as one entry, converted once; local links are always fresh.
-      const remote = yield* cache
-        .get(
-          "issue",
-          cacheKey(identity, input.key),
-          Effect.gen(function* () {
-            const [raw, comments, transitions] = yield* Effect.all(
-              [
-                api.getIssue(identity, input.key, {
-                  fields: [...SUMMARY_FIELDS, ...DETAIL_FIELDS],
-                }),
-                api.getComments(identity, input.key, {
-                  maxResults: COMMENT_LIMIT,
-                  orderBy: "-created",
-                }),
-                api.getTransitions(identity, input.key),
-              ],
-              { concurrency: "unbounded" },
-            );
-            const fields = raw.fields ?? {};
-            const latest = (comments.comments ?? []).flatMap((comment) => {
-              const mapped = toComment(comment);
-              return mapped === null ? [] : [mapped];
-            });
-            return {
-              ...toIssueSummary(raw, { site: identity.site }),
-              reporter: toJiraUser(fields.reporter),
-              created: toIsoDateTime(fields.created),
-              description: toDescription(raw),
-              // Fetched newest first so the cap keeps the latest; shown oldest first.
-              comments: latest.toReversed(),
-              commentCount: Math.max(comments.total ?? latest.length, latest.length),
-              transitions: transitions.map(toTransition),
-            };
-          }),
-          { refresh: input.refresh },
-        )
-        .pipe(asIdentity(identity));
-      const key = { site: identity.site, key: input.key };
-      const [threads, pullRequests] = yield* Effect.all(
-        [linkedThreads(key), pullRequestsForIssue(key)],
-        { concurrency: "unbounded" },
-      );
-      return { ...remote, linkedThreads: threads, pullRequests };
-    },
-  );
-
   const issuesByKeys: JiraService["Service"]["issuesByKeys"] = Effect.fn(
     "JiraService.issuesByKeys",
   )(function* (site, keys) {
@@ -501,8 +313,8 @@ const make = Effect.gen(function* () {
       chunk(valid, BULK_FETCH_CHUNK),
       (batch) =>
         cache.get(
-          "search",
-          cacheKey(identity, "keys", batch),
+          "issues",
+          cacheKey(identity, batch),
           api
             .bulkFetch(identity, { keys: batch, fields: SUMMARY_FIELDS })
             .pipe(
@@ -566,70 +378,13 @@ const make = Effect.gen(function* () {
     },
   );
 
-  /** The caller's personal identity for `site`; a direct write never goes out as anyone else. */
-  const writeIdentity = (userId: AuthUserId | undefined, site: string) =>
-    Effect.gen(function* () {
-      if (userId === undefined) return yield* signInRequired;
-      yield* Effect.annotateCurrentSpan("jira.actingUserId", userId);
-      const personal = yield* credentials.identityFor(userId, site);
-      if (personal === undefined) return yield* personalTokenRequired;
-      return personal;
-    });
-
-  const addComment: JiraService["Service"]["addComment"] = Effect.fn("JiraService.addComment")(
-    function* (userId, input) {
-      const identity = yield* writeIdentity(userId, input.site);
-      const raw = yield* api
-        .addComment(identity, input.key, markdownToJiraAdf(input.body))
-        .pipe(asIdentity(identity));
-      yield* recordPostedComment(identity.site, input.key, raw.id);
-      yield* cache.invalidate("issue", cacheKey(identity, input.key));
-      // Jira answers with the whole comment; a reply missing its date still shows what was sent.
-      return (
-        toComment(raw) ?? {
-          id: raw.id,
-          author: null,
-          body: input.body,
-          created: DateTime.formatIso(yield* DateTime.now),
-          updated: null,
-        }
-      );
-    },
-  );
-
-  const transitionIssue: JiraService["Service"]["transitionIssue"] = Effect.fn(
-    "JiraService.transitionIssue",
-  )(function* (userId, input) {
-    const identity = yield* writeIdentity(userId, input.site);
-    yield* Effect.gen(function* () {
-      const offered = yield* api.getTransitions(identity, input.key);
-      if (!offered.some((transition) => transition.id === input.transitionId)) {
-        // The caller saw it on an earlier read; let their next read show what is offered now.
-        yield* cache.invalidate("issue", cacheKey(identity, input.key));
-        return yield* new JiraError({
-          reason: "invalid",
-          message: `That transition is no longer available on ${input.key}.`,
-        });
-      }
-      yield* api.transitionIssue(identity, input.key, input.transitionId);
-    }).pipe(asIdentity(identity));
-    yield* cache.invalidate("issue", cacheKey(identity, input.key));
-  });
-
   return JiraService.of({
     capabilities,
     filters,
-    filter,
-    search,
-    issue,
     issuesByKeys,
     watchComments,
     recordPostedComment,
-    linkedThreads,
-    pullRequestsForIssue,
     createMeta,
-    addComment,
-    transitionIssue,
   });
 });
 
