@@ -242,8 +242,34 @@ const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
     "merge-pr",
     "pull-request",
   ),
-  // Fork-only Jira link tools; later Jira tools add one entry each here.
-  // Fork-only Jira tools; later Jira tools add one entry each here.
+  // Fork-only Jira tools.
+  watch_issue: tool(["Watch", "Watching", "Watched", "a Jira issue"], "watch-jira", "jira"),
+  unwatch_issue: tool(
+    ["Stop watching", "Stopping watching", "Stopped watching", "a Jira issue"],
+    "unwatch-jira",
+    "jira",
+  ),
+  propose_issues: tool(
+    ["Propose", "Proposing", "Proposed", "Jira issues"],
+    "propose-jira-issues",
+    "jira",
+  ),
+  propose_issue_comment: tool(
+    ["Propose", "Proposing", "Proposed", "a Jira comment"],
+    "propose-jira-comment",
+    "jira",
+  ),
+  propose_issue_state: tool(
+    ["Propose", "Proposing", "Proposed", "a Jira transition"],
+    "propose-jira-transition",
+    "jira",
+  ),
+  propose_issue_labels: tool(
+    ["Propose", "Proposing", "Proposed", "Jira labels"],
+    "propose-jira-labels",
+    "jira",
+  ),
+  // Fork-only. Retired Jira tool names, kept so calls in older threads' history still render.
   link_jira_issue: tool(["Link", "Linking", "Linked", "a Jira issue"], "link-jira", "jira"),
   unlink_jira_issue: tool(
     ["Unlink", "Unlinking", "Unlinked", "a Jira issue"],

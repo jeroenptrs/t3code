@@ -13,8 +13,7 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
-import { AuthUserId } from "./authUser.ts";
-import { threadIssueKeysEqual, type ThreadIssueKey } from "./issue.ts";
+import { ThreadIssueKey } from "./issue.ts";
 import { PullRequestState } from "./pullRequest.ts";
 import { ThreadPullRequestKey } from "./threadPullRequest.ts";
 
@@ -111,25 +110,11 @@ export const JiraTransition = Schema.Struct({
 });
 export type JiraTransition = typeof JiraTransition.Type;
 
-/**
- * Who linked an issue to a thread. `branch` is the server noticing the key in the thread's
- * branch name. `branch-dismissed` is a tombstone for any link that was unlinked, so the branch
- * detector does not re-add it; clients hide it.
- */
-export const ThreadJiraIssueLinkSource = Schema.Literals([
-  "manual",
-  "branch",
-  "agent",
-  "branch-dismissed",
-]);
-export type ThreadJiraIssueLinkSource = typeof ThreadJiraIssueLinkSource.Type;
-
 export const JiraLinkedThread = Schema.Struct({
   id: ThreadId,
   projectId: ProjectId,
   title: Schema.String,
   archivedAt: Schema.NullOr(IsoDateTime),
-  source: ThreadJiraIssueLinkSource,
 });
 export type JiraLinkedThread = typeof JiraLinkedThread.Type;
 
@@ -287,20 +272,12 @@ export class JiraError extends Schema.TaggedError<JiraError>()("JiraError", {
   message: TrimmedNonEmptyString,
 }) {}
 
-/** The only issue state a thread shell carries; descriptions and comments are read lazily. */
-export const ThreadJiraIssueSnapshot = Schema.Struct({
-  summary: Schema.String,
-  statusCategory: JiraStatusCategory,
-  syncedAt: IsoDateTime,
-});
-export type ThreadJiraIssueSnapshot = typeof ThreadJiraIssueSnapshot.Type;
-
 /**
- * The server watching a linked issue for the thread's agent: a new comment, a status category
+ * The server watching a linked Jira issue for the thread's agent: a new comment, a status category
  * change or an assignee change wakes the agent. The fields are what the last read saw, so the
  * next read can tell what changed. Starting a watch reads nothing; changes count from then.
  */
-export const ThreadJiraIssueWatch = Schema.Struct({
+export const IssueWatchState = Schema.Struct({
   startedAt: IsoDateTime,
   /** The issue's `updated` at the last read; the sweep reads detail only when it moves. */
   updatedThrough: Schema.NullOr(IsoDateTime),
@@ -312,20 +289,14 @@ export const ThreadJiraIssueWatch = Schema.Struct({
   /** Consecutive wakes for comments alone; a status or assignee change resets it. */
   wakes: NonNegativeInt,
 });
-export type ThreadJiraIssueWatch = typeof ThreadJiraIssueWatch.Type;
+export type IssueWatchState = typeof IssueWatchState.Type;
 
-export const ThreadJiraIssueLink = Schema.Struct({
-  ...JiraIssueKey.fields,
-  source: ThreadJiraIssueLinkSource,
-  linkedAt: IsoDateTime,
-  /** Portal user who linked it; absent for the server, agents and users before attribution. */
-  linkedByUserId: Schema.optional(AuthUserId),
-  /** Null until the sync sweep first reads the issue. */
-  snapshot: Schema.NullOr(ThreadJiraIssueSnapshot),
-  /** Present while the server watches the issue for this thread's agent. */
-  watch: Schema.optional(ThreadJiraIssueWatch),
+/** A watch on one of the thread's linked issues, keyed like the link in the thread's `issues`. */
+export const ThreadIssueWatch = Schema.Struct({
+  ...ThreadIssueKey.fields,
+  ...IssueWatchState.fields,
 });
-export type ThreadJiraIssueLink = typeof ThreadJiraIssueLink.Type;
+export type ThreadIssueWatch = typeof ThreadIssueWatch.Type;
 
 /** The kind Jira's issues carry in the tracker-neutral issue contracts. */
 export const JIRA_ISSUE_TRACKER_KIND = "jira";
@@ -343,37 +314,6 @@ export function parseJiraIssueUrl(url: URL, site: string) {
     return null;
   if (!JIRA_ISSUE_KEY_PATTERN.test(key)) return null;
   return { host, workspace: host, scope: jiraProjectKeyOf(key), key };
-}
-
-/** The Jira link a tracker-neutral issue key names, or null when its tracker is not Jira. */
-export function jiraIssueKeyOfThreadIssue(key: ThreadIssueKey): JiraIssueKey | null {
-  return key.tracker === JIRA_ISSUE_TRACKER_KIND
-    ? { site: key.host.trim().toLowerCase(), key: key.key.trim().toUpperCase() }
-    : null;
-}
-
-/**
- * Whether a thread links the issue. A Jira issue is linked in `jiraIssues`, where a
- * `branch-dismissed` tombstone is not a link; every other tracker's links are in `issues`.
- */
-export function threadLinksIssue(
-  thread: {
-    readonly issues?: ReadonlyArray<ThreadIssueKey> | undefined;
-    readonly jiraIssues?: ReadonlyArray<ThreadJiraIssueLink> | undefined;
-  },
-  key: ThreadIssueKey,
-): boolean {
-  const jiraKey = jiraIssueKeyOfThreadIssue(key);
-  return (
-    thread.issues?.some((link) => threadIssueKeysEqual(link, key)) === true ||
-    (jiraKey !== null &&
-      thread.jiraIssues?.some(
-        (link) =>
-          link.source !== "branch-dismissed" &&
-          link.site === jiraKey.site &&
-          link.key === jiraKey.key,
-      ) === true)
-  );
 }
 
 // Proposals: Jira writes an agent asks for and a user approves. The server performs an approved
