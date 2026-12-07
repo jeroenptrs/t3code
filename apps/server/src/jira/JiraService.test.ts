@@ -48,27 +48,12 @@ const config: JiraConfig = {
   ],
 };
 
-const FIELDS = [
-  { id: "summary", name: "Summary" },
-  {
-    id: "customfield_10020",
-    name: "Sprint",
-    schema: { type: "array", custom: "com.pyxis.greenhopper.jira:gh-sprint" },
-  },
-  {
-    id: "customfield_10016",
-    name: "Story point estimate",
-    schema: { type: "number", custom: "com.atlassian.jira.plugin.system.customfieldtypes:float" },
-  },
-];
-
 const issue = (key: string) => ({
   id: key,
   key,
   fields: {
     summary: `Issue ${key}`,
     status: { name: "Done", statusCategory: { key: "done" } },
-    customfield_10016: 3,
   },
 });
 
@@ -189,7 +174,7 @@ it.effect("capabilities reports a rejected reader instead of failing", () => {
   );
 });
 
-it.effect("searches a saved filter's JQL with the site's custom fields, and caches it", () => {
+it.effect("searches a saved filter's JQL and caches it", () => {
   const jira = makeJira((path) => {
     switch (path) {
       case "/rest/api/3/filter/10000":
@@ -197,8 +182,6 @@ it.effect("searches a saved filter's JQL with the site's custom fields, and cach
           status: 200,
           body: { id: "10000", name: "Mine", jql: "assignee = currentUser()", favourite: true },
         };
-      case "/rest/api/3/field":
-        return { status: 200, body: FIELDS };
       case "/rest/api/3/search/jql":
         return { status: 200, body: { issues: [issue("ABC-1")], nextPageToken: "next" } };
       default:
@@ -213,9 +196,7 @@ it.effect("searches a saved filter's JQL with the site's custom fields, and cach
       const result = yield* service.search({ filterId: "10000" });
       expect(result.filter).toMatchObject({ id: "10000", name: "Mine", favourite: true });
       expect(result.nextPageToken).toBe("next");
-      expect(result.issues.map((summary) => [summary.key, summary.storyPoints])).toEqual([
-        ["ABC-1", 3],
-      ]);
+      expect(result.issues.map((summary) => summary.key)).toEqual(["ABC-1"]);
       const search = jira.requests.find((request) => request.url.endsWith("/search/jql"));
       expect(search?.body).toEqual({
         jql: "assignee = currentUser()",
@@ -228,8 +209,6 @@ it.effect("searches a saved filter's JQL with the site's custom fields, and cach
           "assignee",
           "updated",
           "labels",
-          "customfield_10020",
-          "customfield_10016",
         ],
         maxResults: 100,
       });
@@ -257,8 +236,6 @@ it.effect("searches a saved filter's JQL with the site's custom fields, and cach
 it.effect("reads an issue once until a refresh asks Jira again", () => {
   const jira = makeJira((path) => {
     switch (path) {
-      case "/rest/api/3/field":
-        return { status: 200, body: FIELDS };
       case "/rest/api/3/issue/ABC-1":
         return { status: 200, body: issue("ABC-1") };
       case "/rest/api/3/issue/ABC-1/comment":
@@ -290,14 +267,10 @@ it.effect("reads an issue once until a refresh asks Jira again", () => {
 });
 
 it.effect("reports rejected JQL with Jira's own message", () => {
-  const jira = makeJira((path) =>
-    path === "/rest/api/3/field"
-      ? { status: 200, body: FIELDS }
-      : {
-          status: 400,
-          body: { errorMessages: ["Error in the JQL Query: Expecting operator."], errors: {} },
-        },
-  );
+  const jira = makeJira(() => ({
+    status: 400,
+    body: { errorMessages: ["Error in the JQL Query: Expecting operator."], errors: {} },
+  }));
   return run(
     config,
     jira.client,
@@ -314,8 +287,7 @@ it.effect("reports rejected JQL with Jira's own message", () => {
 });
 
 it.effect("fetches many keys in one request per hundred, dropping malformed keys", () => {
-  const jira = makeJira((path, body) => {
-    if (path === "/rest/api/3/field") return { status: 200, body: FIELDS };
+  const jira = makeJira((_path, body) => {
     const keys = (body as { issueIdsOrKeys: ReadonlyArray<string> }).issueIdsOrKeys;
     // ABC-2 is not visible to the reader, so Jira leaves it out.
     return {
@@ -571,104 +543,50 @@ it.effect("a personal token Jira rejects is recorded and never falls back to the
   );
 });
 
-it.effect(
-  "offers a project's issue types and open sprints for editing a proposal, as the caller",
-  () => {
-    const sprint = (id: number, state: string) => ({
-      id,
-      name: `Sprint ${id}`,
-      state,
-      boardId: 1,
-      ...(state === "future" ? {} : { startDate: "2026-10-12T09:00:00.000+0000" }),
-    });
-    const people = makeJira((path, body, authorization) => {
-      if (path === "/_edge/tenant_info") return { status: 200, body: { cloudId: "cloud-1" } };
-      if (authorization !== basic("alice") && authorization !== "Bearer secret-token") {
-        return { status: 401, body: null };
-      }
-      switch (path) {
-        case "/rest/api/3/myself":
-          return { status: 200, body: { accountId: "acc-alice", displayName: "alice" } };
-        case "/rest/api/3/field":
-          return { status: 200, body: FIELDS };
-        case "/rest/api/3/issue/createmeta/ABC/issuetypes":
-          return {
-            status: 200,
-            body: {
-              issueTypes: [
-                { id: "1", name: "Geschichte", untranslatedName: "Story", subtask: false },
-                { id: "2", name: "Sub-task", subtask: true },
-              ],
-            },
-          };
-        case "/rest/api/3/jql/autocompletedata/suggestions":
-          return { status: 200, body: { results: [] } };
-        case "/rest/api/3/search/jql":
-          expect(body).toMatchObject({
-            jql: 'project = "ABC" AND (sprint in openSprints() OR sprint in futureSprints())',
-            fields: ["customfield_10020"],
-          });
-          return {
-            status: 200,
-            body: {
-              issues: [
-                {
-                  id: "1",
-                  key: "ABC-1",
-                  fields: { customfield_10020: [sprint(7, "closed"), sprint(8, "active")] },
-                },
-                {
-                  id: "2",
-                  key: "ABC-2",
-                  fields: { customfield_10020: [sprint(8, "active"), sprint(9, "future")] },
-                },
-              ],
-            },
-          };
-        default:
-          return { status: 404, body: null };
-      }
-    });
-    return run(
-      config,
-      people.client,
-      Effect.gen(function* () {
-        yield* storeToken(ALICE, "alice");
-        const service = yield* JiraService.JiraService;
-        const meta = yield* service.createMeta(
-          { site: "acme.atlassian.net", projectKey: "ABC" },
-          { actingUserId: ALICE },
-        );
-        expect(meta).toEqual({
-          issueTypes: [
-            { id: "1", name: "Story", subtask: false },
-            { id: "2", name: "Sub-task", subtask: true },
-          ],
-          sprints: [
-            {
-              id: 8,
-              name: "Sprint 8",
-              state: "active",
-              startDate: "2026-10-12T09:00:00.000Z",
-              endDate: null,
-              completeDate: null,
-            },
-            {
-              id: 9,
-              name: "Sprint 9",
-              state: "future",
-              startDate: null,
-              endDate: null,
-              completeDate: null,
-            },
-          ],
-        });
-        const reads = people.requests.filter((request) => request.url.includes("createmeta"));
-        expect(reads.map((request) => request.authorization)).toEqual([basic("alice")]);
-      }),
-    );
-  },
-);
+it.effect("offers a project's issue types for editing a proposal, as the caller", () => {
+  const people = makeJira((path, _body, authorization) => {
+    if (path === "/_edge/tenant_info") return { status: 200, body: { cloudId: "cloud-1" } };
+    if (authorization !== basic("alice") && authorization !== "Bearer secret-token") {
+      return { status: 401, body: null };
+    }
+    switch (path) {
+      case "/rest/api/3/myself":
+        return { status: 200, body: { accountId: "acc-alice", displayName: "alice" } };
+      case "/rest/api/3/issue/createmeta/ABC/issuetypes":
+        return {
+          status: 200,
+          body: {
+            issueTypes: [
+              { id: "1", name: "Geschichte", untranslatedName: "Story", subtask: false },
+              { id: "2", name: "Sub-task", subtask: true },
+            ],
+          },
+        };
+      default:
+        return { status: 404, body: null };
+    }
+  });
+  return run(
+    config,
+    people.client,
+    Effect.gen(function* () {
+      yield* storeToken(ALICE, "alice");
+      const service = yield* JiraService.JiraService;
+      const meta = yield* service.createMeta(
+        { site: "acme.atlassian.net", projectKey: "ABC" },
+        { actingUserId: ALICE },
+      );
+      expect(meta).toEqual({
+        issueTypes: [
+          { id: "1", name: "Story", subtask: false },
+          { id: "2", name: "Sub-task", subtask: true },
+        ],
+      });
+      const reads = people.requests.filter((request) => request.url.includes("createmeta"));
+      expect(reads.map((request) => request.authorization)).toEqual([basic("alice")]);
+    }),
+  );
+});
 
 /** Jira for direct writes: Alice's token is accepted, and ABC-1 offers only transition 31. */
 const makeWritableJira = () =>
@@ -680,8 +598,6 @@ const makeWritableJira = () =>
     switch (path) {
       case "/rest/api/3/myself":
         return { status: 200, body: { accountId: "acc-alice", displayName: "alice" } };
-      case "/rest/api/3/field":
-        return { status: 200, body: FIELDS };
       case "/rest/api/3/issue/ABC-1":
         return { status: 200, body: issue("ABC-1") };
       case "/rest/api/3/issue/ABC-1/comment":

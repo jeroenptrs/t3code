@@ -53,28 +53,13 @@ interface Recorded {
   readonly body: unknown;
 }
 
-const FIELDS = [
-  { id: "summary", name: "Summary" },
-  {
-    id: "customfield_10020",
-    name: "Sprint",
-    schema: { type: "array", custom: "com.pyxis.greenhopper.jira:gh-sprint" },
-  },
-  {
-    id: "customfield_10016",
-    name: "Story point estimate",
-    schema: { type: "number", custom: "com.atlassian.jira.plugin.system.customfieldtypes:float" },
-  },
-];
-
 const basic = (who: string) =>
   `Basic ${Buffer.from(`${who}@acme.test:${who}-token`).toString("base64")}`;
 
 /**
  * Jira as the bot's bearer token and Alice's and Bob's personal tokens. Created issues are
  * numbered from ABC-101; `failCreates` and `failEdits` make the given create and issue edit
- * attempts (1-based) fail. Like many projects, its create screen has no story points or sprint.
- * `labels` holds each issue's labels, which label edits add to.
+ * attempts (1-based) fail. `labels` holds each issue's labels, which label edits add to.
  */
 const makeJira = (options: {
   readonly failCreates?: ReadonlyArray<number>;
@@ -119,20 +104,10 @@ const makeJira = (options: {
       if (path === "/rest/api/3/myself") {
         return answer(200, { accountId: `acc-${who}`, displayName: who });
       }
-      if (path === "/rest/api/3/field") return answer(200, FIELDS);
       if (request.method === "POST" && path === "/rest/api/3/issue") {
         createAttempts += 1;
         if (options.failCreates?.includes(createAttempts)) {
           return answer(400, { errors: { summary: "Summary is too vague." } });
-        }
-        const fields = (body as { fields: Record<string, unknown> }).fields;
-        const offScreen = Object.keys(fields).find((field) => field.startsWith("customfield_"));
-        if (offScreen !== undefined) {
-          return answer(400, {
-            errors: {
-              [offScreen]: `Field '${offScreen}' cannot be set. It is not on the appropriate screen, or unknown.`,
-            },
-          });
         }
         created += 1;
         return answer(201, { id: String(created), key: `ABC-${created}` });
@@ -148,7 +123,7 @@ const makeJira = (options: {
       if (request.method === "PUT" && issueKey !== undefined) {
         editAttempts += 1;
         if (options.failEdits?.includes(editAttempts)) {
-          return answer(400, { errors: { customfield_10020: "Sprint 7 is closed." } });
+          return answer(400, { errors: { labels: "Labels cannot be edited." } });
         }
         const adds = (body as { update?: { labels?: ReadonlyArray<{ add: string }> } }).update
           ?.labels;
@@ -327,8 +302,6 @@ it.effect("approves a proposal only as a signed-in user with their own token, on
           ...draft("Login page"),
           description: "Users sign in with **SSO**.",
           labels: ["auth"],
-          storyPoints: 3,
-          sprintId: 7,
         },
         draft("Logout"),
       ],
@@ -344,8 +317,6 @@ it.effect("approves a proposal only as a signed-in user with their own token, on
           description: "Users sign in with **SSO**.",
           parentKey: null,
           labels: ["auth"],
-          storyPoints: 3,
-          sprintId: 7,
           assigneeAccountId: null,
         },
         {
@@ -353,8 +324,6 @@ it.effect("approves a proposal only as a signed-in user with their own token, on
           description: null,
           parentKey: null,
           labels: [],
-          storyPoints: null,
-          sprintId: null,
           assigneeAccountId: null,
         },
       ],
@@ -413,19 +382,7 @@ it.effect("approves a proposal only as a signed-in user with their own token, on
       labels: ["auth"],
     });
     assert.include(JSON.stringify(first?.description), '"type":"doc"');
-    // Story points and sprint, off the create screen, are set on the created issue after.
-    assert.deepStrictEqual(
-      jira.requests
-        .filter((entry) => entry.method === "PUT")
-        .map((entry) => [entry.path, entry.who, entry.body]),
-      [
-        [
-          "/rest/api/3/issue/ABC-101",
-          "alice",
-          { fields: { customfield_10016: 3, customfield_10020: 7 } },
-        ],
-      ],
-    );
+    assert.isFalse(jira.requests.some((entry) => entry.method === "PUT"));
     assert.deepStrictEqual(second, {
       project: { key: "ABC" },
       issuetype: { name: "Story" },
@@ -746,41 +703,6 @@ it.effect("keeps a proposal open after its run ends, where only a user can decid
     assert.include(JSON.stringify(comments[0]?.body), '"type":"doc"');
     assert.isNull((yield* projections.getThreadShell(threadId))?.pendingRuntimeRequest ?? null);
   }).pipe(Effect.provide(layerFor("proposal-outlives-run", jira.client)));
-});
-
-it.effect("sets story points and sprint after creating, and retries only that edit", () => {
-  const jira = makeJira({ failEdits: [1] });
-  return Effect.gen(function* () {
-    const threadId = ThreadId.make("thread:proposal-follow-up");
-    yield* startRun(threadId);
-    yield* storeToken(ALICE, "alice");
-    const { proposalId } = yield* propose(
-      threadId,
-      { kind: "create-issues", issues: [{ ...draft("Sized"), storyPoints: 5, sprintId: 7 }] },
-      "sized",
-    );
-    const approve = {
-      type: "approve",
-      proposal: (yield* readCard(threadId, proposalId)).proposal,
-    } as const;
-
-    const failed = yield* decide(ALICE, threadId, proposalId, approve);
-    assert.equal(failed.status, "failed");
-    assert.include(failed.error, "Created ABC-101");
-    assert.include(failed.error, "Sprint 7 is closed.");
-    assert.deepStrictEqual(
-      failed.result?.issues.map((issue) => issue.key),
-      ["ABC-101"],
-    );
-
-    const retried = yield* decide(ALICE, threadId, proposalId, approve);
-    assert.equal(retried.status, "applied");
-    assert.deepStrictEqual(creates(jira.requests), ["Sized"]);
-    assert.deepStrictEqual(
-      jira.requests.filter((entry) => entry.method === "PUT").map((entry) => entry.path),
-      ["/rest/api/3/issue/ABC-101", "/rest/api/3/issue/ABC-101"],
-    );
-  }).pipe(Effect.provide(layerFor("proposal-follow-up", jira.client)));
 });
 
 it.effect("keeps an issue Jira created when storing the step fails, and never repeats it", () => {
