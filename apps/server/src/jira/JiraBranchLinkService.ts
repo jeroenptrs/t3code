@@ -1,4 +1,13 @@
-import { CommandId, type OrchestrationV2DomainEvent, type ThreadId } from "@t3tools/contracts";
+import {
+  CommandId,
+  IssueTrackerKind,
+  JIRA_ISSUE_TRACKER_KIND,
+  jiraProjectKeyOf,
+  type JiraIssueSummary,
+  type OrchestrationV2DomainEvent,
+  type ProjectId,
+  type ThreadId,
+} from "@t3tools/contracts";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -16,7 +25,7 @@ import { forkParked } from "../serverActivation.ts";
 import { jiraIssueKeyFromBranch } from "./issueKeys.ts";
 import * as JiraIdentities from "./JiraIdentities.ts";
 import * as JiraService from "./JiraService.ts";
-import { listThreadBranchesForJira } from "./localLinks.ts";
+import { listThreadBranchesForJira, recordBranchIssueKey } from "./localLinks.ts";
 
 /** The event triggers catch nearly every branch; the full pass retries what they missed. */
 const FULL_SCAN_INTERVAL = Duration.minutes(10);
@@ -24,7 +33,8 @@ const FULL_SCAN_INTERVAL = Duration.minutes(10);
 const UNRESOLVED_KEY_TTL = Duration.hours(1);
 
 /**
- * Links the Jira issue a thread's branch names, on the reader's site, as a `branch` link. A pass
+ * Links the Jira issue a thread's branch names, on the reader's site. Each key a branch names is
+ * linked once and recorded, so an issue the user unlinks stays unlinked. A pass
  * runs over every active thread at start and ten minutes apart, and for one thread when it is
  * created, unarchived or its metadata changes. Each pass asks Jira once for all of its candidate
  * keys and links only issues that exist, so tokens like `gh-1234` or `node-20` stay unlinked.
@@ -44,48 +54,51 @@ const make = Effect.gen(function* () {
   const jira = yield* JiraService.JiraService;
   const orchestrator = yield* Orchestrator.OrchestratorV2;
   const sql = yield* SqlClient.SqlClient;
-  // Branch keys Jira did not return as asked: null when it returned nothing, else the key the
-  // issue moved to. Remembered for a while so a stale branch does not query Jira every pass.
+  // Branch keys Jira did not return as asked: null when it returned nothing, else the issue it
+  // moved to. Remembered for a while so a stale branch does not query Jira every pass.
   const unresolved = new Map<
     string,
-    { readonly key: string | null; readonly expiresAtMs: number }
+    { readonly issue: JiraIssueSummary | null; readonly expiresAtMs: number }
   >();
   let failing = false;
-  // Commands that were accepted or refused, so a later pass does not dispatch them again. The ids
-  // are deterministic, so after a restart the orchestrator's receipt answers instead.
-  const handled = new Set<string>();
+  const record = (threadId: ThreadId, site: string, key: string) =>
+    recordBranchIssueKey(threadId, site, key).pipe(Effect.provideService(SqlClient.SqlClient, sql));
 
-  const link = (threadId: ThreadId, site: string, key: string) => {
-    const commandId = CommandId.make(`server:jira-branch-link:${threadId}:${site}:${key}`);
-    if (handled.has(commandId)) return Effect.void;
-    return orchestrator
+  const link = (
+    thread: { readonly threadId: ThreadId; readonly projectId: ProjectId },
+    site: string,
+    issue: Pick<JiraIssueSummary, "key" | "url" | "summary">,
+  ) =>
+    orchestrator
       .dispatch({
-        type: "thread.jira-issue.link",
-        commandId,
-        threadId,
-        site,
-        key,
-        source: "branch",
+        type: "thread.issue.link",
+        commandId: CommandId.make(`server:jira-branch-link:${thread.threadId}:${site}:${issue.key}`),
+        threadId: thread.threadId,
+        tracker: IssueTrackerKind.make(JIRA_ISSUE_TRACKER_KIND),
+        host: site,
+        scope: jiraProjectKeyOf(issue.key),
+        key: issue.key,
+        projectId: thread.projectId,
+        url: issue.url,
+        displayKey: issue.key,
+        title: issue.summary.trim() || issue.key,
+        source: "manual",
       })
       .pipe(
-        Effect.tap(() => Effect.sync(() => handled.add(commandId))),
         Effect.asVoid,
-        Effect.catchTags({
-          // A thread deleted since the read; the refusal is final.
-          OrchestratorCommandPreviouslyRejectedError: () =>
-            Effect.sync(() => handled.add(commandId)),
-        }),
+        // A thread deleted since the read; the refusal is final.
+        Effect.catchTags({ OrchestratorCommandPreviouslyRejectedError: () => Effect.void }),
+        Effect.andThen(record(thread.threadId, site, issue.key)),
         Effect.catchCauseIf(
           (cause) => !Cause.hasInterruptsOnly(cause),
           (cause) =>
             Effect.logWarning("Jira branch link failed", {
-              threadId,
-              key,
+              threadId: thread.threadId,
+              key: issue.key,
               cause: Cause.pretty(cause),
             }),
         ),
       );
-  };
 
   const synchronize = Effect.fn("JiraBranchLinkService.synchronize")(function* (
     threadId: ThreadId | null,
@@ -99,16 +112,25 @@ const make = Effect.gen(function* () {
     // A known moved key resolves without asking Jira again.
     const resolve = (key: string) => {
       const entry = unresolved.get(key);
-      return entry === undefined ? key : entry.key;
+      return entry === undefined ? key : (entry.issue?.key ?? null);
     };
-    const candidates = threads.flatMap((thread) => {
+    const candidates: Array<{ readonly thread: (typeof threads)[number]; readonly key: string }> =
+      [];
+    for (const thread of threads) {
       const key = jiraIssueKeyFromBranch(thread.branch);
       const resolved = key === null ? null : resolve(key);
-      return key === null || resolved === null || thread.linkedKeys.includes(resolved)
-        ? []
-        : [{ thread, key }];
-    });
+      if (key === null || resolved === null) continue;
+      if (thread.handledKeys.includes(key) || thread.handledKeys.includes(resolved)) continue;
+      // Linked by hand before the branch was seen: unlinking it later must not bring it back.
+      if (thread.linkedKeys.includes(resolved)) {
+        yield* record(thread.threadId, reader.site, resolved).pipe(Effect.ignore);
+        continue;
+      }
+      candidates.push({ thread, key });
+    }
     const asked = new Set(candidates.flatMap(({ key }) => (unresolved.has(key) ? [] : [key])));
+    const read = new Map<string, JiraIssueSummary>();
+    for (const entry of unresolved.values()) if (entry.issue) read.set(entry.issue.key, entry.issue);
     if (asked.size > 0) {
       const issues = yield* jira.issuesByKeys(reader.site, [...asked]).pipe(
         Effect.catchTags({
@@ -124,19 +146,20 @@ const make = Effect.gen(function* () {
       );
       if (issues === null) return;
       failing = false;
-      const returned = new Set(issues.map((issue) => issue.key));
-      const missing = [...asked].filter((key) => !returned.has(key));
-      const extra = [...returned].filter((key) => !asked.has(key));
+      for (const issue of issues) read.set(issue.key, issue);
+      const missing = [...asked].filter((key) => !read.has(key));
+      const extra = issues.filter((issue) => !asked.has(issue.key));
       // Jira answers a moved issue under its new key without saying which key was asked, so a
       // move is only recognized when it is the one unanswered key in the pass.
       const movedTo = missing.length === 1 && extra.length === 1 ? (extra[0] ?? null) : null;
       const expiresAtMs = nowMs + Duration.toMillis(UNRESOLVED_KEY_TTL);
-      for (const key of missing) unresolved.set(key, { key: movedTo, expiresAtMs });
+      for (const key of missing) unresolved.set(key, { issue: movedTo, expiresAtMs });
     }
     for (const { thread, key } of candidates) {
       const resolved = resolve(key);
-      if (resolved === null || thread.linkedKeys.includes(resolved)) continue;
-      yield* link(thread.threadId, reader.site, resolved);
+      const issue = resolved === null ? undefined : read.get(resolved);
+      if (issue === undefined || thread.linkedKeys.includes(issue.key)) continue;
+      yield* link(thread, reader.site, issue);
     }
   });
 
