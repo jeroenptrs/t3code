@@ -293,9 +293,7 @@ import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openUseInAnotherApp } from "./mcp/useInAnotherAppDialogStore";
-import { openJiraIssueDialog } from "./jira/LinkJiraIssueDialog";
 import { JiraIcon } from "./Icons";
-import { useJiraIssueLinking } from "../hooks/useJiraIssueLinking";
 import { useCanReadInsights } from "../state/insights";
 import { factoriesEnvironment, useFactoryEnvironments } from "../state/factories";
 import { showsFactoriesTab } from "./factories/factories.logic";
@@ -605,7 +603,6 @@ function OpenCommandPaletteDialog(props: {
   const canShareActiveThreadWithGuest = useAtomValue(
     canShareWithGuestAtom(activeThread?.environmentId ?? ("" as EnvironmentId)),
   );
-  const activeThreadJira = useJiraIssueLinking(activeThread?.environmentId ?? null);
   const workspaceJiraConfigured = useJiraCapabilities(useJiraEnvironmentId())?.configured === true;
   // Fork-only. Administrators only, like the sidebar entry.
   const canReadInsights = useCanReadInsights();
@@ -1777,32 +1774,6 @@ function OpenCommandPaletteDialog(props: {
       icon: <UserPlusIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         openGuestShareDialog(threadRef);
-      },
-    });
-  }
-
-  if (activeThread !== null && activeThreadJira.configured) {
-    const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
-    if (activeThreadJira.canLink) {
-      actionItems.push({
-        kind: "action",
-        value: "action:link-jira-issue",
-        searchTerms: ["link", "jira", "issue", "ticket", "attach"],
-        title: "Link Jira issue…",
-        icon: <JiraIcon className={ITEM_ICON_CLASS} />,
-        run: async () => {
-          openJiraIssueDialog(threadRef, "link");
-        },
-      });
-    }
-    actionItems.push({
-      kind: "action",
-      value: "action:open-jira-issue",
-      searchTerms: ["open", "jira", "issue", "ticket"],
-      title: "Open Jira issue…",
-      icon: <JiraIcon className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        openJiraIssueDialog(threadRef, "open");
       },
     });
   }
