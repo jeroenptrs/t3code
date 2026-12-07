@@ -297,13 +297,11 @@ import { openLinkPullRequestDialog } from "./pullRequest/LinkPullRequestDialog";
 import { canShareWithGuestAtom } from "./chat/guestShareAvailability";
 import { openGuestShareDialog } from "./chat/guestShareDialogState";
 import { openUseInAnotherApp } from "./mcp/useInAnotherAppDialogStore";
-import { JiraIcon } from "./Icons";
 import { useCanReadInsights } from "../state/insights";
 import { factoriesEnvironment, useFactoryEnvironments } from "../state/factories";
 import { showsFactoriesTab } from "./factories/factories.logic";
 import { openNewWorkItemDialog } from "./factories/NewWorkItemDialog";
 import { openFactoriesTab } from "./factories/useSidebarFactories";
-import { useJiraCapabilities, useJiraEnvironmentId } from "../state/jira";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
 import {
   primaryServerConfigAtom,
@@ -607,7 +605,6 @@ function OpenCommandPaletteDialog(props: {
   const canShareActiveThreadWithGuest = useAtomValue(
     canShareWithGuestAtom(activeThread?.environmentId ?? ("" as EnvironmentId)),
   );
-  const workspaceJiraConfigured = useJiraCapabilities(useJiraEnvironmentId())?.configured === true;
   // Fork-only. Administrators only, like the sidebar entry.
   const canReadInsights = useCanReadInsights();
   const factoryEnvironments = useFactoryEnvironments();
@@ -1993,24 +1990,12 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:issues",
-      searchTerms: ["issues", "issue", "bugs", "tracker", "github", "triage"],
+      // Fork: Jira issues are read on the Issues page.
+      searchTerms: ["issues", "issue", "bugs", "tracker", "github", "triage", "jira"],
       title: gt`Open issues`,
       icon: <IssueGlyph.issue className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/issues", search: readIssueListPreferences() });
-      },
-    });
-  }
-
-  if (workspaceJiraConfigured) {
-    actionItems.push({
-      kind: "action",
-      value: "action:jira-issues",
-      searchTerms: ["issues", "jira", "tickets", "backlog", "filter", "jql"],
-      title: "Open Jira issues",
-      icon: <JiraIcon className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        await navigate({ to: "/jira" });
       },
     });
   }
