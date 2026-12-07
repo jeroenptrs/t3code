@@ -223,7 +223,6 @@ import * as FactoryService from "../src/factories/FactoryService.ts";
 import * as FactorySkillStore from "../src/factories/FactorySkillStore.ts";
 import { notHomeLayer } from "../src/home/HomeTestkit.ts";
 import * as InsightsService from "../src/insights/InsightsService.ts";
-import * as JiraBreakdownService from "../src/jira/JiraBreakdownService.ts";
 import * as JiraProposals from "../src/jira/JiraProposals.ts";
 import * as JiraService from "../src/jira/JiraService.ts";
 import * as JiraUserCredentials from "../src/jira/JiraUserCredentials.ts";
@@ -1329,7 +1328,6 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(FactorySkillStore.FactorySkillStore)({}),
         notHomeLayer,
         Layer.mock(InsightsService.InsightsService)({}),
-        Layer.mock(JiraBreakdownService.JiraBreakdownService)({}),
         Layer.mock(JiraProposals.JiraProposals)({}),
         Layer.mock(JiraService.JiraService)({}),
         Layer.mock(JiraUserCredentials.JiraUserCredentials)({}),
