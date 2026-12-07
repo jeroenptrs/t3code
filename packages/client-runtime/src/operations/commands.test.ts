@@ -22,6 +22,7 @@ import {
 import type { ProjectMutation } from "@t3tools/contracts/project";
 import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { IssueTrackerKind } from "@t3tools/contracts/issue";
 import { assert, describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -852,28 +853,18 @@ describe("V2 environment commands", () => {
             { ...link, number: 8 },
             { ...link, number: 9, source: "stack-dismissed", watch },
           ],
-          jiraIssues: [
+          issueWatches: [
             {
-              site: "acme.atlassian.net",
+              tracker: IssueTrackerKind.make("jira"),
+              host: "acme.atlassian.net",
+              scope: "ABC",
               key: "ABC-1",
-              source: "agent",
-              linkedAt: "2026-10-05T00:00:00.000Z",
-              snapshot: null,
-              watch: {
-                startedAt: "2026-10-05T00:00:00.000Z",
-                updatedThrough: null,
-                statusCategory: null,
-                assigneeAccountId: null,
-                commentsThrough: "2026-10-05T00:00:00.000Z",
-                wakes: 0,
-              },
-            },
-            {
-              site: "acme.atlassian.net",
-              key: "ABC-2",
-              source: "manual",
-              linkedAt: "2026-10-05T00:00:00.000Z",
-              snapshot: null,
+              startedAt: "2026-10-05T00:00:00.000Z",
+              updatedThrough: null,
+              statusCategory: null,
+              assigneeAccountId: null,
+              commentsThrough: "2026-10-05T00:00:00.000Z",
+              wakes: 0,
             },
           ],
         },
@@ -896,10 +887,12 @@ describe("V2 environment commands", () => {
           watching: false,
         },
         {
-          type: "thread.jira-issue.watch",
+          type: "thread.issue.watch",
           commandId: expect.any(String),
           threadId: v2ThreadId,
-          site: "acme.atlassian.net",
+          tracker: "jira",
+          host: "acme.atlassian.net",
+          scope: "ABC",
           key: "ABC-1",
           watching: false,
         },

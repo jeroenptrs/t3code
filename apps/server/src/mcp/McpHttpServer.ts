@@ -125,6 +125,7 @@ import { PullRequestsToolkit } from "./toolkits/pullRequests/tools.ts";
 import * as IssuesHandlers from "./toolkits/issues/handlers.ts";
 import { IssuesToolkit } from "./toolkits/issues/tools.ts";
 import * as DiffWalkthroughHandlers from "./toolkits/diffWalkthrough/handlers.ts";
+import * as JiraIdentities from "../jira/JiraIdentities.ts";
 import * as JiraIssuesHandlers from "./toolkits/jiraIssues/handlers.ts";
 import { JiraIssuesToolkit } from "./toolkits/jiraIssues/tools.ts";
 import * as FactoriesHandlers from "./toolkits/factories/handlers.ts";
@@ -1731,10 +1732,13 @@ const layerDiffWalkthroughToolkit = servedToolkitRegistration(
   DiffWalkthroughHandlers.layer,
 );
 
-// Fork-only: records thread ↔ Jira issue links; Jira itself is changed with jtk.
-const layerJiraIssuesToolkit = servedToolkitRegistration(
-  JiraIssuesToolkit,
-  JiraIssuesHandlers.layer,
+// Fork-only: Jira watches and write proposals, offered only where Jira is configured.
+const layerJiraIssuesToolkit = Layer.unwrap(
+  Effect.map(JiraIdentities.JiraIdentities, (identities) =>
+    identities.configured
+      ? toolkitRegistration(JiraIssuesToolkit, JiraIssuesHandlers.layer)
+      : Layer.empty,
+  ),
 );
 
 // Fork-only: software factory definitions under each project's .t3/factories. Its delegate tool
