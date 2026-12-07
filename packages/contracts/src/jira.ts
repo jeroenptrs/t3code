@@ -67,32 +67,6 @@ export const JiraUser = Schema.Struct({
 });
 export type JiraUser = typeof JiraUser.Type;
 
-export const JiraSprintState = Schema.Literals(["active", "future", "closed"]);
-export type JiraSprintState = typeof JiraSprintState.Type;
-
-/** A sprint as the issue's sprint field reports it; scoped tokens cannot read the Agile API. */
-export const JiraSprint = Schema.Struct({
-  id: PositiveInt,
-  name: Schema.String,
-  state: JiraSprintState,
-});
-export type JiraSprint = typeof JiraSprint.Type;
-
-/**
- * A sprint a project can plan into. Without the Agile API the server finds sprints two ways: on
- * the sprint field of the project's issues, which carries state and dates, and in Jira's JQL
- * autocomplete, which also lists empty sprints but says nothing else. A sprint known only from
- * autocomplete is `future` with null dates.
- */
-export const JiraProjectSprint = Schema.Struct({
-  ...JiraSprint.fields,
-  startDate: Schema.NullOr(IsoDateTime),
-  endDate: Schema.NullOr(IsoDateTime),
-  /** When a closed sprint was completed; null for open sprints. */
-  completeDate: Schema.NullOr(IsoDateTime),
-});
-export type JiraProjectSprint = typeof JiraProjectSprint.Type;
-
 /** The row shape: what a list, a facet or a link card needs, and nothing that is long. */
 export const JiraIssueInput = Schema.Struct({
   ...JiraIssueKey.fields,
@@ -113,10 +87,6 @@ export const JiraIssueSummary = Schema.Struct({
   parentKey: Schema.NullOr(JiraIssueKeyString),
   priority: Schema.NullOr(Schema.String),
   assignee: Schema.NullOr(JiraUser),
-  /** Sprints in field order; empty when the site has no sprint field or the issue is in none. */
-  sprints: Schema.Array(JiraSprint),
-  /** Null when the site has no story points field or the issue has no estimate. */
-  storyPoints: Schema.NullOr(Schema.Number),
   updated: Schema.NullOr(IsoDateTime),
   labels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
 });
@@ -420,7 +390,10 @@ export const jiraProjectKeyOf = (issueKey: string): string =>
 const JiraMarkdown = Schema.String.check(Schema.isMaxLength(32_000));
 const JiraLabel = TrimmedNonEmptyString.check(Schema.isPattern(/^\S+$/), Schema.isMaxLength(255));
 
-/** One issue an agent proposes to create. The approver may edit every field before approving. */
+/**
+ * One issue an agent proposes to create. The approver may edit every field before approving.
+ * Stored cards may still carry the removed `storyPoints` and `sprintId`; decoding drops them.
+ */
 export const JiraIssueDraft = Schema.Struct({
   projectKey: JiraProjectKey,
   /** Issue type name as the project names it, such as `Story`, `Task`, `Bug` or `Sub-task`. */
@@ -430,9 +403,6 @@ export const JiraIssueDraft = Schema.Struct({
   /** An epic or parent issue; required by Jira for sub-tasks. */
   parentKey: Schema.NullOr(JiraIssueKeyString),
   labels: Schema.Array(JiraLabel).check(Schema.isMaxLength(20)),
-  storyPoints: Schema.NullOr(Schema.Number.check(Schema.isGreaterThanOrEqualTo(0))),
-  /** Numeric sprint id, as the issue sprint field takes it. */
-  sprintId: Schema.NullOr(PositiveInt),
   assigneeAccountId: Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(128))),
 });
 export type JiraIssueDraft = typeof JiraIssueDraft.Type;
@@ -544,8 +514,6 @@ export const JiraCreateMeta = Schema.Struct({
   issueTypes: Schema.Array(
     Schema.Struct({ id: TrimmedNonEmptyString, name: Schema.String, subtask: Schema.Boolean }),
   ),
-  /** The project's active and future sprints, as `jira.sprints` lists them. */
-  sprints: Schema.Array(JiraProjectSprint),
 });
 export type JiraCreateMeta = typeof JiraCreateMeta.Type;
 

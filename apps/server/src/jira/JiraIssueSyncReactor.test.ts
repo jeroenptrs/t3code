@@ -50,8 +50,6 @@ const toSummary = (site: string, key: string, issue: FakeIssue): JiraIssueSummar
   parentKey: null,
   priority: null,
   assignee: null,
-  sprints: [],
-  storyPoints: null,
   updated: issue.updated ?? null,
 });
 

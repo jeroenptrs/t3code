@@ -159,16 +159,6 @@ const RawFilterPage = Schema.Struct({
   values: Schema.optional(Schema.Array(RawFilter)),
 });
 
-const RawField = Schema.Struct({
-  id: Schema.String,
-  name: Schema.optional(Schema.String),
-  custom: Schema.optional(Schema.Boolean),
-  schema: Schema.optional(
-    Schema.Struct({ type: Schema.optional(Schema.String), custom: Schema.optional(Schema.String) }),
-  ),
-});
-export type JiraRawField = typeof RawField.Type;
-
 const RawCreatedIssue = Schema.Struct({ id: Schema.String, key: Schema.String });
 export type JiraRawCreatedIssue = typeof RawCreatedIssue.Type;
 
@@ -184,13 +174,6 @@ export type JiraRawCreateMetaIssueType = typeof RawCreateMetaIssueType.Type;
 const RawCreateMetaIssueTypes = Schema.Struct({
   issueTypes: Schema.optional(Schema.Array(RawCreateMetaIssueType)),
   values: Schema.optional(Schema.Array(RawCreateMetaIssueType)),
-});
-
-const RawSuggestion = Schema.Struct({ value: Schema.String, displayName: Schema.String });
-export type JiraRawSuggestion = typeof RawSuggestion.Type;
-
-const RawSuggestions = Schema.Struct({
-  results: Schema.optional(Schema.Array(RawSuggestion)),
 });
 
 const RawErrorBody = Schema.Struct({
@@ -212,11 +195,9 @@ const decodeRawProjectPage = Schema.decodeUnknownEffect(RawProjectPage);
 const decodeRawFilterPage = Schema.decodeUnknownEffect(RawFilterPage);
 const decodeRawFilter = Schema.decodeUnknownEffect(RawFilter);
 const decodeRawFilters = Schema.decodeUnknownEffect(Schema.Array(RawFilter));
-const decodeRawFields = Schema.decodeUnknownEffect(Schema.Array(RawField));
 const decodeRawCreatedIssue = Schema.decodeUnknownEffect(RawCreatedIssue);
 const decodeRawComment = Schema.decodeUnknownEffect(RawComment);
 const decodeRawCreateMetaIssueTypes = Schema.decodeUnknownEffect(RawCreateMetaIssueTypes);
-const decodeRawSuggestions = Schema.decodeUnknownEffect(RawSuggestions);
 
 export class JiraApi extends Context.Service<
   JiraApi,
@@ -297,34 +278,16 @@ export class JiraApi extends Context.Service<
       identity: JiraServerIdentity,
       id: string,
     ) => Effect.Effect<JiraRawFilter, JiraError>;
-    readonly getFields: (
-      identity: JiraServerIdentity,
-    ) => Effect.Effect<ReadonlyArray<JiraRawField>, JiraError>;
     /** `GET /rest/api/3/issue/createmeta/{projectKey}/issuetypes`: what the identity may create. */
     readonly createMetaIssueTypes: (
       identity: JiraServerIdentity,
       projectKey: string,
     ) => Effect.Effect<ReadonlyArray<JiraRawCreateMetaIssueType>, JiraError>;
-    /**
-     * `GET /rest/api/3/jql/autocompletedata/suggestions` for the sprint field: sprints whose name
-     * matches `prefix`, empty ones included, as the JQL editor offers them. Jira caps the list
-     * and says nothing about a sprint but its id and a highlighted name.
-     */
-    readonly sprintSuggestions: (
-      identity: JiraServerIdentity,
-      prefix: string,
-    ) => Effect.Effect<ReadonlyArray<JiraRawSuggestion>, JiraError>;
-    /** `POST /rest/api/3/issue`. `fields` is Jira's create body, custom field ids included. */
+    /** `POST /rest/api/3/issue`. `fields` is Jira's create body. */
     readonly createIssue: (
       identity: JiraServerIdentity,
       fields: Readonly<Record<string, unknown>>,
     ) => Effect.Effect<JiraRawCreatedIssue, JiraError>;
-    /** `PUT /rest/api/3/issue/{key}`, setting `fields`, custom field ids included. */
-    readonly editIssue: (
-      identity: JiraServerIdentity,
-      key: string,
-      fields: Readonly<Record<string, unknown>>,
-    ) => Effect.Effect<void, JiraError>;
     /** `PUT /rest/api/3/issue/{key}` with an `update` that adds labels, so none are replaced. */
     readonly addLabels: (
       identity: JiraServerIdentity,
@@ -659,10 +622,6 @@ const make = Effect.gen(function* () {
         ),
         decodeRawFilter,
       ).pipe(Effect.withSpan("JiraApi.getFilter")),
-    getFields: (identity) =>
-      read(identity, HttpClientRequest.get("/rest/api/3/field"), decodeRawFields).pipe(
-        Effect.withSpan("JiraApi.getFields"),
-      ),
     createMetaIssueTypes: (identity, projectKey) =>
       read(
         identity,
@@ -674,17 +633,6 @@ const make = Effect.gen(function* () {
         Effect.map((page) => page.issueTypes ?? page.values ?? []),
         Effect.withSpan("JiraApi.createMetaIssueTypes"),
       ),
-    sprintSuggestions: (identity, prefix) =>
-      read(
-        identity,
-        HttpClientRequest.get("/rest/api/3/jql/autocompletedata/suggestions").pipe(
-          HttpClientRequest.setUrlParams({ fieldName: "sprint", fieldValue: prefix }),
-        ),
-        decodeRawSuggestions,
-      ).pipe(
-        Effect.map((page) => page.results ?? []),
-        Effect.withSpan("JiraApi.sprintSuggestions"),
-      ),
     createIssue: (identity, fields) =>
       read(
         identity,
@@ -693,15 +641,6 @@ const make = Effect.gen(function* () {
         ),
         decodeRawCreatedIssue,
       ).pipe(Effect.withSpan("JiraApi.createIssue")),
-    editIssue: (identity, key, fields) =>
-      // Jira answers 204 with no body.
-      send(
-        identity,
-        HttpClientRequest.put(`/rest/api/3/issue/${encodeURIComponent(key)}`).pipe(
-          HttpClientRequest.bodyJsonUnsafe({ fields }),
-        ),
-        () => Effect.void,
-      ).pipe(Effect.withSpan("JiraApi.editIssue")),
     addLabels: (identity, key, labels) =>
       send(
         identity,

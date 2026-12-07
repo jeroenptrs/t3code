@@ -138,8 +138,6 @@ export interface JiraDraftEdit {
   readonly draftIndex: number;
   readonly summary: string;
   readonly issueType: string;
-  readonly storyPoints: string;
-  readonly sprintId: number | null;
   readonly parentKey: string;
 }
 
@@ -158,8 +156,6 @@ export function initialJiraProposalEdits(proposal: JiraProposal): JiraProposalEd
           draftIndex,
           summary: draft.summary,
           issueType: draft.issueType,
-          storyPoints: draft.storyPoints === null ? "" : String(draft.storyPoints),
-          sprintId: draft.sprintId,
           parentKey: draft.parentKey ?? "",
         })),
       };
@@ -207,7 +203,7 @@ export function jiraProposalNeedsToken(input: {
   return personalCredentialForSite(input.capabilities, input.site) === null;
 }
 
-export type JiraDraftField = "summary" | "issueType" | "storyPoints" | "parentKey";
+export type JiraDraftField = "summary" | "issueType" | "parentKey";
 
 /** Why each field of a draft cannot be approved as typed; empty when it can. */
 export function jiraDraftEditErrors(edit: JiraDraftEdit): Partial<Record<JiraDraftField, string>> {
@@ -218,17 +214,8 @@ export function jiraDraftEditErrors(edit: JiraDraftEdit): Partial<Record<JiraDra
   const issueType = edit.issueType.trim();
   if (issueType.length === 0) errors.issueType = "Pick an issue type";
   else if (issueType.length > ISSUE_TYPE_MAX) errors.issueType = "Too long";
-  if (parseStoryPoints(edit.storyPoints) === undefined) errors.storyPoints = "Use a number from 0";
   if (parseParentKey(edit.parentKey) === undefined) errors.parentKey = "Use a key like ABC-12";
   return errors;
-}
-
-/** Null for blank, undefined when invalid. */
-function parseStoryPoints(text: string): number | null | undefined {
-  const trimmed = text.trim();
-  if (trimmed.length === 0) return null;
-  const value = Number(trimmed);
-  return Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
 /** Null for blank, undefined when it is not an issue key. */
@@ -265,8 +252,6 @@ function applyDraftEdit(draft: JiraIssueDraft, edit: JiraDraftEdit): JiraIssueDr
     ...draft,
     summary: edit.summary.trim(),
     issueType: edit.issueType.trim(),
-    storyPoints: parseStoryPoints(edit.storyPoints) ?? null,
-    sprintId: edit.sprintId,
     parentKey: parseParentKey(edit.parentKey) ?? null,
   };
 }
@@ -358,35 +343,6 @@ export function jiraIssueTypeOptions(
     options.unshift({ value: trimmed, label: trimmed });
   }
   return options;
-}
-
-export const NO_SPRINT_OPTION = "none";
-
-/**
- * "No sprint", then the project's sprints, keeping an unknown current sprint pickable by id.
- * Values are strings, since a select treats null as nothing chosen.
- */
-export function jiraSprintOptions(
-  meta: JiraCreateMeta | null,
-  current: number | null,
-): ReadonlyArray<JiraSelectOption<string>> {
-  const sprints = (meta?.sprints ?? []).map((sprint) => ({
-    value: String(sprint.id),
-    label: sprint.name,
-  }));
-  if (current !== null && !sprints.some((option) => option.value === String(current))) {
-    sprints.unshift({ value: String(current), label: `Sprint ${current}` });
-  }
-  return [{ value: NO_SPRINT_OPTION, label: "No sprint" }, ...sprints];
-}
-
-export function jiraSprintOptionValue(sprintId: number | null): string {
-  return sprintId === null ? NO_SPRINT_OPTION : String(sprintId);
-}
-
-export function jiraSprintIdFromOption(value: string): number | null {
-  const id = Number(value);
-  return value !== NO_SPRINT_OPTION && Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
 /** Failures whose message is written for the user. */
