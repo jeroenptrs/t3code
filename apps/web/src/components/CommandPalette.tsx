@@ -2092,21 +2092,11 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:jira-issues",
-      searchTerms: ["issues", "jira", "tickets", "backlog", "sprint", "filter", "jql"],
+      searchTerms: ["issues", "jira", "tickets", "backlog", "filter", "jql"],
       title: "Open Jira issues",
       icon: <JiraIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/jira" });
-      },
-    });
-    actionItems.push({
-      kind: "action",
-      value: "action:jira-sprint-planning",
-      searchTerms: ["sprint", "planning", "plan", "jira", "backlog", "velocity", "story points"],
-      title: "Plan a Jira sprint",
-      icon: <JiraIcon className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        await navigate({ to: "/sprint-planning" });
       },
     });
   }
