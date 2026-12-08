@@ -541,7 +541,10 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       assert.isTrue(whileOff.some((tool) => tool.name === "t3_thread_organize"));
       assert.deepEqual(
         whileOff
-          .filter((tool) =>
+          .filter(
+            (tool) =>
+              // Fork: the trigger tool's "group" is a GitLab group, not a thread group.
+              tool.name !== "t3_trigger_save" &&
             /group/i.test(JSON.stringify([tool.name, tool.description, tool.inputSchema])),
           )
           .map((tool) => tool.name),
