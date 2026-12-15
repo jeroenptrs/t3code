@@ -5,6 +5,8 @@ import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
   EventId,
+  type HomeSettings,
+  isHomeLaunchedThreadId,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
@@ -22,6 +24,7 @@ import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 
 import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
+import { homeCallerLayer } from "../../../home/HomeTestkit.ts";
 import { OrchestratorRuntimeModeAboveCeilingError } from "../../../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
@@ -62,6 +65,14 @@ const clientLaunchHarness = (input: {
   readonly isScratchProject?: (projectId: ProjectId) => boolean;
   readonly onDeleteProject?: (projectId: ProjectId) => void;
   readonly importThread?: ThreadImportService.ThreadImportService["Service"]["importThread"];
+  /** More projects beside the target, such as Home's own folder. */
+  readonly extraProjects?: ReadonlyArray<{
+    readonly id: ProjectId;
+    readonly workspaceRoot: string;
+  }>;
+  readonly isInHomeFolder?: (path: string) => boolean;
+  /** Home and fleet services in place of the not-Home ones. */
+  readonly home?: ReturnType<typeof homeCallerLayer>;
 }) => {
   const projectId = ProjectId.make("project:client-target");
   const modelSelection = {
@@ -124,6 +135,29 @@ const clientLaunchHarness = (input: {
           updatedAt: "2026-01-01T00:00:00.000Z",
         },
       });
+      yield* Effect.forEach(input.extraProjects ?? [], (extra, index) =>
+        projectStore.apply({
+          sequence: index + 2,
+          eventId: EventId.make(`seed:project:${extra.id}`),
+          aggregateKind: "project",
+          aggregateId: extra.id,
+          occurredAt: "2026-01-01T00:00:00.000Z",
+          commandId: null,
+          causationEventId: null,
+          correlationId: null,
+          metadata: {},
+          type: "project.created",
+          payload: {
+            projectId: extra.id,
+            title: extra.id,
+            workspaceRoot: extra.workspaceRoot,
+            defaultModelSelection: null,
+            scripts: [],
+            createdAt: "2026-01-01T00:00:00.000Z",
+            updatedAt: "2026-01-01T00:00:00.000Z",
+          },
+        }),
+      );
     }),
   );
   const layerSupport = layerSeed.pipe(Layer.provideMerge(layerBase));
@@ -221,6 +255,9 @@ const clientLaunchHarness = (input: {
         ...real,
         namedProjectsRoot: "/projects",
         isScratchProject: (id) => Effect.succeed(input.isScratchProject?.(id) ?? false),
+        ...(input.isInHomeFolder === undefined
+          ? {}
+          : { isInHomeFolder: (path) => Effect.succeed(input.isInHomeFolder!(path)) }),
       }),
     ),
   ).pipe(Layer.provide(layerSupport));
@@ -274,6 +311,7 @@ const clientLaunchHarness = (input: {
       ]),
     }),
     DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer)),
+    input.home ?? Layer.empty,
   );
 
   return Effect.gen(function* () {
@@ -1079,6 +1117,69 @@ it.effect("a project read reports the automatic pull that Settings applies", () 
       const result = yield* call("t3_project_read", { projectId });
 
       expect(result.at(-1)?.result).toMatchObject({ id: projectId, autoPull: true });
+    }),
+  ),
+);
+
+it.effect("makes Home name a project and watches the thread before launching it", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const homeThreadId = ThreadId.make("home:current");
+      const homeProjectId = ProjectId.make("project:home");
+      const caller: OrchestrationV2ThreadShell = {
+        ...liveThreadShell(homeThreadId, {
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          activeRunId: RunId.make("run:home"),
+        }),
+        projectId: homeProjectId,
+      };
+      const steps: Array<string> = [];
+      const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+      let home: HomeSettings = { threadId: homeThreadId, watchAll: false, watches: [] };
+      const { projectId, call } = yield* clientLaunchHarness({
+        runtimeModeCeiling: "full-access",
+        launched,
+        callerThread: caller,
+        extraProjects: [{ id: homeProjectId, workspaceRoot: "/data/home" }],
+        isInHomeFolder: (path) => path.startsWith("/data/home"),
+        home: homeCallerLayer({
+          homeThreadId,
+          updateWatches: (_homeThreadId, update) => {
+            home = update(home);
+            steps.push(`watch ${home.watches.map((watch) => watch.threadId).join()}`);
+            return Effect.succeed(home);
+          },
+          execute: ({ request }) => {
+            if (request.op !== "threads.launch") return Effect.die("Unexpected operation.");
+            steps.push(`launch ${request.input.threadId}`);
+            return Effect.succeed({
+              threadId: request.input.threadId,
+              projectId: request.input.projectId,
+              modelSelection: caller.modelSelection,
+              runId: null,
+              status: null,
+            });
+          },
+        }),
+      });
+
+      const unnamed = yield* call("t3_thread_launch", { title: "Audit", message: "Review" });
+      expect(unnamed.at(-1)?.result).toMatchObject({ code: "invalid_request" });
+      const own = yield* call("t3_thread_launch", { title: "Audit", projectId: homeProjectId });
+      expect(own.at(-1)?.result).toMatchObject({ code: "invalid_request" });
+      expect(steps).toEqual([]);
+
+      // The watch is saved before the launch, under the id the launch then uses.
+      const result = yield* call("t3_thread_launch", { title: "Audit", projectId });
+      const { threadId } = result.at(-1)!.result as { threadId: string };
+      expect(isHomeLaunchedThreadId(threadId)).toBe(true);
+      expect(steps).toEqual([`watch ${threadId}`, `launch ${threadId}`]);
+      expect(launched).toEqual([]);
+
+      // Home archives and settles; it never deletes.
+      const deleted = yield* call("t3_project_delete", { projectId, force: true });
+      expect(deleted.at(-1)?.result).toMatchObject({ code: "capability_denied" });
     }),
   ),
 );
