@@ -6,9 +6,9 @@ import {
   type WorkItemSource,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 /** The work item filters, as the factory page's URL search params keep them. */
 export interface WorkItemSearch {
@@ -55,7 +55,10 @@ export function workItemStageBadgeVariant(
   }
 }
 
-export function workItemSourceLabel(source: WorkItemSource, resolve: MessageResolver = m): string {
+export function workItemSourceLabel(
+  source: WorkItemSource,
+  resolve: MessageResolver = mSource,
+): string {
   if (source.kind === "trigger") return source.title;
   return source.kind === "manual"
     ? resolve(msg({ context: "work started by hand" })`Manual`)
