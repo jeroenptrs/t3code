@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import {
   EventId,
+  AuthUserId,
   IssueTrackerAccountId,
   IssueTrackerKind,
   type IssueTrackerProjectBinding,
@@ -26,6 +27,7 @@ import { IssueTrackerAccount } from "@t3tools/source-control-core/server/IssueTr
 import * as ServerConfig from "../config.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as RuntimeLayer from "../orchestration-v2/runtimeLayer.ts";
+import { JiraActingUser } from "../jira/JiraActingUser.ts";
 import * as IssueTrackerBindings from "../persistence/IssueTrackerBindings.ts";
 import IssueTrackerBindingsMigration from "../persistence/Migrations/097_IssueTrackerBindings.ts";
 import IssueTrackerAdditionalScopesMigration from "../persistence/Migrations/103_IssueTrackerAdditionalScopes.ts";
@@ -476,6 +478,41 @@ describe("IssueService", () => {
       yield* service.detail({ ...ref, refresh: true });
       yield* service.detail(ref);
       expect(reads).toBe(4);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("never serves one signed-in user's Jira read to another or to an agent", () =>
+    Effect.gen(function* () {
+      const JIRA = IssueTrackerKind.make("jira");
+      let reads = 0;
+      const jira = fakeStandaloneTracker({
+        getIssue: (input) =>
+          Effect.map(JiraActingUser, (userId) => {
+            reads++;
+            return { ...issue(input.key), viewer: userId };
+          }),
+      });
+      const tracker: StandaloneIssueTrackerApi = {
+        ...jira,
+        kind: JIRA,
+        standalone: { ...jira.standalone, tracker: JIRA, host: "acme" },
+      };
+      const service = yield* makeService({
+        projects: [project({ id: "web" })],
+        trackers: [tracker],
+        bindings: { web: { tracker: JIRA, scope: "ABC" } },
+      });
+      const ref = { projectId: "web" as ProjectId, tracker: JIRA, scope: "ABC", key: "ABC-1" };
+      const as = (userId: string | null) =>
+        Effect.provideService(JiraActingUser, userId === null ? null : AuthUserId.make(userId));
+      const viewers = yield* Effect.forEach(["ada", "grace", null, "ada", null], (userId) =>
+        service.detail(ref).pipe(
+          as(userId),
+          Effect.map((detail) => detail.viewer),
+        ),
+      );
+      expect(viewers).toEqual(["ada", "grace", null, "ada", null]);
+      expect(reads).toBe(3);
     }).pipe(Effect.scoped),
   );
 
