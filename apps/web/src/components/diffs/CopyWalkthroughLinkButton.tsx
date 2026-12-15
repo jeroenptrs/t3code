@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { CheckIcon, LinkIcon } from "lucide-react";
 import { useRef } from "react";
 
@@ -19,11 +19,12 @@ import { walkthroughShareUrl } from "./openWalkthrough.logic";
 /** Copies a link that opens this walkthrough, expanded if it is now. */
 export function CopyWalkthroughLinkButton() {
   const gt = useGT();
+  const m = useMessages();
   const router = useRouter();
   const threadRef = useThreadRouteRef();
   const ref = useRef<HTMLButtonElement>(null);
   const { copyToClipboard, isCopied } = useCopyToClipboard<void>({
-    onError: (error) => showAnchoredCopyErrorToast(ref, error),
+    onError: (error) => showAnchoredCopyErrorToast(ref, error, m),
     timeout: ANCHORED_COPY_TOAST_TIMEOUT_MS,
   });
   const copy = () => {

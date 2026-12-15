@@ -5,11 +5,11 @@ import * as Schema from "effect/Schema";
 
 import type { FactoryEnvironment } from "../../state/factories";
 import { triggerSummary } from "../settings/scheduledTasksSettings.logic";
-import { m } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
-import { msg } from "gt-react";
+import { msg, mSource } from "gt-react";
 
 const isFactoryName = Schema.is(FactoryName);
 
@@ -56,6 +56,7 @@ export function factoryNameError(
   name: string,
   existing: ReadonlyArray<Pick<FactorySummary, "projectId" | "name">>,
   projectId: string | null,
+  m: MessageResolver = mSource,
 ): string | null {
   const trimmed = name.trim();
   if (trimmed === "") return m(msg("Enter a name."));
