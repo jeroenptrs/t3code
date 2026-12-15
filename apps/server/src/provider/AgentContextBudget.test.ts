@@ -104,6 +104,7 @@ import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import * as ProviderRegistry from "./ProviderRegistry.ts";
 import budget from "./agentContextBudget.json" with { type: "json" };
+import { layerForkMcpToolkitStubs } from "../../testkit/ForkMcpToolkitStubs.ts";
 
 const layerOfflineHttpClient = Layer.succeed(
   HttpClient.HttpClient,
@@ -304,6 +305,7 @@ const layerPeersAndHandoff = Layer.mergeAll(
 const layerAdvertisedTools = McpHttpServer.layerTools.pipe(
   Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
   Layer.provide(layerPeersAndHandoff),
+  Layer.provide(layerForkMcpToolkitStubs),
 );
 
 const utf8Bytes = (text: string) => Buffer.byteLength(text, "utf8");

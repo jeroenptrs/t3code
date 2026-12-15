@@ -218,6 +218,8 @@ const makeService = (input: {
       generateBranchName: () => Effect.die("unused"),
       generateThreadTitle: () => Effect.die("unused"),
       generateReviewGuide: input.generate,
+      generateDiffWalkthrough: () => Effect.die("unused"),
+      investigationRefusal: () => Effect.succeed(null),
     });
     const baseLayer = PullRequestReviewGuideService.layer.pipe(
       Layer.provide(

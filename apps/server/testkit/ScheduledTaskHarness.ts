@@ -333,6 +333,8 @@ function makeScheduledTaskDepsLayer(options: ScheduledTaskDepsOptions = {}) {
           generateReviewGuide: () => Effect.die("unused"),
           generateThreadTitle: () => Effect.succeed({ title: "Scheduled task" }),
           generateBranchName: () => Effect.succeed({ branch: "scheduled-branch" }),
+          generateDiffWalkthrough: () => Effect.die("unused"),
+          investigationRefusal: () => Effect.succeed(null),
         }),
         IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)),
       ).pipe(
