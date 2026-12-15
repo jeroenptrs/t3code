@@ -129,7 +129,6 @@ import { formatEnvironmentQueryError, useEnvironmentQuery } from "../../state/qu
 import {
   providersIgnoringCheckedAtAtom,
   serverEnvironment,
-  EMPTY_SERVER_PROVIDERS,
 } from "../../state/server";
 import { threadFamilies } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -251,12 +250,17 @@ const WORKSPACE_MODE_LABELS: Record<WorkspaceMode, string> = {
   existing_worktree: msg("Use a specific checkout"),
 };
 
-const SCOPE_SUMMARY_TEMPLATES: Record<string, string> = {
-  "Not connected:": msg("Not connected: {environments}"),
-  "Loading triggers on": msg("Loading triggers on {environments}"),
-  "Could not load scheduled tasks:": msg("Could not load scheduled tasks: {environments}"),
-  "No tasks on": msg("No tasks on {environments}"),
-};
+const SCOPE_SUMMARY_TEMPLATES: Record<string, (values: { environments: string }) => string | Msg> =
+  {
+    "Not connected:": ({ environments }: { environments: string }) =>
+      msg`Not connected: ${{ environments }}`,
+    "Loading triggers on": ({ environments }: { environments: string }) =>
+      msg`Loading triggers on ${{ environments }}`,
+    "Could not load scheduled tasks:": ({ environments }: { environments: string }) =>
+      msg`Could not load scheduled tasks: ${{ environments }}`,
+    "No tasks on": ({ environments }: { environments: string }) =>
+      msg`No tasks on ${{ environments }}`,
+  };
 
 const TRIGGER_SOURCES = Object.keys(TRIGGER_SOURCE_LABELS) as ReadonlyArray<
   keyof typeof TRIGGER_SOURCE_LABELS
@@ -293,6 +297,7 @@ const EMPTY_DRAFT: DraftState = {
   threadId: "",
   savedThreadId: "",
   threadMode: "new_thread",
+  sendMode: "queue",
   factoryId: "",
   workspaceMode: "worktree",
   baseRef: "",
@@ -674,9 +679,9 @@ function ScheduledTaskEnvironmentList({
         ) : null}
         {Object.entries(summaries).map(([label, entries]) => {
           if (entries.length === 0) return null;
-          const summary = messages(SCOPE_SUMMARY_TEMPLATES[label] ?? label, {
-            environments: entries.join(", "),
-          });
+          const summary = messages(
+            SCOPE_SUMMARY_TEMPLATES[label]?.({ environments: entries.join(", ") }) ?? label,
+          );
           return (
             <SharedTooltipTrigger
               key={label}

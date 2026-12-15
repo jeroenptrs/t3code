@@ -1,8 +1,9 @@
+import { workItemFailureMessage } from "@t3tools/client-runtime/factories";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type { FactoryId } from "@t3tools/contracts/factories";
+import type { EnvironmentId, FactoryId } from "@t3tools/contracts/baseSchemas";
 import * as Atom from "effect/reactivity/Atom";
 import { useAtomValue } from "@effect/atom-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { useId, useState } from "react";
 
 import { appAtomRegistry } from "../../rpc/atomRegistry";
@@ -22,14 +23,11 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
-import { m } from "../../i18n/messages";
 
 /**
  * Which factory asked for the dialog, set by the factory page or the command palette and rendered
  * by the factory page, so the dialog outlives a palette that closes the moment its command runs.
  */
-import { msg, T, useGT } from "gt-react";
-
 const newWorkItemDialogAtom = Atom.make<{
   readonly environmentId: EnvironmentId;
   readonly factoryId: FactoryId;
@@ -69,6 +67,7 @@ function NewWorkItemDialog(props: {
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const id = useId();
   const create = useAtomCommand(factoriesEnvironment.createWorkItem, {
     label: "create a work item",
