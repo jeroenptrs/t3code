@@ -268,6 +268,7 @@ const EMPTY_DRAFT: DraftState = {
   threadId: "",
   savedThreadId: "",
   threadMode: "new_thread",
+  sendMode: "queue",
   factoryId: "",
   workspaceMode: "worktree",
   baseRef: "",

@@ -7,9 +7,9 @@ import {
   type Trigger,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
-import { m } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import type { FactoryEnvironment } from "../../state/factories";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { triggerSummary } from "../settings/scheduledTasksSettings.logic";
@@ -59,6 +59,7 @@ export function factoryNameError(
   name: string,
   existing: ReadonlyArray<Pick<FactorySummary, "projectId" | "name">>,
   projectId: string | null,
+  m: MessageResolver = mSource,
 ): string | null {
   const trimmed = name.trim();
   if (trimmed === "") return m(msg("Enter a name."));

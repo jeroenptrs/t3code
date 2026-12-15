@@ -3,10 +3,9 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import type { EnvironmentId, FactoryId } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { useId, useState } from "react";
 
-import { m } from "../../i18n/messages";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { factoriesEnvironment } from "../../state/factories";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -68,6 +67,7 @@ function NewWorkItemDialog(props: {
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const id = useId();
   const create = useAtomCommand(factoriesEnvironment.createWorkItem, {
     label: "create a work item",
