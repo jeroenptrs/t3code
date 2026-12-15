@@ -140,9 +140,9 @@ import {
   formatTriggerSummary,
   TRIGGER_SOURCE_LABELS,
 } from "./scheduledTaskPresentation";
-import { ScheduledTaskTemplates } from "./ScheduledTaskTemplates";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { connectedFactoryListsAtom } from "../../state/factories";
+import { ScheduledTaskTemplates as TriggerTemplates } from "./ScheduledTaskTemplates";
 
 type ScheduledTaskRoutes = {
   SettingsScheduledTaskNew: undefined;
@@ -833,7 +833,7 @@ export function SettingsScheduledTasksRouteScreen() {
               : gt`No environments match these filters. Change the filter above.`}
           </Text>
         )}
-        <ScheduledTaskTemplates
+        <TriggerTemplates
           targets={visibleEnvironments.map((environment) => ({
             environment,
             projectIds: projectIdsFor(environment.environmentId),
@@ -1484,7 +1484,7 @@ function TaskForm({
                   },
                   ...DAYS.map((day) => ({
                     id: String(day.index),
-                    title: weekdayLabel(day.index, locale),
+                    title: weekdayShortLabel(day.index, locale),
                     attributes: { keepsMenuPresented: true },
                     state: draft.schedule.weekdays.includes(day.index)
                       ? ("on" as const)
