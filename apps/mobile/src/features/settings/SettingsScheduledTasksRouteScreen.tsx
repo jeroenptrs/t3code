@@ -1241,7 +1241,7 @@ function TaskForm({
         withEventTypeDrafts(
           draft.schedule.mode,
           draft.schedule.eventTypes,
-        draft.schedule.triggerFilters,
+          draft.schedule.triggerFilters,
         ),
         draft.schedule.mode,
       );
@@ -1505,7 +1505,7 @@ function TaskForm({
                   },
                   ...DAYS.map((day) => ({
                     id: String(day.index),
-                    title: weekdayLabel(day.index, locale),
+                    title: weekdayShortLabel(day.index, locale),
                     attributes: { keepsMenuPresented: true },
                     state: draft.schedule.weekdays.includes(day.index)
                       ? ("on" as const)
@@ -2013,7 +2013,7 @@ function TaskForm({
                 }))}
                 onSelect={(id) => {
                   const factory = projectFactories.find((entry) => entry.id === id);
-                if (factory) setDraft((current) => ({ ...current, factoryId: factory.id }));
+                  if (factory) setDraft((current) => ({ ...current, factoryId: factory.id }));
                 }}
               />
             ) : draft.threadMode !== "new_thread" ? (
@@ -2313,9 +2313,9 @@ function EnvironmentTasks({
         ? await runNow({ environmentId, input: { id: task.id } })
         : action === "fire"
           ? await fireCurrent({ environmentId, input: { id: task.id } })
-        : action === "toggle"
-          ? await setEnabled({ environmentId, input: { id: task.id, enabled: !task.enabled } })
-          : await remove({ environmentId, input: { id: task.id } });
+          : action === "toggle"
+            ? await setEnabled({ environmentId, input: { id: task.id, enabled: !task.enabled } })
+            : await remove({ environmentId, input: { id: task.id } });
     failure(
       action === "run"
         ? gt`Could not run task`
@@ -2416,8 +2416,8 @@ function EnvironmentTasks({
                       },
                     ]
                   : task.schedule.type === "webhook" || isTriggerFilterMode(task.schedule.type)
-                  ? []
-                  : [{ id: "run", title: gt`Run now`, attributes: { disabled: !canOperate } }]),
+                    ? []
+                    : [{ id: "run", title: gt`Run now`, attributes: { disabled: !canOperate } }]),
                 {
                   id: "delete",
                   title: gt`Delete`,

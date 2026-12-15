@@ -16,6 +16,7 @@ import {
   ScheduledTaskId,
   type ScheduledTask,
   type ScheduledTaskSchedule,
+  type ScheduledTaskSendMode,
   type ScheduledTaskThreadMode,
   type ScheduledTaskUpsertInput,
   type ScheduledTaskUpsertSchedule,
@@ -328,6 +329,7 @@ export interface DraftState extends WebhookDedupeDraft {
   /** The thread the form opened with, so a save can tell a cleared destination from an unbound one. */
   readonly savedThreadId: string;
   readonly threadMode: ScheduledTaskThreadMode;
+  readonly sendMode: ScheduledTaskSendMode;
   /** A factory the trigger creates work items in; empty for a thread target. */
   readonly factoryId: string;
   readonly workspaceMode: WorkspaceMode;
@@ -736,6 +738,7 @@ export function taskToDraft(task: ScheduledTask): DraftState {
     threadId: task.threadId ?? "",
     savedThreadId: task.threadId ?? "",
     threadMode: scheduledTaskThreadMode(task),
+    sendMode: task.sendMode,
     factoryId: task.target?.factoryId ?? "",
     ...workspaceDraft(task.workspaceStrategy),
     modelSelection: task.modelSelection,

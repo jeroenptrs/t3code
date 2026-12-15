@@ -1,7 +1,7 @@
 import type { EnvironmentId, FactorySummary, ProjectId } from "@t3tools/contracts";
-import { msg, plural, part } from "gt-react-native";
+import { mSource, msg, plural, part } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export interface EnvironmentFactoryList {
   readonly environmentId: EnvironmentId;
@@ -49,7 +49,7 @@ export function factoryAttentionTotal(lists: ReadonlyArray<EnvironmentFactoryLis
 /** What waits on a person, or null when nothing does. */
 export function describeFactoryAttention(
   attention: FactorySummary["attention"],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (attention.total === 0) return null;
   return resolve(
