@@ -14,6 +14,11 @@ import {
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Run,
   type OrchestrationV2AppThread,
+  type DiffWalkthrough,
+  DiffWalkthroughError,
+  type DiffWalkthroughTarget,
+  type DiffWalkthroughTargetIdentity,
+  type PullRequestDetail,
   type PullRequestRef,
   type PullRequestStack,
   type PullRequestSummary,
@@ -32,13 +37,17 @@ import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import { TestClock } from "effect/testing";
 
+import * as DiffWalkthroughRunService from "../diffWalkthrough/DiffWalkthroughRunService.ts";
+import * as DiffWalkthroughService from "../diffWalkthrough/DiffWalkthroughService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as ServerActivation from "../serverActivation.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
+import * as PullRequestAutoWalkthrough from "./PullRequestAutoWalkthrough.ts";
 import * as PullRequestSyncReactor from "./PullRequestSyncReactor.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import {
@@ -66,6 +75,7 @@ type ChecksReopenCommand = Extract<
   OrchestrationV2InternalCommand,
   { readonly type: "thread.pull-request-watch.checks-reopen" }
 >;
+type MessageCommand = Extract<OrchestrationCommand, { readonly type: "message.dispatch" }>;
 
 const testCrypto = SecureRandom.make((size) => new Uint8Array(size).fill(1));
 
@@ -127,6 +137,75 @@ function makeSummary(
   };
 }
 
+function makeDetail(
+  input: PullRequestRef,
+  overrides: Partial<PullRequestDetail> = {},
+): PullRequestDetail {
+  return {
+    provider: SourceControlProviderKind.make("github"),
+    capabilities: {
+      diff: true,
+      comment: true,
+      actions: [],
+      mergeMethods: [],
+      search: false,
+      review: { inlineComment: false, reply: false, resolve: false, verdicts: [] },
+      reviewers: { request: false, listCandidates: false },
+    },
+    viewerPermissions: {
+      actions: [],
+      comment: true,
+      resolve: true,
+      verdicts: [],
+      requestReviewers: false,
+    },
+    projectId: input.projectId,
+    projectTitle: "Project",
+    workspaceRoot: "/workspace/project",
+    repository: input.repository,
+    number: input.number,
+    title: "Pull request",
+    body: "",
+    url: `https://github.com/${input.repository}/pull/${input.number}`,
+    author: null,
+    state: "open",
+    isDraft: false,
+    mergeability: "mergeable",
+    additions: 1,
+    deletions: 0,
+    changedFiles: 1,
+    headBranch: "feature",
+    headSha: "head-a",
+    baseBranch: "main",
+    createdAt: "2026-08-01T00:00:00.000Z",
+    updatedAt: "2026-08-27T00:00:00.000Z",
+    mergedAt: null,
+    closedAt: null,
+    reviewers: [],
+    labels: [],
+    checks: [],
+    mergeCapabilities: { merge: true, squash: true, rebase: true },
+    ...overrides,
+  };
+}
+
+function makeWalkthrough(projectId: ProjectId, number: number, headSha: string): DiffWalkthrough {
+  return {
+    target: {
+      kind: "pull-request",
+      projectId,
+      host: "github.com",
+      repository: "owner/repository",
+      number,
+      headSha,
+    },
+    groups: [],
+    notes: [],
+    generatedAt: NOW,
+    author: {},
+  };
+}
+
 interface HarnessOptions {
   readonly invalidate?: PullRequestService.PullRequestService["Service"]["invalidate"];
   readonly batchesReads?: (input: PullRequestRef) => boolean;
@@ -138,6 +217,14 @@ interface HarnessOptions {
     input: PullRequestRef,
   ) => Effect.Effect<PullRequestStack | null, PullRequestOperationError>;
   readonly onSync?: (command: SyncCommand) => Effect.Effect<unknown>;
+  /** Turns `pullRequestAutoWalkthrough` on for the project. */
+  readonly autoWalkthrough?: boolean;
+  readonly detail?: (
+    input: PullRequestRef,
+  ) => Effect.Effect<PullRequestDetail, PullRequestOperationError>;
+  readonly storedWalkthrough?: (target: DiffWalkthroughTargetIdentity) => DiffWalkthrough | null;
+  /** Why a background run would be refused, as when no model here can investigate. */
+  readonly runRefusal?: string;
 }
 
 const seedThreads = Effect.fn("seedPullRequestSyncThreads")(function* (
@@ -181,6 +268,9 @@ const makeHarness = Effect.fn("makePullRequestSyncHarness")(function* (options: 
   const reopenCommands = yield* Queue.unbounded<ChecksReopenCommand>();
   const summaryCalls = yield* Ref.make<ReadonlyArray<PullRequestRef>>([]);
   const stackCalls = yield* Ref.make<ReadonlyArray<PullRequestRef>>([]);
+  const detailCalls = yield* Ref.make<ReadonlyArray<PullRequestRef>>([]);
+  const messages = yield* Queue.unbounded<MessageCommand>();
+  const runs = yield* Queue.unbounded<DiffWalkthroughTarget>();
   const domainEvents = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
   const stateChanges = yield* Queue.unbounded<ThreadPullRequestKey>();
 
@@ -247,6 +337,11 @@ const makeHarness = Effect.fn("makePullRequestSyncHarness")(function* (options: 
               Effect.andThen(orchestrator.dispatch(command)),
             );
           }
+          if (command.type === "message.dispatch") {
+            return Queue.offer(messages, command).pipe(
+              Effect.andThen(orchestrator.dispatch(command)),
+            );
+          }
           return Effect.die(new Error(`Unexpected command: ${command.type}`));
         },
         streamReactorEvents: () => Stream.fromQueue(domainEvents),
@@ -263,16 +358,47 @@ const makeHarness = Effect.fn("makePullRequestSyncHarness")(function* (options: 
       batchesReads: (input) => Effect.succeed(options.batchesReads?.(input) ?? true),
       summary,
       stack,
+      detail: (input) =>
+        Ref.update(detailCalls, (calls) => [...calls, input]).pipe(
+          Effect.andThen(options.detail?.(input) ?? Effect.succeed(makeDetail(input))),
+        ),
       invalidate: options.invalidate ?? (() => Effect.void),
       subscribeStateChanges: Effect.succeed(Stream.fromQueue(stateChanges)),
     }),
     gitManagerTestLayer(),
     Layer.succeed(ServerActivation.ServerActivation, Deferred.await(activation)),
     Layer.succeed(SecureRandom.SecureRandom, testCrypto),
+    ServerSettings.layerTest(
+      options.autoWalkthrough
+        ? { projectSettingsOverrides: { [PROJECT_ID]: { pullRequestAutoWalkthrough: true } } }
+        : {},
+    ),
+    Layer.succeed(DiffWalkthroughService.DiffWalkthroughService, {
+      get: (target) => Effect.succeed(options.storedWalkthrough?.(target) ?? null),
+      put: () => Effect.die(new Error("Unexpected call to DiffWalkthroughService.put")),
+      keyOf: () => Effect.die(new Error("Unexpected call to DiffWalkthroughService.keyOf")),
+      subscribe: () => Stream.die(new Error("Unexpected call to DiffWalkthroughService.subscribe")),
+    }),
+    Layer.succeed(DiffWalkthroughRunService.DiffWalkthroughRunService, {
+      generate: (target) =>
+        Queue.offer(runs, target).pipe(
+          Effect.andThen(
+            options.runRefusal === undefined
+              ? Effect.succeed({
+                  run: { _tag: "Running" as const, target, startedAt: NOW },
+                  started: true,
+                })
+              : Effect.fail(new DiffWalkthroughError({ message: options.runRefusal })),
+          ),
+        ),
+      subscribe: () =>
+        Stream.die(new Error("Unexpected call to DiffWalkthroughRunService.subscribe")),
+    }),
   );
 
   const seededReactor = Layer.effectDiscard(seedThreads(options.threads)).pipe(
     Layer.provideMerge(PullRequestSyncReactor.layer),
+    Layer.provideMerge(PullRequestAutoWalkthrough.layer),
     Layer.provideMerge(layerDependencies),
   );
 
@@ -285,6 +411,9 @@ const makeHarness = Effect.fn("makePullRequestSyncHarness")(function* (options: 
     reopenCommands,
     summaryCalls,
     stackCalls,
+    detailCalls,
+    messages,
+    runs,
     domainEvents,
     stateChanges,
     layer: seededReactor,
@@ -1133,6 +1262,191 @@ describe("PullRequestSyncReactor", () => {
           [124, 124],
         );
         assert.strictEqual(links[0]!.commandId, links[1]!.commandId);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+});
+
+const pullRequestTarget = (headSha: string): DiffWalkthroughTarget => ({
+  kind: "pull-request",
+  projectId: PROJECT_ID,
+  host: "github.com",
+  repository: "owner/repository",
+  number: 7,
+  headSha,
+});
+
+describe("PullRequestSyncReactor automatic walkthroughs", () => {
+  const waitOutQuietWindow = Effect.gen(function* () {
+    const autoWalkthrough = yield* PullRequestAutoWalkthrough.PullRequestAutoWalkthrough;
+    yield* TestClock.adjust("5 minutes");
+    yield* autoWalkthrough.drain;
+  });
+
+  it.effect("asks for nothing while the project's setting is off", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(NOW));
+      const fixture = yield* makeHarness({
+        threads: [
+          makeThread("owner", { pullRequests: [makeLink(7, null, { source: "created" })] }),
+        ],
+      });
+      yield* Effect.gen(function* () {
+        yield* startAndSweep(fixture);
+        yield* waitOutQuietWindow;
+        assert.deepStrictEqual(yield* Ref.get(fixture.detailCalls), []);
+        assert.strictEqual(yield* Queue.size(fixture.runs), 0);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  it.effect("writes a new link's walkthrough in the background, not in a thread", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(NOW));
+      const fixture = yield* makeHarness({
+        autoWalkthrough: true,
+        threads: [
+          // A stack link names a sibling; the thread that opened the pull request owns it.
+          makeThread("sibling", { pullRequests: [makeLink(7, null, { source: "stack" })] }),
+          makeThread("owner", {
+            pullRequests: [makeLink(7, null, { source: "created", linkedAt: NOW })],
+          }),
+        ],
+      });
+      yield* Effect.gen(function* () {
+        yield* startAndSweep(fixture);
+        assert.strictEqual(yield* Queue.size(fixture.runs), 0);
+
+        yield* waitOutQuietWindow;
+        assert.deepStrictEqual(yield* Queue.takeAll(fixture.runs), [pullRequestTarget("head-a")]);
+        assert.strictEqual(yield* Queue.size(fixture.messages), 0);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  it.effect("asks once, for the latest head, when pushes land inside the quiet window", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(NOW));
+      const head = yield* Ref.make({ sha: "head-a", updatedAt: NOW });
+      const fixture = yield* makeHarness({
+        autoWalkthrough: true,
+        // Recently updated, so sync reads it every minute rather than on the quiet cadence.
+        threads: [
+          makeThread("owner", { pullRequests: [makeLink(7, { state: "open", updatedAt: NOW })] }),
+        ],
+        summary: (input) =>
+          Ref.get(head).pipe(
+            Effect.map((current) => makeSummary(input, { updatedAt: current.updatedAt })),
+          ),
+        detail: (input) =>
+          Ref.get(head).pipe(
+            Effect.map((current) =>
+              makeDetail(input, { headSha: current.sha, updatedAt: current.updatedAt }),
+            ),
+          ),
+      });
+      yield* Effect.gen(function* () {
+        // The first read after a start only learns the head.
+        const reactor = yield* startAndSweep(fixture);
+        yield* Ref.set(head, { sha: "head-b", updatedAt: "2026-08-28T12:00:30.000Z" });
+        yield* sweepAgain(fixture, reactor);
+        yield* Ref.set(head, { sha: "head-c", updatedAt: "2026-08-28T12:01:30.000Z" });
+        yield* sweepAgain(fixture, reactor);
+        assert.strictEqual(yield* Queue.size(fixture.runs), 0);
+
+        yield* waitOutQuietWindow;
+        assert.deepStrictEqual(yield* Queue.takeAll(fixture.runs), [pullRequestTarget("head-c")]);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  it.effect("skips a pull request that already has a walkthrough at its head", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(NOW));
+      const fixture = yield* makeHarness({
+        autoWalkthrough: true,
+        threads: [
+          makeThread("owner", { pullRequests: [makeLink(7, null, { source: "created" })] }),
+        ],
+        storedWalkthrough: (target) =>
+          target.kind === "pull-request" && target.host === "github.com" && target.number === 7
+            ? makeWalkthrough(PROJECT_ID, 7, "head-a")
+            : null,
+      });
+      yield* Effect.gen(function* () {
+        yield* startAndSweep(fixture);
+        yield* waitOutQuietWindow;
+        assert.strictEqual((yield* Ref.get(fixture.detailCalls)).length, 1);
+        assert.strictEqual(yield* Queue.size(fixture.runs), 0);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  it.effect("skips a pull request whose head branch has a walkthrough at its head", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(NOW));
+      const fixture = yield* makeHarness({
+        autoWalkthrough: true,
+        threads: [
+          makeThread("owner", { pullRequests: [makeLink(7, null, { source: "created" })] }),
+        ],
+        storedWalkthrough: (target) =>
+          target.kind === "branch-range" && target.branch === "feature"
+            ? {
+                ...makeWalkthrough(PROJECT_ID, 7, "head-a"),
+                target: {
+                  kind: "branch-range",
+                  projectId: PROJECT_ID,
+                  branch: "feature",
+                  baseSha: "base-a",
+                  headSha: "head-a",
+                },
+              }
+            : null,
+      });
+      yield* Effect.gen(function* () {
+        yield* startAndSweep(fixture);
+        yield* waitOutQuietWindow;
+        assert.strictEqual((yield* Ref.get(fixture.detailCalls)).length, 1);
+        assert.strictEqual(yield* Queue.size(fixture.runs), 0);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  it.effect("skips a closed pull request", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(NOW));
+      const fixture = yield* makeHarness({
+        autoWalkthrough: true,
+        threads: [
+          makeThread("owner", { pullRequests: [makeLink(7, null, { source: "created" })] }),
+        ],
+        summary: (input) => Effect.succeed(makeSummary(input, { state: "closed", closedAt: NOW })),
+      });
+      yield* Effect.gen(function* () {
+        yield* startAndSweep(fixture);
+        yield* waitOutQuietWindow;
+        assert.deepStrictEqual(yield* Ref.get(fixture.detailCalls), []);
+        assert.strictEqual(yield* Queue.size(fixture.runs), 0);
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  );
+
+  it.effect("skips a refused run without asking the thread instead", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(Date.parse(NOW));
+      const fixture = yield* makeHarness({
+        autoWalkthrough: true,
+        runRefusal: "Cursor cannot investigate a checkout read-only.",
+        threads: [
+          makeThread("owner", { pullRequests: [makeLink(7, null, { source: "created" })] }),
+        ],
+      });
+      yield* Effect.gen(function* () {
+        yield* startAndSweep(fixture);
+        yield* waitOutQuietWindow;
+        assert.deepStrictEqual(yield* Queue.takeAll(fixture.runs), [pullRequestTarget("head-a")]);
+        assert.strictEqual(yield* Queue.size(fixture.messages), 0);
       }).pipe(Effect.provide(fixture.layer));
     }),
   );

@@ -331,7 +331,7 @@ describe("CodexAdapter runtime policy", () => {
   it.effect("describes the Jira tools when the T3 credential grants the jira capability", () =>
     Effect.gen(function* () {
       const runtimeContext = (mcpCapabilities: ReadonlySet<string>) =>
-        CodexAdapterV2.buildCodexTurnStartParams({
+        CodexAdapter.buildCodexTurnStartParams({
           nativeThreadId: "native-jira-instructions",
           codexInput: [{ type: "text", text: "work on ABC-123" }],
           runtimePolicy: { runtimeMode: "full-access", interactionMode: "default", cwd: null },

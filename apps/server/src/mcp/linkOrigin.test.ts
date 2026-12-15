@@ -543,7 +543,7 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
             (tool) =>
               // Fork: the trigger tool's "group" is a GitLab group, not a thread group.
               tool.name !== "t3_trigger_save" &&
-            /group/i.test(JSON.stringify([tool.name, tool.description, tool.inputSchema])),
+              /group/i.test(JSON.stringify([tool.name, tool.description, tool.inputSchema])),
           )
           .map((tool) => tool.name),
         [],

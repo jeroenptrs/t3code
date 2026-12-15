@@ -28,6 +28,7 @@ const task = (schedule: ScheduledTask["schedule"]): ScheduledTask => ({
   projectId,
   threadId: null,
   workspaceStrategy: { type: "root" },
+  sendMode: "queue",
   modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-6" },
   runtimeMode: "full-access",
   interactionMode: "default",
