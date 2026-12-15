@@ -644,9 +644,8 @@ describe("issue toolkit handlers", () => {
       const writes = yield* Ref.make<ReadonlyArray<string>>([]);
       const write = (name: string) => Ref.update(writes, (made) => [...made, name]);
       const jira = { tracker: IssueTrackerKind.make("jira"), host: "acme.atlassian.net" };
-      const harness = yield* makeHarness(
-        [],
-        Layer.mock(IssueService.IssueService)({
+      const harness = yield* makeHarness({
+        issueOverrides: {
           projectScope: (projectId) => Effect.succeed({ projectId, ...jira, scope: "ABC" }),
           resolveUrl: () =>
             Effect.succeed({
@@ -660,8 +659,8 @@ describe("issue toolkit handlers", () => {
           setState: () => write("setState"),
           create: () =>
             write("create").pipe(Effect.as({ key: "ABC-13", url: "", displayKey: "ABC-13" })),
-        }),
-      );
+        },
+      });
       const refusals = yield* Effect.all([
         harness.call("comment_on_issue", { key: "ABC-12", body: "Done." }).pipe(Effect.flip),
         harness
@@ -675,10 +674,10 @@ describe("issue toolkit handlers", () => {
       ]);
       expect(refusals).toMatchObject(
         [
-          "propose_jira_comment",
-          "propose_jira_comment",
-          "propose_jira_transition",
-          "propose_jira_issues",
+          "propose_issue_comment",
+          "propose_issue_comment",
+          "propose_issue_state",
+          "propose_issues",
         ].map((tool) => ({
           _tag: "IssueOperationError",
           detail: expect.stringContaining(`Call ${tool} instead`),
