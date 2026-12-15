@@ -62,6 +62,8 @@ const SETTINGS_ROW_TARGET: Readonly<
   SettingsScheduledTaskBranch: "SettingsScheduledTasks",
   SettingsScheduledTaskThread: "SettingsScheduledTasks",
   SettingsScheduledTaskModel: "SettingsScheduledTasks",
+  SettingsScheduledTaskTemplate: "SettingsScheduledTasks",
+  SettingsFactory: "SettingsFactories",
   SettingsToolsServer: "SettingsTools",
   SettingsSourceControlHost: "SettingsEnvironmentSourceControl",
   SettingsSourceControlProvider: "SettingsEnvironmentSourceControl",
