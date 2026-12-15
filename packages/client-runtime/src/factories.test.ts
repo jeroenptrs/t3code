@@ -12,7 +12,7 @@ import {
   type FactoryRole,
   type WorkItemSummary,
 } from "@t3tools/contracts";
-import { mFallback } from "gt-i18n";
+import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -199,7 +199,7 @@ describe("gateAnswerError", () => {
     { decision: "rejected", note: "  ", expected: "Add a note to reject." },
     { decision: "rejected", note: "Out of scope", expected: null },
   ] as const)("$decision with note '$note'", ({ decision, note, expected }) => {
-    expect(gateAnswerError(decision, note, mFallback)).toBe(expected);
+    expect(gateAnswerError(decision, note, mSource)).toBe(expected);
   });
 
   it("sends the note trimmed", () => {
@@ -228,9 +228,7 @@ describe("workItemFailureMessage", () => {
     },
     { error: "socket closed", expected: "The answer could not be sent." },
   ])("shows $expected", ({ error, expected }) => {
-    expect(workItemFailureMessage(error, "The answer could not be sent.", mFallback)).toBe(
-      expected,
-    );
+    expect(workItemFailureMessage(error, "The answer could not be sent.", mSource)).toBe(expected);
   });
 });
 
