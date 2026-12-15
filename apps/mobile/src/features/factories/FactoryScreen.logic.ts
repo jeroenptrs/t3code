@@ -1,7 +1,7 @@
 import type { ModelSelection, ServerProvider } from "@t3tools/contracts";
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 /** The model a role runs, by its name where the provider lists it. */
 export function factoryModelLabel(
@@ -10,7 +10,7 @@ export function factoryModelLabel(
     readonly instanceId: ServerProvider["instanceId"];
     readonly models: ReadonlyArray<{ readonly slug: string; readonly name: string }>;
   }>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (model === null) return resolve(msg({ context: "model" })`Project default`);
   const provider = providers.find((candidate) => candidate.instanceId === model.instanceId);
