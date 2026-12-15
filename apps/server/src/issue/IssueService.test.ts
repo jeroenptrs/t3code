@@ -14,6 +14,7 @@ import {
 } from "@t3tools/contracts/issue";
 import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import { AuthUserId } from "@t3tools/contracts/authUser";
 import {
   IssueTrackerError,
   type IssueTrackerApi,
@@ -40,6 +41,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as IssueService from "./IssueService.ts";
 import * as IssueTrackerRegistry from "./IssueTrackerRegistry.ts";
+import { JiraActingUser } from "../jira/JiraActingUser.ts";
 
 const GITHUB = IssueTrackerKind.make("github");
 const LINEAR = IssueTrackerKind.make("linear");
@@ -475,6 +477,41 @@ describe("IssueService", () => {
       yield* service.detail({ ...ref, refresh: true });
       yield* service.detail(ref);
       expect(reads).toBe(4);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("never serves one signed-in user's Jira read to another or to an agent", () =>
+    Effect.gen(function* () {
+      const JIRA = IssueTrackerKind.make("jira");
+      let reads = 0;
+      const jira = fakeStandaloneTracker({
+        getIssue: (input) =>
+          Effect.map(JiraActingUser, (userId) => {
+            reads++;
+            return { ...issue(input.key), viewer: userId };
+          }),
+      });
+      const tracker: StandaloneIssueTrackerApi = {
+        ...jira,
+        kind: JIRA,
+        standalone: { ...jira.standalone, tracker: JIRA, host: "acme" },
+      };
+      const service = yield* makeService({
+        projects: [project({ id: "web" })],
+        trackers: [tracker],
+        bindings: { web: { tracker: JIRA, scope: "ABC" } },
+      });
+      const ref = { projectId: "web" as ProjectId, tracker: JIRA, scope: "ABC", key: "ABC-1" };
+      const as = (userId: string | null) =>
+        Effect.provideService(JiraActingUser, userId === null ? null : AuthUserId.make(userId));
+      const viewers = yield* Effect.forEach(["ada", "grace", null, "ada", null], (userId) =>
+        service.detail(ref).pipe(
+          as(userId),
+          Effect.map((detail) => detail.viewer),
+        ),
+      );
+      expect(viewers).toEqual(["ada", "grace", null, "ada", null]);
+      expect(reads).toBe(3);
     }).pipe(Effect.scoped),
   );
 

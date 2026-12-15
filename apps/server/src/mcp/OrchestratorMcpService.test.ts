@@ -594,8 +594,13 @@ const layerIsolatedMcpEnvironment = (options: {
 };
 
 it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
-  it.effect("retries terminal acknowledgement with a fresh command id", () =>
+  const acknowledgementTest =
+    "retries terminal acknowledgement with a fresh command id (follow-up: %s)";
+  const cases = [false, true, "never-started", "queued"] as const;
+  it.effect.each(cases)(acknowledgementTest, (followup) =>
     Effect.gen(function* () {
+      const failedBeforeStart = followup === "never-started";
+      const queued = followup === "queued";
       const parentThreadId = ThreadId.make("thread:mcp-ack-parent");
       const childThreadId = ThreadId.make("thread:mcp-ack-child");
       const childRunId = RunId.make("run:mcp-ack-child");
@@ -609,8 +614,8 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
         childThreadId,
         title: "Merge",
         model: "gpt-5.6-terra",
-        status: "completed",
-        result: "terminal result",
+        status: failedBeforeStart || queued ? "running" : "completed",
+        result: failedBeforeStart || queued ? null : "terminal result",
         completionDelivery: { state: "pending", observedByRunId: null },
       });
       const parentProjection = makeThreadProjection(parentThreadId, {
@@ -622,9 +627,14 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
           makeRun({
             id: childRunId,
             threadId: childThreadId,
+            ...(followup ? { delegatedTaskId: taskId } : {}),
             ordinal: 1,
             status: "completed",
+            output: { value: { verdict: "approve" }, submittedAt: "2026-10-03T10:09:00.000Z" },
             startedAt: DateTime.makeUnsafe("2026-10-03T10:00:00Z"),
+            ...(failedBeforeStart || queued
+              ? { ordinal: 3, status: failedBeforeStart ? "failed" : "queued", startedAt: null }
+              : {}),
             completedAt: DateTime.makeUnsafe("2026-10-03T10:10:00Z"),
           }),
           makeRun({
@@ -656,7 +666,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
           }),
         ],
       });
-      let hasNestedWork = true;
+      let hasNestedWork = !failedBeforeStart && !queued;
       let settleAfterTaskRead = false;
       const scope: McpInvocationScope = {
         environmentId: EnvironmentId.make("environment:mcp-ack"),
@@ -673,22 +683,39 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
 
       yield* Effect.gen(function* () {
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-        const pending = yield* service.taskStatus(scope, taskId);
-        assert.equal(pending.status, "running");
-        assert.equal(pending.workState, "waiting_for_children");
-        assert.isNull(pending.summary);
-        assert.isNull(pending.resultContextTransferId);
-        assert.equal(yield* Ref.get(acknowledgementAttempts), 0);
-        hasNestedWork = false;
+        if (queued) {
+          const pending = yield* service.taskStatus(scope, taskId);
+          assert.equal(pending.status, "queued");
+          assert.equal(pending.workState, "working");
+          return;
+        }
+        if (!failedBeforeStart) {
+          const pending = yield* service.taskStatus(scope, taskId);
+          assert.equal(pending.status, "running");
+          assert.equal(pending.workState, "waiting_for_children");
+          assert.isNull(pending.summary);
+          assert.isNull(pending.resultContextTransferId);
+          assert.equal(yield* Ref.get(acknowledgementAttempts), 0);
+          hasNestedWork = false;
+        }
         const error = yield* service.taskStatus(scope, taskId).pipe(Effect.flip);
         assert.equal(error.code, "orchestration_error");
 
-        // Completion lands after task selection, before the remaining parent/child reads.
-        hasNestedWork = true;
-        settleAfterTaskRead = true;
+        if (!failedBeforeStart) {
+          // Completion lands after task selection, before the remaining parent/child reads.
+          hasNestedWork = true;
+          settleAfterTaskRead = true;
+        }
         const result = yield* service.taskStatus(scope, taskId);
+        if (failedBeforeStart) {
+          assert.equal(result.status, "failed");
+          assert.equal(result.workState, "result_available");
+          return;
+        }
         assert.equal(result.status, "completed");
         assert.equal(result.summary, "terminal result");
+        // A child asked for a result as data reports it beside its prose.
+        assert.deepStrictEqual(result.output, { verdict: "approve" });
         assert.equal(result.latestTerminalRunId, childRunId);
         assert.equal(result.latestTerminalStatus, "completed");
         assert.equal(result.resultContextTransferId, resultTransferId);
@@ -715,7 +742,9 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
                         ? {
                             ...childProjection,
                             contextTransfers: [],
-                            subagents: [{ ...completedTask, status: "running" as const }],
+                            subagents: [
+                              { ...completedTask, runId: childRunId, status: "running" as const },
+                            ],
                           }
                         : childProjection;
                     }
@@ -744,7 +773,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
                   ]).pipe(
                     Effect.andThen(Ref.updateAndGet(acknowledgementAttempts, (count) => count + 1)),
                     Effect.flatMap((attempt) =>
-                      attempt === 1
+                      attempt === 1 && !hasNestedWork
                         ? Effect.fail(
                             simulatedDispatchError(command, "simulated acknowledgement failure"),
                           )

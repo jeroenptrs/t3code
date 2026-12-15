@@ -114,6 +114,7 @@ export function pullRequestServiceTestLayer(
 ): Layer.Layer<PullRequestService.PullRequestService> {
   return Layer.succeed(PullRequestService.PullRequestService, {
     list: unused("PullRequestService.list"),
+    providerProjects: unused("PullRequestService.providerProjects"),
     listStats: unused("PullRequestService.listStats"),
     filterOptions: unused("PullRequestService.filterOptions"),
     routing: unused("PullRequestService.routing"),
