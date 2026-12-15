@@ -1,7 +1,7 @@
 import type { FactorySkill, FactorySkillLevel, FactorySkillSource } from "@t3tools/contracts";
-import { msg, type Msg } from "gt-react";
+import { mSource, msg, type Msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 export const SKILL_SOURCE_LABEL: Readonly<Record<FactorySkillSource, string | Msg>> = {
   builtin: msg({ context: "a skill that ships with T3 Code" })`Built-in`,
@@ -30,7 +30,10 @@ export function skillSaveLevels(source: FactorySkillSource): ReadonlyArray<Facto
 }
 
 /** What the delete confirmation says goes, and what a role that binds the skill gets after. */
-export function skillDeleteMessage(skill: FactorySkill, resolve: MessageResolver = m): string {
+export function skillDeleteMessage(
+  skill: FactorySkill,
+  resolve: MessageResolver = mSource,
+): string {
   const what =
     skill.source === "home"
       ? resolve(
