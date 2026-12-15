@@ -12,6 +12,11 @@ import { fromRunner } from "@t3tools/provider-core/server/textGenerationOperatio
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import { assert, it } from "@effect/vitest";
 import {
+  AuthOrchestrationOperateScope,
+  AuthUserId,
+  CommandId,
+  type OrchestrationV2Command,
+  ScheduledTaskListResult,
   AuthAccessReadScope,
   AuthEnvironmentScope,
   AuthOrchestrationReadScope,
@@ -141,8 +146,81 @@ import {
   sameProvidersIgnoringCheckedAt,
   subscribeOrchestrationV2Shell,
   subscribeOrchestrationV2Thread,
+  visibleScheduledTasks,
   WS_RPC_SERVER_OPTIONS,
+  withSessionUserAttribution,
 } from "./ws.ts";
+
+it("records the session's user as a thread's creator, never the client's claim", () => {
+  const ada = AuthUserId.make("user-ada");
+  const create: OrchestrationV2Command = {
+    type: "thread.create",
+    commandId: CommandId.make("create"),
+    threadId: ThreadId.make("thread:new"),
+    projectId: ProjectId.make("project-1"),
+    title: "New thread",
+    modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+    runtimeMode: "full-access",
+    interactionMode: "default",
+    branch: null,
+    worktreePath: null,
+    createdBy: "user",
+    creationSource: "web",
+    createdByUserId: AuthUserId.make("user-spoofed"),
+  };
+  assert.propertyVal(withSessionUserAttribution(create, ada), "createdByUserId", ada);
+  assert.notProperty(withSessionUserAttribution(create, null), "createdByUserId");
+
+  const archive: OrchestrationV2Command = {
+    type: "thread.archive",
+    commandId: CommandId.make("archive"),
+    threadId: ThreadId.make("thread:new"),
+  };
+  assert.strictEqual(withSessionUserAttribution(archive, ada), archive);
+});
+
+const decodeScheduledTaskList = Schema.decodeSync(ScheduledTaskListResult);
+
+it("shows a webhook's URL and audit trail only to sessions that may operate", () => {
+  const result = decodeScheduledTaskList({
+    tasks: [
+      {
+        id: "scheduled-task:hook",
+        title: "Review PRs",
+        prompt: "Review {{body}}",
+        enabled: true,
+        schedule: { type: "webhook", signature: null },
+        projectId: "project-1",
+        threadId: null,
+        workspaceStrategy: { type: "root" },
+        modelSelection: { instanceId: "codex", model: "gpt-5.4" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        createdBy: "user",
+        creationSource: "web",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        nextRunAt: null,
+        lastRunAt: null,
+        lastRunStatus: "never",
+        lastRunError: null,
+        runCount: 0,
+        webhook: {
+          path: "/api/hooks/scheduled-task%3Ahook/token",
+          url: null,
+          hasSecret: false,
+          createdByUser: { userId: "user-1", name: "Ada" },
+          tokenRotatedAt: "2026-01-02T00:00:00.000Z",
+          tokenRotatedByUser: { userId: "user-2", name: null },
+        },
+      },
+    ],
+  });
+  assert.deepStrictEqual(visibleScheduledTasks(result, [AuthOrchestrationOperateScope]), result);
+  const readOnly = visibleScheduledTasks(result, [AuthOrchestrationReadScope]);
+  assert.equal(readOnly.tasks.length, 1);
+  assert.notProperty(readOnly.tasks[0], "webhook");
+});
 
 it("sameProvidersIgnoringCheckedAt ignores volatile check stamps but catches real and legacy snapshot changes", () => {
   const base: ServerProvider = {
