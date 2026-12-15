@@ -73,6 +73,7 @@ import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as EventStore from "../orchestration-v2/EventStore.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ProviderContinuationService from "../orchestration-v2/ProviderContinuationService.ts";
 import type { ProjectionRecordFilter } from "../orchestration-v2/ProjectionStore.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import {
@@ -592,8 +593,13 @@ const layerIsolatedMcpEnvironment = (options: {
 };
 
 it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
-  it.effect("retries terminal acknowledgement with a fresh command id", () =>
+  const acknowledgementTest =
+    "retries terminal acknowledgement with a fresh command id (follow-up: %s)";
+  const cases = [false, true, "never-started", "queued"] as const;
+  it.effect.each(cases)(acknowledgementTest, (followup) =>
     Effect.gen(function* () {
+      const failedBeforeStart = followup === "never-started";
+      const queued = followup === "queued";
       const parentThreadId = ThreadId.make("thread:mcp-ack-parent");
       const childThreadId = ThreadId.make("thread:mcp-ack-child");
       const childRunId = RunId.make("run:mcp-ack-child");
@@ -607,8 +613,8 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
         childThreadId,
         title: "Merge",
         model: "gpt-5.6-terra",
-        status: "completed",
-        result: "terminal result",
+        status: failedBeforeStart || queued ? "running" : "completed",
+        result: failedBeforeStart || queued ? null : "terminal result",
         completionDelivery: { state: "pending", observedByRunId: null },
       });
       const parentProjection = makeThreadProjection(parentThreadId, {
@@ -620,9 +626,14 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
           makeRun({
             id: childRunId,
             threadId: childThreadId,
+            ...(followup ? { delegatedTaskId: taskId } : {}),
             ordinal: 1,
             status: "completed",
+            output: { value: { verdict: "approve" }, submittedAt: "2026-10-03T10:09:00.000Z" },
             startedAt: DateTime.makeUnsafe("2026-10-03T10:00:00Z"),
+            ...(failedBeforeStart || queued
+              ? { ordinal: 3, status: failedBeforeStart ? "failed" : "queued", startedAt: null }
+              : {}),
             completedAt: DateTime.makeUnsafe("2026-10-03T10:10:00Z"),
           }),
           makeRun({
@@ -654,7 +665,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
           }),
         ],
       });
-      let hasNestedWork = true;
+      let hasNestedWork = !failedBeforeStart && !queued;
       let settleAfterTaskRead = false;
       const scope: McpInvocationScope = {
         environmentId: EnvironmentId.make("environment:mcp-ack"),
@@ -671,22 +682,39 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
 
       yield* Effect.gen(function* () {
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
-        const pending = yield* service.taskStatus(scope, taskId);
-        assert.equal(pending.status, "running");
-        assert.equal(pending.workState, "waiting_for_children");
-        assert.isNull(pending.summary);
-        assert.isNull(pending.resultContextTransferId);
-        assert.equal(yield* Ref.get(acknowledgementAttempts), 0);
-        hasNestedWork = false;
+        if (queued) {
+          const pending = yield* service.taskStatus(scope, taskId);
+          assert.equal(pending.status, "queued");
+          assert.equal(pending.workState, "working");
+          return;
+        }
+        if (!failedBeforeStart) {
+          const pending = yield* service.taskStatus(scope, taskId);
+          assert.equal(pending.status, "running");
+          assert.equal(pending.workState, "waiting_for_children");
+          assert.isNull(pending.summary);
+          assert.isNull(pending.resultContextTransferId);
+          assert.equal(yield* Ref.get(acknowledgementAttempts), 0);
+          hasNestedWork = false;
+        }
         const error = yield* service.taskStatus(scope, taskId).pipe(Effect.flip);
         assert.equal(error.code, "orchestration_error");
 
-        // Completion lands after task selection, before the remaining parent/child reads.
-        hasNestedWork = true;
-        settleAfterTaskRead = true;
+        if (!failedBeforeStart) {
+          // Completion lands after task selection, before the remaining parent/child reads.
+          hasNestedWork = true;
+          settleAfterTaskRead = true;
+        }
         const result = yield* service.taskStatus(scope, taskId);
+        if (failedBeforeStart) {
+          assert.equal(result.status, "failed");
+          assert.equal(result.workState, "result_available");
+          return;
+        }
         assert.equal(result.status, "completed");
         assert.equal(result.summary, "terminal result");
+        // A child asked for a result as data reports it beside its prose.
+        assert.deepStrictEqual(result.output, { verdict: "approve" });
         assert.equal(result.latestTerminalRunId, childRunId);
         assert.equal(result.latestTerminalStatus, "completed");
         assert.equal(result.resultContextTransferId, resultTransferId);
@@ -713,7 +741,9 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
                         ? {
                             ...childProjection,
                             contextTransfers: [],
-                            subagents: [{ ...completedTask, status: "running" as const }],
+                            subagents: [
+                              { ...completedTask, runId: childRunId, status: "running" as const },
+                            ],
                           }
                         : childProjection;
                     }
@@ -742,7 +772,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService", (it) => {
                   ]).pipe(
                     Effect.andThen(Ref.updateAndGet(acknowledgementAttempts, (count) => count + 1)),
                     Effect.flatMap((attempt) =>
-                      attempt === 1
+                      attempt === 1 && !hasNestedWork
                         ? Effect.fail(
                             simulatedDispatchError(command, "simulated acknowledgement failure"),
                           )
@@ -2958,6 +2988,160 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           );
         }),
       ),
+  );
+
+  const wokenTurnCall = (tool: "delegate_task" | "t3_thread_send") =>
+    Effect.gen(function* () {
+      const continuationRunId = RunId.make("run:mcp-providers-continuation");
+      const continuationRootId = NodeId.make("node:mcp-providers-continuation-root");
+      const targetThreadId = ThreadId.make("thread:mcp-providers-woken-target");
+      const dispatching = yield* Deferred.make<void>();
+      const commit = yield* Deferred.make<void>();
+      const parentRunIds = yield* Ref.make<ReadonlyArray<RunId>>([]);
+      let committed = false;
+      let delegated = false;
+      const ended = parentProjection([]);
+      const endedRun = { ...ended.runs[0]!, status: "completed" as const };
+      const task = makeSubagent({
+        id: taskId,
+        threadId: parentThreadId,
+        runId: continuationRunId,
+        parentNodeId: continuationRootId,
+        providerInstanceId: codexInstanceId,
+        childThreadId,
+        prompt: "Review the change.",
+        model: "gpt-5.4",
+      });
+      const parent = (): OrchestrationV2ThreadProjection => ({
+        ...ended,
+        messages: [],
+        subagents: delegated ? [task] : [],
+        runs: committed
+          ? [
+              endedRun,
+              {
+                ...endedRun,
+                id: continuationRunId,
+                ordinal: 2,
+                status: "running",
+                rootNodeId: continuationRootId,
+              },
+            ]
+          : [endedRun],
+      });
+      const wrapThreads = (real: ThreadManagementService.ThreadManagementService["Service"]) =>
+        ThreadManagementService.ThreadManagementService.of({
+          ...real,
+          hasReceipt: () => Effect.succeed(false),
+          assertProviderInstanceEnabled: () => Effect.void,
+          isProviderInstanceEnabledForProject: () => Effect.succeed(true),
+          getThreadRecords: (threadId) =>
+            Effect.sync(() => (threadId === parentThreadId ? parent() : childProjection)),
+          getThreadShell: (threadId) =>
+            Effect.sync(() =>
+              threadId === parentThreadId
+                ? {
+                    ...liveThreadShell(threadId, {
+                      activeRunId: committed ? continuationRunId : null,
+                    }),
+                    projectId,
+                  }
+                : liveThreadShell(threadId),
+            ),
+          getProjectThreadRecords: ({ threadId }) =>
+            Effect.succeed(idleThreadProjection(liveThreadShell(threadId))),
+          // The continuation's commit waits in the event sink while the woken agent acts.
+          dispatch: (command) =>
+            command.type === "message.dispatch"
+              ? Deferred.succeed(dispatching, undefined).pipe(
+                  Effect.andThen(Deferred.await(commit)),
+                  Effect.andThen(
+                    Effect.sync(() => {
+                      committed = true;
+                    }),
+                  ),
+                  Effect.as(emptyDispatchResult),
+                )
+              : Ref.update(parentRunIds, (ids) =>
+                  command.type === "delegated_task.request" ? [...ids, command.parentRunId] : ids,
+                ).pipe(
+                  Effect.andThen(
+                    Effect.sync(() => {
+                      delegated = true;
+                    }),
+                  ),
+                  Effect.as({ sequence: 2, storedEvents: [subagentUpdatedEvent(2, task)] }),
+                ),
+          sendToThread: () =>
+            Effect.succeed({
+              run: { id: RunId.make("run:mcp-providers-woken-target"), status: "running" },
+              delivery: "started",
+            } as never),
+        });
+      // Fresh: the base layer already built a continuation worker on a queue that never takes.
+      const layerContinuations = Layer.fresh(ProviderContinuationService.layer).pipe(
+        Layer.provideMerge(Layer.fresh(ProviderContinuationRequests.layer)),
+        Layer.provide(
+          Layer.effect(
+            ThreadManagementService.ThreadManagementService,
+            Effect.map(ThreadManagementService.ThreadManagementService, wrapThreads),
+          ),
+        ),
+      );
+
+      yield* Effect.gen(function* () {
+        const requests = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        yield* requests.offer({
+          threadId: parentThreadId,
+          providerThreadId: ProviderThreadId.make("provider-thread:mcp-providers-woken"),
+          driver: ProviderDriverKind.make("codex"),
+          detail: null,
+        });
+        yield* Deferred.await(dispatching);
+        const call = yield* Effect.forkChild(
+          tool === "delegate_task"
+            ? service
+                .delegateTask(scope, { task: "Review the change.", mode: "async" })
+                .pipe(Effect.asVoid)
+            : service
+                .sendToThread(scope, { threadId: targetThreadId, message: "hello" })
+                .pipe(Effect.asVoid),
+          { startImmediately: true },
+        );
+        yield* Deferred.succeed(commit, undefined);
+        yield* Fiber.join(call);
+        if (tool === "delegate_task") {
+          assert.deepEqual(yield* Ref.get(parentRunIds), [continuationRunId]);
+        }
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            layerOrchestratorMcp({
+              providers: [
+                providerSnapshot({
+                  instanceId: codexInstanceId,
+                  driver: ProviderDriverKind.make("codex"),
+                  model: "gpt-5.4",
+                }),
+              ],
+              adapterInstanceIds: [codexInstanceId],
+              wrapThreads,
+            }),
+            layerContinuations,
+          ),
+        ),
+      );
+    });
+
+  it.effect(
+    "lets a delegate_task call from a woken turn through once its continuation run commits",
+    () => wokenTurnCall("delegate_task"),
+  );
+
+  it.effect(
+    "lets a t3_thread_send call from a woken turn through once its continuation run commits",
+    () => wokenTurnCall("t3_thread_send"),
   );
 
   it.effect("driver-only delegation skips an instance the project turned off", () =>
