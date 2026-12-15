@@ -1,7 +1,7 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useId, useState } from "react";
 
 import { useProjects } from "../../state/entities";
@@ -33,6 +33,7 @@ export function NewFactoryDialog(props: {
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const id = useId();
   const navigate = useNavigate();
   const save = useAtomCommand(factoriesEnvironment.save, {
@@ -58,7 +59,7 @@ export function NewFactoryDialog(props: {
     .toSorted((left, right) => left.title.localeCompare(right.title));
   const project =
     projects.find(({ id: projectId }) => projectId === chosenProjectId) ?? projects[0];
-  const nameError = factoryNameError(name, target?.factories ?? [], project?.id ?? null);
+  const nameError = factoryNameError(name, target?.factories ?? [], project?.id ?? null, m);
 
   const submit = async () => {
     setSubmitted(true);
