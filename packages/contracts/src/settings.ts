@@ -13,7 +13,7 @@ import * as Duration from "effect/Duration";
 import * as Schema from "effect/Schema";
 import * as SchemaGetter from "effect/SchemaGetter";
 import * as Struct from "effect/Struct";
-import { DEFAULT_HOME_SETTINGS, HomeSettings } from "./home.ts";
+import { DEFAULT_HOME_SETTINGS, HomeSettings } from "./homeSettings.ts";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import {
   EnvironmentId,
