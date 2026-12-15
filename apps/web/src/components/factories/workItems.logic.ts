@@ -1,16 +1,16 @@
 import {
   WorkItemOutcome,
   WorkItemStage,
-  type FactoryId,
   type WorkItemListInput,
   type WorkItemSource,
 } from "@t3tools/contracts/factories";
+import type { FactoryId } from "@t3tools/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
+import { mSource, msg } from "gt-react";
 
-/** The factory page's work item filters, as its URL search params keep them. */
-import { msg } from "gt-react";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
+/** The work item filters, as the factory page's URL search params keep them. */
 export interface WorkItemSearch {
   readonly stage?: WorkItemStage | undefined;
   readonly outcome?: WorkItemOutcome | undefined;
@@ -55,7 +55,10 @@ export function workItemStageBadgeVariant(
   }
 }
 
-export function workItemSourceLabel(source: WorkItemSource, resolve: MessageResolver = m): string {
+export function workItemSourceLabel(
+  source: WorkItemSource,
+  resolve: MessageResolver = mSource,
+): string {
   if (source.kind === "trigger") return source.title;
   return source.kind === "manual"
     ? resolve(msg({ context: "work started by hand" })`Manual`)
