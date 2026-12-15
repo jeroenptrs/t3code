@@ -20,7 +20,7 @@ import * as JiraProposals from "../../../jira/JiraProposals.ts";
 import { jiraConfig, OTHER_SITE, SITE } from "../../../jira/JiraLinks.testkit.ts";
 import * as JiraService from "../../../jira/JiraService.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
-import { v2PullRequestThread } from "../../../orchestration-v2/testkit/pullRequestFixtures.ts";
+import { v2PullRequestThread } from "../../../../testkit/PullRequestFixtures.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import * as McpToolAccessTestkit from "../../McpToolAccess.testkit.ts";
