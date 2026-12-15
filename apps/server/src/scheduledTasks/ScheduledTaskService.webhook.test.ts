@@ -17,6 +17,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
 
 import type * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import {
   makeScheduledTaskServiceLayer,
   makeStubLaunchResult,
@@ -80,30 +81,28 @@ const requestFor = (
   ...overrides,
 });
 
-/** A service whose launches are pushed to `launches`, each then running `hold`. */
+/** A service over `sql` whose launches are pushed to `launches`, each then running `hold`. */
 const serviceLayer = (
+  sql: SqlClient.SqlClient,
   launches: Queue.Queue<LaunchInput>,
   hold: Effect.Effect<void> = Effect.void,
 ) =>
-  ScheduledTaskService.layer.pipe(
+  makeScheduledTaskServiceLayer({
+    sql,
+    decorateLaunch: (real) => ({
+      ...real,
+      isNonGitProject: () => Effect.succeed(false),
+      launch: (input) =>
+        Queue.offer(launches, input).pipe(
+          Effect.andThen(hold),
+          Effect.as(makeStubLaunchResult(ThreadId.make("thread-1"), input, false)),
+        ),
+    }),
+  }).pipe(
     Layer.provide(
-      Layer.mergeAll(
-        NodePlatformCrypto.layer,
-        Scheduler.layer,
-        Layer.mock(ThreadLaunchService.ThreadLaunchService)({
-          launch: (input) =>
-            Queue.offer(launches, input).pipe(
-              Effect.andThen(hold),
-              Effect.as({ threadId: "thread-1", resumed: false } as never),
-            ),
-        }),
-        Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-          namedProjectsRoot: "/projects",
-          isScratchProject: () => Effect.succeed(false),
-        }),
-        Layer.mock(ThreadManagementService.ThreadManagementService)({}),
-        Layer.mock(SecretRequests.SecretRequests)({}),
-        ManagedPolicy.layerTest(),
+      Layer.succeed(
+        ScheduledTaskService.ScheduledTaskWebhookOrigin,
+        Effect.succeed({ relayHookBaseUrl: null, publicUrl: null }),
       ),
     ),
   );
@@ -932,6 +931,7 @@ it.effect("checks filters after the signature and max age, and runs only matchin
 );
 it.effect("dispatches accepted deliveries a restart cut off, in order and once", () =>
   Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
     const launches = yield* Queue.unbounded<LaunchInput>();
     // Each launch finishes once it takes a token, so the test picks which
     // launch is still mid-dispatch when a run stops.
@@ -951,7 +951,7 @@ it.effect("dispatches accepted deliveries a restart cut off, in order and once",
       const queued = deliveryId(yield* (yield* service).triggerWebhook(requestFor(task)));
       assert.equal(yield* nextLaunch, commandIdOf(running));
       return { task, running, queued };
-    }).pipe(Effect.provide(serviceLayer(launches, held)));
+    }).pipe(Effect.provide(serviceLayer(sql, launches, held)));
 
     // Second run: both dispatch in arrival order before a new delivery, the
     // interrupted one under its original command id so a committed dispatch
@@ -968,7 +968,7 @@ it.effect("dispatches accepted deliveries a restart cut off, in order and once",
       const last = deliveryId(yield* (yield* service).triggerWebhook(requestFor(first.task)));
       assert.equal(yield* nextLaunch, commandIdOf(last));
       return last;
-    }).pipe(Effect.provide(serviceLayer(launches, held)));
+    }).pipe(Effect.provide(serviceLayer(sql, launches, held)));
 
     // Third run: only the delivery still mid-dispatch runs again.
     yield* Effect.gen(function* () {
@@ -979,6 +979,6 @@ it.effect("dispatches accepted deliveries a restart cut off, in order and once",
         deliveries.map((delivery) => delivery.outcome),
         Array.from({ length: 5 }, () => "accepted"),
       );
-    }).pipe(Effect.provide(serviceLayer(launches)));
+    }).pipe(Effect.provide(serviceLayer(sql, launches)));
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
