@@ -578,6 +578,9 @@ const T3_MCP_TOOL_DEFINITIONS = {
   t3_factory_read: tool(["Read", "Reading", "Read", "a factory"], "factory-read"),
   t3_factory_save: tool(["Save", "Saving", "Saved", "a factory"], "factory-save"),
   t3_factory_delete: tool(["Delete", "Deleting", "Deleted", "a factory"], "factory-delete"),
+  t3_factory_skill_list: tool(["List", "Listing", "Listed", "factory skills"], "factory-read"),
+  t3_factory_skill_read: tool(["Read", "Reading", "Read", "a factory skill"], "factory-read"),
+  t3_factory_skill_save: tool(["Save", "Saving", "Saved", "a factory skill"], "factory-save"),
   t3_work_item_list: tool(["List", "Listing", "Listed", "work items"], "work-item-list"),
   t3_work_item_read: tool(["Read", "Reading", "Read", "a work item"], "work-item-read"),
   t3_work_item_create: tool(["Create", "Creating", "Created", "a work item"], "work-item-create"),
@@ -589,6 +592,10 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "work-item-advance",
   ),
   t3_work_item_gate: tool(["Gate", "Gating", "Gated", "a work item"], "work-item-gate"),
+  t3_work_item_dismiss_failure: tool(
+    ["Dismiss", "Dismissing", "Dismissed", "a work item failure"],
+    "work-item-gate",
+  ),
   t3_attachment_prepare_upload: tool(
     ["Prepare", "Preparing", "Prepared", "an attachment upload"],
     "attachment-prepare",
