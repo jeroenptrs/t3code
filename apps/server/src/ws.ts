@@ -53,9 +53,12 @@ import {
   AuthSettingsWriteScope,
   type AuthEnvironmentScope,
   ProviderDriverKind,
+  type AuthUserId,
   type RpcScopeAuthorization,
   type ScheduledTaskListResult,
   WorkflowRequestError,
+  scheduledTaskTrigger,
+  triggerUpsertToScheduledTaskUpsert,
   AuthSessionId,
   ClientConnectionMethod,
   ClientDeviceType,
@@ -132,6 +135,7 @@ import {
   usageLimitSourceCheckStamps,
   type FilesystemBrowseFailure,
   FilesystemBrowseError,
+  type FilesystemGetMetadataInput,
   AssetWorkspaceContextNotFoundError,
   AssetWorkspaceContextResolutionError,
   SOURCE_CONTROL_MEDIA_ASSET,
@@ -143,6 +147,11 @@ import {
   type TerminalMetadataStreamEvent,
   type PullRequestRef,
   WS_METHODS,
+  HomeUnavailableError,
+  WsCoreRpcGroup,
+  WsFactoriesRpcGroup,
+  WsInsightsRpcGroup,
+  WsJiraRpcGroup,
   WsRpcGroup,
 } from "@t3tools/contracts";
 import {
@@ -173,6 +182,8 @@ import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
+import * as TriggerTemplates from "./triggers/TriggerTemplateService.ts";
+import * as TriggerService from "./triggers/TriggerService.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
 import * as FeedbackStore from "./feedback/FeedbackStore.ts";
 import * as GuestShareService from "./guest/GuestShareService.ts";
@@ -259,6 +270,9 @@ import { makePrepareTerminalLaunch } from "./workspace/restoreMissingWorktree.ts
 import { terminalOutputStream, withOutputWindow } from "./terminal/OutputProtocol.ts";
 import { withSocketHeartbeat } from "./socketHeartbeat.ts";
 import * as ServerBrowser from "./preview/ServerBrowser.ts";
+import * as FleetBroker from "./home/FleetBroker.ts";
+import * as FleetService from "./home/FleetService.ts";
+import * as HomeService from "./home/HomeService.ts";
 import * as DeviceService from "./device/DeviceService.ts";
 import { remoteSshDeviceHosts } from "./device/localSshDeviceHost.ts";
 import * as PreviewManager from "./preview/Manager.ts";
@@ -277,6 +291,7 @@ import * as LayoutCommandApprovalWrites from "./workspace/LayoutCommandApprovalW
 import * as TaskFolders from "./workspace/TaskFolders.ts";
 import * as KnownWorkspaces from "./workspace/KnownWorkspaces.ts";
 import * as WorkspaceFileSystem from "./workspace/WorkspaceFileSystem.ts";
+import * as WorkspaceReadAccess from "./workspace/WorkspaceReadAccess.ts";
 import { readWorkflowScript } from "./orchestration-v2/workflowScriptQuery.ts";
 import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
@@ -320,6 +335,16 @@ import * as IssueService from "./issue/IssueService.ts";
 import * as ThreadIssueService from "./orchestration-v2/ThreadIssueService.ts";
 import * as IssueTrackerConnections from "./issue/IssueTrackerConnections.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
+import * as DiffWalkthroughRunService from "./diffWalkthrough/DiffWalkthroughRunService.ts";
+import * as DiffWalkthroughService from "./diffWalkthrough/DiffWalkthroughService.ts";
+import * as DiffWalkthroughWriter from "./diffWalkthrough/DiffWalkthroughWriter.ts";
+import * as JiraActingUser from "./jira/JiraActingUser.ts";
+import * as JiraService from "./jira/JiraService.ts";
+import * as JiraProposals from "./jira/JiraProposals.ts";
+import * as InsightsService from "./insights/InsightsService.ts";
+import * as FactoryService from "./factories/FactoryService.ts";
+import * as FactorySkillStore from "./factories/FactorySkillStore.ts";
+import * as JiraUserCredentials from "./jira/JiraUserCredentials.ts";
 import { listLinkedPullRequestThreads } from "./pullRequest/linkedThreads.ts";
 import { pullRequestSyncKey } from "./pullRequest/pullRequestSyncKey.ts";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -1216,9 +1241,18 @@ const PROVIDER_STATUS_DEBOUNCE_MS = 200;
 
 // Middleware added later wraps middleware added earlier, so instrumentation wraps authorization.
 const ServerWsRpcGroup = WsRpcGroup.middleware(RpcInstrumentation.RpcInstrumentation);
+// Handlers are typed and provided per part; see WsJiraRpcGroup.
+const ServerWsCoreRpcGroup = WsCoreRpcGroup.middleware(RpcInstrumentation.RpcInstrumentation);
+const ServerWsJiraRpcGroup = WsJiraRpcGroup.middleware(RpcInstrumentation.RpcInstrumentation);
+const ServerWsInsightsRpcGroup = WsInsightsRpcGroup.middleware(
+  RpcInstrumentation.RpcInstrumentation,
+);
+const ServerWsFactoriesRpcGroup = WsFactoriesRpcGroup.middleware(
+  RpcInstrumentation.RpcInstrumentation,
+);
 
-type ServerWsRpc = RpcGroup.Rpcs<typeof ServerWsRpcGroup>;
-const serverWsRpcs = Array.from(ServerWsRpcGroup.requests.values());
+type ServerWsRpc = RpcGroup.Rpcs<typeof ServerWsCoreRpcGroup>;
+const serverWsRpcs = Array.from(ServerWsCoreRpcGroup.requests.values());
 
 const pickServerWsRpcGroup = <const Tags extends ReadonlyArray<ServerWsRpc["_tag"]>>(
   tags: Tags,
@@ -1388,6 +1422,61 @@ const isClientWebDeployment = Schema.is(ClientWebDeployment);
 const MAX_CLIENT_APP_VERSION_LENGTH = 64;
 const MAX_CLIENT_BROWSER_LENGTH = 64;
 const MAX_CLIENT_DEVICE_MODEL_LENGTH = 80;
+
+/**
+ * A webhook URL starts agent runs, so only sessions that may operate see it,
+ * along with who created the hook and rotated its token. Read-only sessions
+ * still see the task itself.
+ */
+const triggerList = ({ tasks }: ScheduledTaskListResult) => ({
+  triggers: tasks.map(scheduledTaskTrigger),
+});
+
+export function visibleScheduledTasks(
+  result: ScheduledTaskListResult,
+  scopes: ReadonlyArray<AuthEnvironmentScope>,
+): ScheduledTaskListResult {
+  return scopes.includes(AuthOrchestrationOperateScope)
+    ? result
+    : { ...result, tasks: result.tasks.map(({ webhook: _webhook, ...task }) => task) };
+}
+
+/**
+ * Records the session's portal user as the creator of a thread it creates. The server owns this
+ * audit field, so a value the client sent is replaced.
+ */
+export function withSessionUserAttribution(
+  command: OrchestrationV2Command,
+  userId: AuthUserId | null,
+): OrchestrationV2Command {
+  if (command.type !== "thread.create") return command;
+  const { createdByUserId: _clientValue, ...rest } = command;
+  return userId === null ? rest : { ...rest, createdByUserId: userId };
+}
+
+/**
+ * Every RPC that reads at a client-named path or cwd checks it first, so a
+ * read-only session stays inside known projects (see WorkspaceReadAccess).
+ */
+const makeEnsureReadable = Effect.fn("ws.makeEnsureReadable")(function* (
+  scopes: ReadonlyArray<AuthEnvironmentScope>,
+) {
+  const workspaceReadAccess = yield* WorkspaceReadAccess.WorkspaceReadAccess;
+  return (...targetPaths: ReadonlyArray<string>) =>
+    Effect.forEach(
+      targetPaths,
+      (targetPath) => workspaceReadAccess.ensureReadable(scopes, targetPath),
+      { discard: true },
+    ).pipe(
+      Effect.mapError(
+        (error) =>
+          new EnvironmentAuthorizationError({
+            message: error.message,
+            requiredScope: AuthOrchestrationOperateScope,
+          }),
+      ),
+    );
+});
 
 function hasCompatibleOrchestrationProtocol(url: URL): boolean {
   return (
@@ -2274,6 +2363,7 @@ export const layerServerConfigWsRpc = (options: {
       const secretResolver = yield* SecretResolver.SecretResolver;
       const projectService = yield* ProjectService.ProjectService;
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
+      const home = yield* HomeService.HomeService;
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
@@ -2445,6 +2535,7 @@ export const layerServerConfigWsRpc = (options: {
             onSome: (root) => ({ scratchWorkspaceRoot: root }),
           }),
           newProjectsRoot: managedFolders.namedProjectsRoot,
+          ...(home.available ? { homeWorkspaceRoot: yield* managedFolders.homeRoot } : {}),
           ...(lastEventLoopStall === undefined ? {} : { lastEventLoopStall }),
           serverTime: DateTime.formatIso(yield* DateTime.now),
         };
@@ -2464,11 +2555,13 @@ export const layerServerConfigWsRpc = (options: {
         [WS_METHODS.serverUpdateSettings]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* ({
-            patch,
+            patch: clientPatch,
             providerInstanceMutation,
             sparseResult,
             settingsDefaultsDigest,
           }) {
+            // Home's state changes only through the Home RPCs and Home's tools.
+            const { home: _home, ...patch } = clientPatch;
             const deviceHosts = patch.deviceHosts
               ? yield* remoteSshDeviceHosts(patch.deviceHosts).pipe(
                   Effect.provide(deviceHostContext),
@@ -3218,12 +3311,15 @@ export const layerOrchestrationDispatchWsRpc = (options: {
                   (command.type === "prepared-run.retry"
                     ? threadLaunch.retryPreparation(command)
                     : ThreadMessageIntake.dispatchCommand(
-                        ThreadManagementService.withCreationProvenance(command, {
-                          createdBy: "user",
-                          creationSource:
-                            ("creationSource" in command ? command.creationSource : undefined) ??
-                            "web",
-                        }),
+                        withSessionUserAttribution(
+                          ThreadManagementService.withCreationProvenance(command, {
+                            createdBy: "user",
+                            creationSource:
+                              ("creationSource" in command ? command.creationSource : undefined) ??
+                              "web",
+                          }),
+                          currentSession.userId ?? null,
+                        ),
                         {
                           managesProviders:
                             currentSession.scopes.includes(AuthProvidersManageScope),
@@ -3260,28 +3356,39 @@ export const layerOrchestrationDispatchWsRpc = (options: {
     }),
   );
 
-export const layerVcsStatusAndWorkspaceWsRpc = VcsStatusAndWorkspaceWsRpcGroup.toLayer(
-  Effect.gen(function* () {
-    const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
-    const review = yield* ReviewService.ReviewService;
-    const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
-    return VcsStatusAndWorkspaceWsRpcGroup.of({
-      [WS_METHODS.subscribeVcsStatus]: (input) => vcsStatusBroadcaster.streamStatus(input),
-      [WS_METHODS.reviewGetDiffPreview]: (input) => review.getDiffPreview(input),
-      [WS_METHODS.projectsListEntries]: (input) =>
-        workspaceEntries.list(input).pipe(
-          Effect.mapError(
-            (cause) =>
-              new ProjectListEntriesError({
-                ...input,
-                ...projectEntriesFailureContext(cause),
-                cause,
-              }),
+export const layerVcsStatusAndWorkspaceWsRpc = (
+  currentSession: EnvironmentAuth.AuthenticatedSession,
+) =>
+  VcsStatusAndWorkspaceWsRpcGroup.toLayer(
+    Effect.gen(function* () {
+      const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
+      const review = yield* ReviewService.ReviewService;
+      const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
+      const path = yield* Path.Path;
+      const ensureReadable = yield* makeEnsureReadable(currentSession.scopes);
+      return VcsStatusAndWorkspaceWsRpcGroup.of({
+        [WS_METHODS.subscribeVcsStatus]: (input) =>
+          Stream.unwrap(
+            Effect.as(ensureReadable(input.cwd), vcsStatusBroadcaster.streamStatus(input)),
           ),
-        ),
-    });
-  }),
-);
+        [WS_METHODS.reviewGetDiffPreview]: (input) => review.getDiffPreview(input),
+        [WS_METHODS.projectsListEntries]: (input) =>
+          Effect.andThen(
+            ensureReadable(input.cwd, path.resolve(input.cwd, input.directoryPath ?? "")),
+            workspaceEntries.list(input).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new ProjectListEntriesError({
+                    ...input,
+                    ...projectEntriesFailureContext(cause),
+                    cause,
+                  }),
+              ),
+            ),
+          ),
+      });
+    }),
+  );
 
 export const layerTerminalWsRpc = TerminalWsRpcGroup.toLayer(
   Effect.gen(function* () {
@@ -3358,8 +3465,11 @@ const layerWsRpc = (
       currentSession,
       clientAnalyticsProps,
     }),
-    layerVcsStatusAndWorkspaceWsRpc,
+    layerVcsStatusAndWorkspaceWsRpc(currentSession),
     layerTerminalWsRpc,
+    layerWsJiraRpc(currentSession),
+    layerWsInsightsRpc(currentSession),
+    layerWsFactoriesRpc(currentSession),
     Layer.effectContext(
       Effect.gen(function* () {
         const currentSessionId = currentSession.sessionId;
@@ -3379,6 +3489,9 @@ const layerWsRpc = (
         const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
         const threadWorkspace = yield* ThreadWorkspaceService.ThreadWorkspaceService;
         const threadSearch = yield* ThreadSearch.ThreadSearch;
+        const home = yield* HomeService.HomeService;
+        const fleet = yield* FleetService.FleetService;
+        const fleetBroker = yield* FleetBroker.FleetBroker;
 
         const providerSessionsV2 = yield* ProviderSessionManager.ProviderSessionManagerV2;
         const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
@@ -3396,15 +3509,23 @@ const layerWsRpc = (
         // The service's messages are built from its own attributes, so they are safe to send.
         const toWorkflowRequestError = (error: Workflows.WorkflowError) =>
           new WorkflowRequestError({ message: error.message });
+        const triggerTemplates = yield* TriggerTemplates.TriggerTemplateService;
+        const triggers = yield* TriggerService.TriggerService;
         const secretRequests = yield* SecretRequests.SecretRequests;
         const feedbackStore = yield* FeedbackStore.FeedbackStore;
         const guestShares = yield* GuestShareService.GuestShareService;
         const pullRequests = yield* PullRequestService.PullRequestService;
-        const issues = yield* IssueService.IssueService;
+        // Fork: the Jira tracker reads and writes as this session's user where they stored a token.
+        const issues = JiraActingUser.asActingUser(
+          yield* IssueService.IssueService,
+          currentSession.userId,
+        );
         const threadIssues = yield* ThreadIssueService.ThreadIssueService;
         const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
         const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
         const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
+        const diffWalkthroughWriter = yield* DiffWalkthroughWriter.DiffWalkthroughWriter;
+        const diffWalkthroughRuns = yield* DiffWalkthroughRunService.DiffWalkthroughRunService;
         const deviceService = yield* DeviceService.DeviceService;
         const orchestrationEngine = yield* Orchestrator.OrchestratorV2;
         const random = yield* SecureRandom.SecureRandom;
@@ -3466,6 +3587,9 @@ const layerWsRpc = (
         const layoutCommandApprovalWrites =
           yield* LayoutCommandApprovalWrites.LayoutCommandApprovalWrites;
         const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const workspaceReadAccess = yield* WorkspaceReadAccess.WorkspaceReadAccess;
+        const ensureReadable = yield* makeEnsureReadable(currentSession.scopes);
+        const path = yield* Path.Path;
         const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
         const usageLimitSources = yield* UsageLimitSources.UsageLimitSources;
         const sourceControlDiscovery = yield* SourceControlDiscovery.SourceControlDiscovery;
@@ -3486,14 +3610,8 @@ const layerWsRpc = (
         const hostResources = yield* HostResources.HostResources;
         const processResourceMonitor = yield* ProcessResourceMonitor.ProcessResourceMonitor;
         const relayClient = yield* RelayClient.RelayClient;
-        // Webhook URLs start agents; expose them only to operate-scoped sessions while keeping tasks readable.
-        const withVisibleWebhookUrls = (result: ScheduledTaskListResult): ScheduledTaskListResult =>
-          currentSession.scopes.includes(AuthOrchestrationOperateScope)
-            ? result
-            : {
-                ...result,
-                tasks: result.tasks.map(({ webhook: _webhook, ...task }) => task),
-              };
+        const withVisibleWebhookUrls = (result: ScheduledTaskListResult) =>
+          visibleScheduledTasks(result, currentSession.scopes);
         const projectCommands = projectCommandsForScopes(currentSession.scopes);
         const authorizeEffect = <A, E, R>(
           requiredScope: AuthEnvironmentScope,
@@ -3824,6 +3942,7 @@ const layerWsRpc = (
                             }),
                         createdBy: "user",
                         creationSource: input.creationSource ?? "web",
+                        createdByUserId: currentSession.userId ?? null,
                       });
                     }).pipe(Effect.provide(intakeContext)),
                   )
@@ -3979,7 +4098,8 @@ const layerWsRpc = (
           [WS_METHODS.workflowsDeleteDefinition]: (input) => workflowDefinitions.remove(input.name),
           [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
             scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
-          [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),
+          [WS_METHODS.scheduledTasksUpsert]: (input) =>
+            scheduledTasks.upsert(input, currentSession.userId ?? null),
           [WS_METHODS.scheduledTasksSetEnabled]: (input) =>
             Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
               Effect.andThen(scheduledTasks.setEnabled(input)),
@@ -4003,7 +4123,9 @@ const layerWsRpc = (
             ),
           [WS_METHODS.scheduledTasksRotateWebhookToken]: (input) =>
             Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
-              Effect.andThen(scheduledTasks.rotateWebhookToken(input)),
+              Effect.andThen(
+                scheduledTasks.rotateWebhookToken(input, currentSession.userId ?? null),
+              ),
             ),
           [WS_METHODS.guestShareCreate]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
@@ -4036,6 +4158,53 @@ const layerWsRpc = (
           [WS_METHODS.scheduledTasksGetWebhookDelivery]: (input) =>
             Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
               Effect.andThen(scheduledTasks.getWebhookDelivery(input)),
+            ),
+          [WS_METHODS.triggerTemplatesList]: (input) => triggerTemplates.list(input),
+          [WS_METHODS.triggerTemplatesSave]: (input) => triggerTemplates.save(input),
+          [WS_METHODS.triggerTemplatesDelete]: (input) => triggerTemplates.delete(input),
+          [WS_METHODS.triggersRaise]: (input) => triggers.raise(input.event),
+          [WS_METHODS.triggersList]: (_input) =>
+            scheduledTasks.list().pipe(Effect.map(withVisibleWebhookUrls), Effect.map(triggerList)),
+          [WS_METHODS.triggersSubscribe]: (_input) =>
+            scheduledTasks
+              .subscribeList()
+              .pipe(Stream.map((result) => triggerList(withVisibleWebhookUrls(result)))),
+          [WS_METHODS.triggersSave]: (input) =>
+            scheduledTasks
+              .upsert(triggerUpsertToScheduledTaskUpsert(input), currentSession.userId ?? null)
+              .pipe(Effect.map(({ task }) => ({ trigger: scheduledTaskTrigger(task) }))),
+          [WS_METHODS.triggersSetEnabled]: (input) =>
+            Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
+              Effect.andThen(scheduledTasks.setEnabled(input)),
+              Effect.map(({ task }) => ({ trigger: scheduledTaskTrigger(task) })),
+            ),
+          [WS_METHODS.triggersDelete]: (input) =>
+            Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
+              Effect.andThen(scheduledTasks.delete(input)),
+            ),
+          [WS_METHODS.triggersRunNow]: (input) =>
+            Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
+              Effect.andThen(scheduledTasks.runNow(input)),
+              Effect.map(({ task }) => ({ trigger: scheduledTaskTrigger(task) })),
+            ),
+          [WS_METHODS.triggersSetTarget]: (input) =>
+            Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
+              Effect.andThen(scheduledTasks.setTarget(input)),
+              Effect.map(({ task }) => ({ trigger: scheduledTaskTrigger(task) })),
+            ),
+          [WS_METHODS.triggersCheckNow]: (input) =>
+            Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
+              Effect.andThen(scheduledTasks.checkNow(input)),
+              Effect.map(({ task }) => ({ trigger: scheduledTaskTrigger(task) })),
+            ),
+          [WS_METHODS.triggersJiraQueryIssues]: (input) =>
+            Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
+              Effect.andThen(triggers.jiraQueryIssues(input.id)),
+            ),
+          [WS_METHODS.triggersFireCurrent]: (input) =>
+            Effect.annotateCurrentSpan({ "scheduled_task.id": input.id }).pipe(
+              Effect.andThen(scheduledTasks.fireCurrent(input)),
+              Effect.map(({ task }) => ({ trigger: scheduledTaskTrigger(task) })),
             ),
           [WS_METHODS.serverSearchAcpRegistry]: (input) =>
             acpRegistryCatalog
@@ -4087,7 +4256,11 @@ const layerWsRpc = (
             Effect.annotateCurrentSpan({
               "provider.instance_id": input.instanceId,
               "project.id": input.projectId,
-            }).pipe(Effect.andThen(acpRegistrySessions.importSession(input))),
+            }).pipe(
+              Effect.andThen(
+                acpRegistrySessions.importSession(input, currentSession.userId ?? null),
+              ),
+            ),
           [WS_METHODS.serverDeleteAcpRegistrySession]: (input) =>
             Effect.annotateCurrentSpan({
               "provider.instance_id": input.instanceId,
@@ -4537,8 +4710,19 @@ const layerWsRpc = (
             withPullRequestViewer(input, pullRequests.labelCandidates(input)),
           [WS_METHODS.pullRequestsSetLabels]: (input) =>
             withPullRequestViewer(input, pullRequests.setLabels(input)),
+          [WS_METHODS.diffWalkthroughSubscribe]: (input) =>
+            diffWalkthroughRuns.subscribe(input.target),
+          [WS_METHODS.diffWalkthroughPut]: (input) =>
+            diffWalkthroughWriter
+              .write(input.walkthrough)
+              .pipe(Effect.map(({ walkthrough }) => ({ walkthrough }))),
+          [WS_METHODS.diffWalkthroughGenerate]: (input) =>
+            diffWalkthroughRuns.generate(input.target),
           [WS_METHODS.sourceControlLookupRepository]: (input) =>
-            sourceControlRepositories.lookupRepository(input),
+            Effect.andThen(
+              input.cwd === undefined ? Effect.void : ensureReadable(input.cwd),
+              sourceControlRepositories.lookupRepository(input),
+            ),
           [WS_METHODS.sourceControlCloneRepository]: (input) =>
             sourceControlRepositories.cloneRepository(input),
           [WS_METHODS.sourceControlPublishHost]: (input) =>
@@ -4627,51 +4811,63 @@ const layerWsRpc = (
               ),
             ),
           [WS_METHODS.projectsSearchEntries]: (input) =>
-            workspaceEntries.search(input).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new ProjectSearchEntriesError({
-                    cwd: input.cwd,
-                    queryLength: input.query.length,
-                    limit: input.limit,
-                    ...projectEntriesFailureContext(cause),
-                    cause,
-                  }),
+            Effect.andThen(
+              ensureReadable(input.cwd),
+              workspaceEntries.search(input).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProjectSearchEntriesError({
+                      cwd: input.cwd,
+                      queryLength: input.query.length,
+                      limit: input.limit,
+                      ...projectEntriesFailureContext(cause),
+                      cause,
+                    }),
+                ),
               ),
             ),
           [WS_METHODS.projectsSearchContents]: (input) =>
-            workspaceEntries.searchContents(input).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new ProjectSearchContentsError({
-                    cwd: input.cwd,
-                    queryLength: input.query.length,
-                    limit: input.limit,
-                    ...projectEntriesFailureContext(cause),
-                    cause,
-                  }),
+            Effect.andThen(
+              ensureReadable(input.cwd),
+              workspaceEntries.searchContents(input).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProjectSearchContentsError({
+                      cwd: input.cwd,
+                      queryLength: input.query.length,
+                      limit: input.limit,
+                      ...projectEntriesFailureContext(cause),
+                      cause,
+                    }),
+                ),
               ),
             ),
           [WS_METHODS.projectsListIgnoredFiles]: (input) =>
-            workspaceEntries.listIgnoredFiles(input).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new ProjectListEntriesError({
-                    ...input,
-                    ...projectEntriesFailureContext(cause),
-                    cause,
-                  }),
+            Effect.andThen(
+              ensureReadable(input.cwd),
+              workspaceEntries.listIgnoredFiles(input).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProjectListEntriesError({
+                      ...input,
+                      ...projectEntriesFailureContext(cause),
+                      cause,
+                    }),
+                ),
               ),
             ),
           [WS_METHODS.projectsReadFile]: (input) =>
-            workspaceFileSystem.readFile(input).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new ProjectReadFileError({
-                    ...input,
-                    ...projectFileFailureContext(cause),
-                    cause,
-                  }),
+            Effect.andThen(
+              ensureReadable(path.resolve(input.cwd, input.relativePath)),
+              workspaceFileSystem.readFile(input).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProjectReadFileError({
+                      ...input,
+                      ...projectFileFailureContext(cause),
+                      cause,
+                    }),
+                ),
               ),
             ),
           [WS_METHODS.projectsWriteFile]: (input) =>
@@ -4701,7 +4897,30 @@ const layerWsRpc = (
               ),
             ),
           [WS_METHODS.shellOpenInEditor]: (input) => externalLauncher.launchEditor(input),
-          [WS_METHODS.filesystemGetMetadata]: (input) => workspaceFileSystem.getMetadata(input),
+          [WS_METHODS.filesystemGetMetadata]: Effect.fn("ws.filesystemGetMetadata")(function* (
+            input: FilesystemGetMetadataInput,
+          ) {
+            // Paths a confined session cannot read report no metadata, like a missing file,
+            // so one outside path does not fail the whole batch.
+            const readable = yield* Effect.forEach(
+              input.paths,
+              (targetPath) =>
+                workspaceReadAccess.ensureReadable(currentSession.scopes, targetPath).pipe(
+                  Effect.as(true),
+                  Effect.orElseSucceed(() => false),
+                ),
+              { concurrency: 8 },
+            );
+            const paths = input.paths.filter((_, index) => readable[index]);
+            const { entries } =
+              paths.length === 0
+                ? { entries: [] }
+                : yield* workspaceFileSystem.getMetadata({ paths });
+            let next = 0;
+            return {
+              entries: readable.map((allowed) => (allowed ? (entries[next++] ?? null) : null)),
+            };
+          }),
           [WS_METHODS.filesystemBrowse]: (input) =>
             workspaceEntries.browse(input).pipe(
               Effect.mapError(
@@ -4714,9 +4933,15 @@ const layerWsRpc = (
               ),
             ),
           [WS_METHODS.workspaceListFolders]: (input) => workspaceFolders.list(input),
-          [WS_METHODS.workspaceScanFolders]: (input) => workspaceFolders.scan(input),
+          [WS_METHODS.workspaceScanFolders]: (input) =>
+            Effect.andThen(ensureReadable(input.workspaceRoot), workspaceFolders.scan(input)),
           [WS_METHODS.workspaceTaskFolder]: (input) =>
-            taskFolders.find(input.worktreePath).pipe(Effect.map((taskFolder) => ({ taskFolder }))),
+            Effect.andThen(
+              ensureReadable(input.worktreePath),
+              taskFolders
+                .find(input.worktreePath)
+                .pipe(Effect.map((taskFolder) => ({ taskFolder }))),
+            ),
           [WS_METHODS.workspaceAddTaskFolderRepository]: (input) =>
             taskFolders.addRepository(input),
           [WS_METHODS.workspaceLayoutCommands]: (input) =>
@@ -4737,7 +4962,6 @@ const layerWsRpc = (
           [WS_METHODS.assetsCreateUrl]:
             /* Request instrumentation already owns the span; keep this helper in that context. */
             Effect.fnUntraced(function* (input) {
-              const path = yield* Path.Path;
               if (
                 input.resource._tag === "attachment" ||
                 input.resource._tag === "native-app-icon" ||
@@ -4749,9 +4973,18 @@ const layerWsRpc = (
                   path.isAbsolute(input.resource.path) &&
                   !isNetworkPath(input.resource.path))
               ) {
+                if (input.resource._tag === "media-file") {
+                  yield* ensureReadable(input.resource.path);
+                }
                 return yield* issueAssetUrl({ resource: input.resource });
               }
               if (input.resource._tag === "draft-workspace-file") {
+                // HTML and PDF URLs serve their directory's assets from under
+                // the root, so the root must be readable as well as the file.
+                yield* ensureReadable(
+                  input.resource.cwd,
+                  path.resolve(input.resource.cwd, input.resource.path),
+                );
                 return yield* issueAssetUrl({
                   resource: input.resource,
                   workspaceRoot: input.resource.cwd,
@@ -4811,37 +5044,47 @@ const layerWsRpc = (
                   resource: input.resource,
                 });
               }
-              return yield* issueAssetUrl({
-                resource: input.resource,
-                workspaceRoot: thread.thread.worktreePath ?? project.value.workspaceRoot,
-              });
+              const workspaceRoot = thread.thread.worktreePath ?? project.value.workspaceRoot;
+              yield* ensureReadable(
+                workspaceRoot,
+                path.resolve(workspaceRoot, input.resource.path),
+              );
+              return yield* issueAssetUrl({ resource: input.resource, workspaceRoot });
             }),
           [WS_METHODS.assetsPersistChatAttachments]: (input) =>
             persistChatAttachments(input).pipe(Effect.map((attachments) => ({ attachments }))),
           [WS_METHODS.subscribeVcsBranch]: (input) =>
-            vcsStatusBroadcaster.streamBranchStatus(input),
+            Stream.unwrap(
+              Effect.as(ensureReadable(input.cwd), vcsStatusBroadcaster.streamBranchStatus(input)),
+            ),
           [WS_METHODS.vcsRefreshBranch]: (input) =>
-            vcsStatusBroadcaster.refreshBranchStatus(input).pipe(Effect.asVoid),
+            Effect.andThen(
+              ensureReadable(input.cwd),
+              vcsStatusBroadcaster.refreshBranchStatus(input).pipe(Effect.asVoid),
+            ),
           [WS_METHODS.subscribeWorktreeSetup]: (input) => worktreeSetupTracker.stream(input),
           [WS_METHODS.worktreeSetupCancel]: (input) =>
             worktreeSetupTracker
               .cancel(input.threadId)
               .pipe(Effect.map((cancelled) => ({ cancelled }))),
           [WS_METHODS.vcsRefreshStatus]: (input) =>
-            vcsStatusBroadcaster
-              .refreshStatus(input.cwd, { localOnly: input.localOnly ?? false })
-              .pipe(
-                Effect.map((result) =>
-                  input.omitResult === true
-                    ? {
-                        omitted: true as const,
-                        ...(result.refsDigest === undefined
-                          ? {}
-                          : { refsDigest: result.refsDigest }),
-                      }
-                    : result,
+            Effect.andThen(
+              ensureReadable(input.cwd),
+              vcsStatusBroadcaster
+                .refreshStatus(input.cwd, { localOnly: input.localOnly ?? false })
+                .pipe(
+                  Effect.map((result) =>
+                    input.omitResult === true
+                      ? {
+                          omitted: true as const,
+                          ...(result.refsDigest === undefined
+                            ? {}
+                            : { refsDigest: result.refsDigest }),
+                        }
+                      : result,
+                  ),
                 ),
-              ),
+            ),
           [WS_METHODS.vcsPull]: (input) =>
             gitWorkflow.pullCurrentBranch(input.cwd).pipe(
               Effect.matchCauseEffect({
@@ -4909,7 +5152,8 @@ const layerWsRpc = (
                 )
               : gitWorkflow.preparePullRequestThread(input)
             ).pipe(Effect.tap(() => refreshStatusForCwd(input.cwd))),
-          [WS_METHODS.vcsListRefs]: (input) => gitWorkflow.listRefs(input),
+          [WS_METHODS.vcsListRefs]: (input) =>
+            Effect.andThen(ensureReadable(input.cwd), gitWorkflow.listRefs(input)),
           [WS_METHODS.vcsCreateWorktree]: (input) =>
             // A project that tracks repositories gets a task folder, as its new worktree threads do.
             taskFolders.createForProjectFolder(input, { projectCommands }).pipe(
@@ -5018,6 +5262,20 @@ const layerWsRpc = (
           [WS_METHODS.deviceAction]: (input) => deviceService.action(input),
           [WS_METHODS.subscribeDeviceState]: (_input) => DeviceService.stateStream(deviceService),
           [WS_METHODS.previewStopLocalServer]: (input) => portDiscovery.stopServer(input),
+          [WS_METHODS.homeEnable]: (input) => home.enable(input),
+          [WS_METHODS.homeDisable]: (_input) => home.disable,
+          [WS_METHODS.homeStartFresh]: (_input) => home.startFresh,
+          [WS_METHODS.fleetInvoke]: (input) => fleet.execute(input),
+          [WS_METHODS.fleetConnect]: (input) =>
+            home.available
+              ? Stream.unwrap(fleetBroker.connect(input))
+              : Stream.fail(
+                  new HomeUnavailableError({
+                    message: "Home runs only on a server the T3 Code desktop app hosts.",
+                  }),
+                ),
+          [WS_METHODS.fleetRespond]: (input) => fleetBroker.respond(input),
+          [WS_METHODS.fleetReportWatchEvents]: (input) => home.report(input),
           [WS_METHODS.subscribeDiscoveredLocalServers]: (input) =>
             Stream.callback<DiscoveredLocalServerList>((queue) =>
               Effect.gen(function* () {
@@ -5054,6 +5312,74 @@ const layerWsRpc = (
         );
       }),
     ),
+  );
+
+const layerWsJiraRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
+  ServerWsJiraRpcGroup.toLayer(
+    Effect.gen(function* () {
+      const jira = yield* JiraService.JiraService;
+      const credentials = yield* JiraUserCredentials.JiraUserCredentials;
+      const proposals = yield* JiraProposals.JiraProposals;
+      const request = { actingUserId: currentSession.userId };
+      return ServerWsJiraRpcGroup.of({
+        [WS_METHODS.jiraCapabilities]: () => jira.capabilities(request),
+        [WS_METHODS.jiraFilters]: (input) => jira.filters(input, request),
+        [WS_METHODS.jiraSetPersonalToken]: (input) => credentials.set(currentSession.userId, input),
+        [WS_METHODS.jiraTestPersonalToken]: () => credentials.test(currentSession.userId),
+        [WS_METHODS.jiraClearPersonalToken]: () => credentials.clear(currentSession.userId),
+        [WS_METHODS.jiraCreateMeta]: (input) => jira.createMeta(input, request),
+        [WS_METHODS.jiraDecideProposal]: (input) =>
+          Effect.annotateCurrentSpan("orchestration_v2.thread_id", input.threadId).pipe(
+            Effect.andThen(proposals.decide(currentSession.userId, input)),
+          ),
+      });
+    }),
+  );
+
+const layerWsInsightsRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
+  ServerWsInsightsRpcGroup.toLayer(
+    Effect.gen(function* () {
+      const insights = yield* InsightsService.InsightsService;
+      // Recorded as who decided; the admin dev credential has no user.
+      const actor = currentSession.userId ?? null;
+      return ServerWsInsightsRpcGroup.of({
+        [WS_METHODS.insightsOverview]: (input) => insights.overview(input),
+        [WS_METHODS.insightsConfig]: () => insights.config,
+        [WS_METHODS.insightsUpdateSettings]: (input) => insights.updateSettings(input, actor),
+        [WS_METHODS.insightsSetProjectEnabled]: (input) => insights.setProjectEnabled(input, actor),
+        [WS_METHODS.insightsRescanProject]: (input) => insights.rescanProject(input),
+        [WS_METHODS.insightsUpdateContributor]: (input) => insights.updateContributor(input, actor),
+        [WS_METHODS.insightsMergeContributors]: (input) => insights.mergeContributors(input),
+      });
+    }),
+  );
+
+const layerWsFactoriesRpc = (currentSession: EnvironmentAuth.AuthenticatedSession) =>
+  ServerWsFactoriesRpcGroup.toLayer(
+    Effect.gen(function* () {
+      const factories = yield* FactoryService.FactoryService;
+      const skills = yield* FactorySkillStore.FactorySkillStore;
+      return ServerWsFactoriesRpcGroup.of({
+        [WS_METHODS.factoriesList]: (input) => factories.list(input.projectId),
+        [WS_METHODS.factoriesRead]: (input) => factories.read(input.factoryId),
+        [WS_METHODS.factoriesSave]: (input) => factories.save(input),
+        [WS_METHODS.factoriesDelete]: (input) => factories.delete(input.factoryId),
+        [WS_METHODS.factoriesSkillsList]: (input) => skills.list(input),
+        [WS_METHODS.factoriesSkillsRead]: (input) => skills.read(input),
+        [WS_METHODS.factoriesSkillsSave]: (input) => skills.save(input),
+        [WS_METHODS.factoriesSkillsDelete]: (input) => skills.delete(input),
+        [WS_METHODS.factoriesWorkItemsList]: (input) => factories.listWorkItems(input),
+        [WS_METHODS.factoriesWorkItemsRead]: (input) => factories.readWorkItem(input.workItemId),
+        [WS_METHODS.factoriesWorkItemsCreate]: (input) => factories.createWorkItem(input),
+        // Recorded as who answered; the admin dev credential has no user.
+        [WS_METHODS.factoriesWorkItemsAnswerGate]: (input) =>
+          factories.answerWorkItemGate(currentSession.userId ?? null, input),
+        [WS_METHODS.factoriesWorkItemsDismissFailure]: (input) =>
+          factories.setWorkItemFailureDismissed(currentSession.userId ?? null, input),
+        [WS_METHODS.factoriesWorkItemsDrop]: (input) =>
+          factories.dropWorkItem(currentSession.userId ?? null, input),
+      });
+    }),
   );
 
 // Default socket-level Defect frames end every pending client request.
@@ -5175,18 +5501,17 @@ export const makeWsRoute = <E, R>(
           }),
         ),
       );
+      // A socket keeps the scopes it was opened with. When the session is
+      // revoked or its user's access changes, close it so the client
+      // reconnects under its current access.
       return yield* Effect.acquireUseRelease(
         sessions.markConnected(session.sessionId),
         () =>
           Effect.raceFirst(
             framedRpcWebSocketHttpEffect,
-            sessions.awaitInvalidation(session.sessionId, session.proofKeyThumbprint).pipe(
-              Effect.as(HttpServerResponse.empty()),
-              Effect.catchTags({
-                SessionCredentialVerificationError: (error) =>
-                  failEnvironmentInternal("internal_error", error),
-              }),
-            ),
+            serverAuth
+              .awaitSessionAccessChange(session)
+              .pipe(Effect.as(HttpServerResponse.empty())),
           ),
         () => sessions.markDisconnected(session.sessionId),
       );
@@ -5214,6 +5539,19 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
+    const diffWalkthroughs = yield* DiffWalkthroughService.DiffWalkthroughService;
+    const diffWalkthroughWriter = yield* DiffWalkthroughWriter.DiffWalkthroughWriter;
+    const diffWalkthroughRuns = yield* DiffWalkthroughRunService.DiffWalkthroughRunService;
+    const jira = yield* JiraService.JiraService;
+    const jiraCredentials = yield* JiraUserCredentials.JiraUserCredentials;
+    const jiraProposals = yield* JiraProposals.JiraProposals;
+    const insights = yield* InsightsService.InsightsService;
+    const factories = yield* FactoryService.FactoryService;
+    const factorySkills = yield* FactorySkillStore.FactorySkillStore;
+    const home = yield* HomeService.HomeService;
+    const fleet = yield* FleetService.FleetService;
+    const fleetBroker = yield* FleetBroker.FleetBroker;
+    const triggerTemplates = yield* TriggerTemplates.TriggerTemplateService;
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
       RpcServer.make(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
@@ -5231,53 +5569,91 @@ export const layer = Layer.unwrap(
                   connection.directFileAttachments,
                 ),
               ),
-            ).pipe(
-              // Handler-context reporters see only request defects, not server-wide defects.
-              Layer.provide(DefectReporter.layer),
-              Layer.provide(AcpRegistrySessions.layer),
-              Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
-              // Installs outlive the connection that started them and lock across clients.
-              Layer.provide(
-                Layer.succeed(
-                  ProviderMaintenanceRunner.ProviderMaintenanceRunner,
-                  providerMaintenanceRunner,
+            )
+              .pipe(
+                // Handler-context reporters see only request defects, not server-wide defects.
+                Layer.provide(DefectReporter.layer),
+                Layer.provide(AcpRegistrySessions.layer),
+                Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
+                // Installs outlive the connection that started them and lock across clients.
+                Layer.provide(
+                  Layer.succeed(
+                    ProviderMaintenanceRunner.ProviderMaintenanceRunner,
+                    providerMaintenanceRunner,
+                  ),
                 ),
-              ),
-              Layer.provide(Layer.succeed(NpmRelease.NpmRelease, npmRelease)),
-              Layer.provide(Layer.succeed(ServerSelfUpdate.ServerSelfUpdate, serverSelfUpdate)),
-              // Share server-lifetime PR caches so WS mutations invalidate every client's HTTP diffs.
-              Layer.provide(Layer.succeed(PullRequestService.PullRequestService, pullRequests)),
-              Layer.provide(Layer.succeed(IssueService.IssueService, issues)),
-              Layer.provide(Layer.succeed(ThreadIssueService.ThreadIssueService, threadIssues)),
-              Layer.provide(
-                Layer.succeed(IssueTrackerConnections.IssueTrackerConnections, issueTrackers),
-              ),
-              Layer.provide(OtlpEndpointCheck.layer),
-              Layer.provide(
-                Layer.succeed(
-                  PullRequestReviewGuideService.PullRequestReviewGuideService,
-                  reviewGuides,
+                Layer.provide(Layer.succeed(NpmRelease.NpmRelease, npmRelease)),
+                Layer.provide(Layer.succeed(ServerSelfUpdate.ServerSelfUpdate, serverSelfUpdate)),
+                // Share server-lifetime PR caches so WS mutations invalidate every client's HTTP diffs.
+                Layer.provide(Layer.succeed(PullRequestService.PullRequestService, pullRequests)),
+                Layer.provide(Layer.succeed(IssueService.IssueService, issues)),
+                Layer.provide(Layer.succeed(ThreadIssueService.ThreadIssueService, threadIssues)),
+                Layer.provide(
+                  Layer.succeed(IssueTrackerConnections.IssueTrackerConnections, issueTrackers),
                 ),
-              ),
-              Layer.provide(Layer.succeed(PeerLinks.PeerLinks, peerLinks)),
-              Layer.provide(Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests)),
-              Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
-              Layer.provide(Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing)),
-              Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
-              Layer.provide(
-                SourceControlDiscovery.layer.pipe(
-                  Layer.provide(
-                    SourceControlProviderRegistry.layer.pipe(
-                      Layer.provide(SourceControlBuiltInDrivers.layer),
-                      Layer.provideMerge(GitVcsDriver.layer),
-                      Layer.provide(
-                        VcsDriverRegistry.layer.pipe(Layer.provide(VcsProjectConfig.layer)),
+                Layer.provide(OtlpEndpointCheck.layer),
+                Layer.provide(
+                  Layer.succeed(
+                    PullRequestReviewGuideService.PullRequestReviewGuideService,
+                    reviewGuides,
+                  ),
+                ),
+                Layer.provide(Layer.succeed(PeerLinks.PeerLinks, peerLinks)),
+                Layer.provide(Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests)),
+                Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
+                Layer.provide(
+                  Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing),
+                ),
+                Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
+              )
+              .pipe(
+                // Shared with MCP, so an agent's write reaches every subscribed client.
+                Layer.provide(
+                  Layer.succeed(DiffWalkthroughService.DiffWalkthroughService, diffWalkthroughs),
+                ),
+                // Shared, so a run started by one client is the one every subscriber sees.
+                Layer.provide(
+                  Layer.succeed(
+                    DiffWalkthroughRunService.DiffWalkthroughRunService,
+                    diffWalkthroughRuns,
+                  ),
+                ),
+                Layer.provide(
+                  Layer.succeed(DiffWalkthroughWriter.DiffWalkthroughWriter, diffWalkthroughWriter),
+                ),
+                // Shared, so every client reads through the same Jira caches.
+                Layer.provide(Layer.succeed(JiraService.JiraService, jira)),
+                Layer.provide(
+                  Layer.succeed(JiraUserCredentials.JiraUserCredentials, jiraCredentials),
+                ),
+                // Shared, so decisions on one proposal from several clients run one at a time.
+                Layer.provide(Layer.succeed(JiraProposals.JiraProposals, jiraProposals)),
+                // Reads and writes one project's `.t3/triggers/` files, shared across clients.
+                Layer.provide(
+                  Layer.succeed(TriggerTemplates.TriggerTemplateService, triggerTemplates),
+                ),
+                // Shared with the ingestion worker, so a reset cursor drops its walk in progress.
+                Layer.provide(Layer.succeed(InsightsService.InsightsService, insights)),
+                Layer.provide(Layer.succeed(FactoryService.FactoryService, factories)),
+                Layer.provide(Layer.succeed(FactorySkillStore.FactorySkillStore, factorySkills)),
+                // Shared with /mcp, so Home's grant, relay, and watches are one per server.
+                Layer.provide(Layer.succeed(HomeService.HomeService, home)),
+                Layer.provide(Layer.succeed(FleetService.FleetService, fleet)),
+                Layer.provide(Layer.succeed(FleetBroker.FleetBroker, fleetBroker)),
+                Layer.provide(
+                  SourceControlDiscovery.layer.pipe(
+                    Layer.provide(
+                      SourceControlProviderRegistry.layer.pipe(
+                        Layer.provide(SourceControlBuiltInDrivers.layer),
+                        Layer.provideMerge(GitVcsDriver.layer),
+                        Layer.provide(
+                          VcsDriverRegistry.layer.pipe(Layer.provide(VcsProjectConfig.layer)),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
           ),
         ),
       ),
