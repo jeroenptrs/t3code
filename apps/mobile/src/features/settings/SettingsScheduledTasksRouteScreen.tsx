@@ -144,9 +144,9 @@ import {
   formatTriggerSummary,
   TRIGGER_SOURCE_LABELS,
 } from "./scheduledTaskPresentation";
-import { ScheduledTaskTemplates } from "./ScheduledTaskTemplates";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { connectedFactoryListsAtom } from "../../state/factories";
+import { ScheduledTaskTemplates as TriggerTemplates } from "./ScheduledTaskTemplates";
 
 type ScheduledTaskRoutes = {
   SettingsScheduledTaskNew: undefined;
@@ -837,7 +837,7 @@ export function SettingsScheduledTasksRouteScreen() {
               : gt`No environments match these filters. Change the filter above.`}
           </Text>
         )}
-        <ScheduledTaskTemplates
+        <TriggerTemplates
           targets={visibleEnvironments.map((environment) => ({
             environment,
             projectIds: projectIdsFor(environment.environmentId),
@@ -1239,7 +1239,7 @@ function TaskForm({
         withEventTypeDrafts(
           draft.schedule.mode,
           draft.schedule.eventTypes,
-        draft.schedule.triggerFilters,
+          draft.schedule.triggerFilters,
         ),
         draft.schedule.mode,
       );
@@ -1504,7 +1504,7 @@ function TaskForm({
                   },
                   ...DAYS.map((day) => ({
                     id: String(day.index),
-                    title: weekdayLabel(day.index, locale),
+                    title: weekdayShortLabel(day.index, locale),
                     attributes: { keepsMenuPresented: true },
                     state: draft.schedule.weekdays.includes(day.index)
                       ? ("on" as const)
@@ -1746,20 +1746,20 @@ function TaskForm({
                   }))
                 }
               />
-            <TriggerFilterRows
-              source={draft.schedule.mode}
-              filters={draft.schedule.triggerFilters}
-              disabled={saving}
-              onChange={(update) =>
-                setDraft((current) => ({
-                  ...current,
-                  schedule: {
-                    ...current.schedule,
-                    triggerFilters: update(current.schedule.triggerFilters),
-                  },
-                }))
-              }
-            />
+              <TriggerFilterRows
+                source={draft.schedule.mode}
+                filters={draft.schedule.triggerFilters}
+                disabled={saving}
+                onChange={(update) =>
+                  setDraft((current) => ({
+                    ...current,
+                    schedule: {
+                      ...current.schedule,
+                      triggerFilters: update(current.schedule.triggerFilters),
+                    },
+                  }))
+                }
+              />
             </>
           ) : draft.schedule.mode === "manual" ? (
             <Text className="border-t border-border-subtle px-4 py-3 text-sm text-foreground-muted">
@@ -1918,24 +1918,24 @@ function TaskForm({
             }}
           />
           {workItemTarget ? null : (
-          <PickerRow
-            label={gt`Model`}
-            borderTop
-            value={
-              modelOptions.find(
-                (option) =>
-                  option.selection.instanceId === shownSelection?.instanceId &&
-                  option.selection.model === shownSelection?.model,
-              )?.label ??
-              shownSelection?.model ??
-              (modelOptions.length ? gt`Choose model` : gt`No models available`)
-            }
-            onPress={() => navigation.navigate("SettingsScheduledTaskModel")}
-            // The saved selection only seeds new threads; bound runs ignore it.
-            disabled={
-              saving || dictationPending || environmentUnavailable || draft.threadId !== null
-            }
-          />
+            <PickerRow
+              label={gt`Model`}
+              borderTop
+              value={
+                modelOptions.find(
+                  (option) =>
+                    option.selection.instanceId === shownSelection?.instanceId &&
+                    option.selection.model === shownSelection?.model,
+                )?.label ??
+                shownSelection?.model ??
+                (modelOptions.length ? gt`Choose model` : gt`No models available`)
+              }
+              onPress={() => navigation.navigate("SettingsScheduledTaskModel")}
+              // The saved selection only seeds new threads; bound runs ignore it.
+              disabled={
+                saving || dictationPending || environmentUnavailable || draft.threadId !== null
+              }
+            />
           )}
         </SettingsSection>
 
@@ -1946,14 +1946,14 @@ function TaskForm({
               workItemTarget
                 ? gt`Each run adds a work item to this factory. Its Foreman picks the thread, workspace, and model.`
                 : draft.threadMode === "new_thread"
-                ? gt`Each run starts a new thread.`
-                : draft.threadMode === "continue"
-                  ? draft.threadId === null
-                    ? gt`Runs continue one conversation. The first run starts the thread. Deleting it also deletes this task.`
-                    : gt`Runs continue one conversation. Deleting it also deletes this task.`
-                  : draft.threadId === null
-                    ? gt`Runs share one thread, each in a fresh session without earlier runs' context. The first run starts the thread. Deleting it also deletes this task.`
-                    : gt`Runs share one thread, each in a fresh session without earlier runs' context. Deleting it also deletes this task.`
+                  ? gt`Each run starts a new thread.`
+                  : draft.threadMode === "continue"
+                    ? draft.threadId === null
+                      ? gt`Runs continue one conversation. The first run starts the thread. Deleting it also deletes this task.`
+                      : gt`Runs continue one conversation. Deleting it also deletes this task.`
+                    : draft.threadId === null
+                      ? gt`Runs share one thread, each in a fresh session without earlier runs' context. The first run starts the thread. Deleting it also deletes this task.`
+                      : gt`Runs share one thread, each in a fresh session without earlier runs' context. Deleting it also deletes this task.`
             }
           >
             {offersThreadModes ? (
@@ -2061,69 +2061,69 @@ function TaskForm({
         ) : null}
 
         {workItemTarget ? null : (
-        <SettingsSection title={gt`Workspace`}>
+          <SettingsSection title={gt`Workspace`}>
             <SettingsSelectRow
-            label={gt`Run in`}
-            value={
-              draft.workspace === "worktree"
-                ? gt`New worktree`
-                : draft.workspace === "root"
-                  ? gt`Project checkout`
-                  : gt`Specific checkout`
-            }
-            actions={[
-              {
-                id: "worktree",
-                title: gt`New worktree`,
-                state: draft.workspace === "worktree" ? "on" : undefined,
-              },
-              {
-                id: "root",
-                title: gt`Project checkout`,
-                state: draft.workspace === "root" ? "on" : undefined,
-              },
-              {
-                id: "existing_worktree",
-                title: gt`Specific checkout`,
-                state: draft.workspace === "existing_worktree" ? "on" : undefined,
-              },
-            ]}
-            onSelect={(id) => {
-              if (id === "worktree" || id === "root" || id === "existing_worktree")
-                setDraft((current) => ({ ...current, workspace: id }));
-            }}
-          />
-          {draft.workspace === "worktree" ? (
-            <PickerRow
-              label={gt`Base branch`}
-              value={resolveNewTaskBranchLabel(
-                {
-                  branchName: automaticBaseRefLoading ? null : worktreeBaseRef,
-                  startFromOrigin: draft.startFromOrigin,
-                  workspaceMode: "worktree",
-                },
-                m,
-              )}
-              borderTop
-              disabled={!draft.projectId || saving || dictationPending || environmentUnavailable}
-              onPress={() => navigation.navigate("SettingsScheduledTaskBranch")}
-            />
-          ) : null}
-          {draft.workspace === "existing_worktree" ? (
-            <FormField
-              label={gt`Checkout path`}
-              disabled={saving}
-              value={draft.checkoutPath}
-              borderTop
-              onChange={(checkoutPath) =>
-                setEnvironmentDraft((current) => ({
-                  ...current,
-                  checkoutPath: resolvePastedPath(current.checkoutPath, checkoutPath),
-                }))
+              label={gt`Run in`}
+              value={
+                draft.workspace === "worktree"
+                  ? gt`New worktree`
+                  : draft.workspace === "root"
+                    ? gt`Project checkout`
+                    : gt`Specific checkout`
               }
+              actions={[
+                {
+                  id: "worktree",
+                  title: gt`New worktree`,
+                  state: draft.workspace === "worktree" ? "on" : undefined,
+                },
+                {
+                  id: "root",
+                  title: gt`Project checkout`,
+                  state: draft.workspace === "root" ? "on" : undefined,
+                },
+                {
+                  id: "existing_worktree",
+                  title: gt`Specific checkout`,
+                  state: draft.workspace === "existing_worktree" ? "on" : undefined,
+                },
+              ]}
+              onSelect={(id) => {
+                if (id === "worktree" || id === "root" || id === "existing_worktree")
+                  setDraft((current) => ({ ...current, workspace: id }));
+              }}
             />
-          ) : null}
-        </SettingsSection>
+            {draft.workspace === "worktree" ? (
+              <PickerRow
+                label={gt`Base branch`}
+                value={resolveNewTaskBranchLabel(
+                  {
+                    branchName: automaticBaseRefLoading ? null : worktreeBaseRef,
+                    startFromOrigin: draft.startFromOrigin,
+                    workspaceMode: "worktree",
+                  },
+                  m,
+                )}
+                borderTop
+                disabled={!draft.projectId || saving || dictationPending || environmentUnavailable}
+                onPress={() => navigation.navigate("SettingsScheduledTaskBranch")}
+              />
+            ) : null}
+            {draft.workspace === "existing_worktree" ? (
+              <FormField
+                label={gt`Checkout path`}
+                disabled={saving}
+                value={draft.checkoutPath}
+                borderTop
+                onChange={(checkoutPath) =>
+                  setEnvironmentDraft((current) => ({
+                    ...current,
+                    checkoutPath: resolvePastedPath(current.checkoutPath, checkoutPath),
+                  }))
+                }
+              />
+            ) : null}
+          </SettingsSection>
         )}
 
         {draft.schedule.mode === "fixed_time" ? (
@@ -2313,9 +2313,9 @@ function EnvironmentTasks({
         ? await runNow({ environmentId, input: { id: task.id } })
         : action === "fire"
           ? await fireCurrent({ environmentId, input: { id: task.id } })
-        : action === "toggle"
-          ? await setEnabled({ environmentId, input: { id: task.id, enabled: !task.enabled } })
-          : await remove({ environmentId, input: { id: task.id } });
+          : action === "toggle"
+            ? await setEnabled({ environmentId, input: { id: task.id, enabled: !task.enabled } })
+            : await remove({ environmentId, input: { id: task.id } });
     failure(
       action === "run"
         ? gt`Could not run task`
@@ -2421,8 +2421,8 @@ function EnvironmentTasks({
                       },
                     ]
                   : task.schedule.type === "webhook" || isTriggerFilterMode(task.schedule.type)
-                  ? []
-                  : [{ id: "run", title: gt`Run now`, attributes: { disabled: !canOperate } }]),
+                    ? []
+                    : [{ id: "run", title: gt`Run now`, attributes: { disabled: !canOperate } }]),
                 {
                   id: "delete",
                   title: gt`Delete`,
