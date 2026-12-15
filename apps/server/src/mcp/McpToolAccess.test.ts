@@ -18,16 +18,21 @@ import {
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 import { McpSchema, McpServer, Tool, Toolkit } from "effect/ai";
 
 import * as McpToolkitSupport from "../../testkit/McpToolkitSupport.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ProviderContinuationService from "../orchestration-v2/ProviderContinuationService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
@@ -693,6 +698,58 @@ it.layer(makeLinkedProbeServer())("linked tool access", (it) => {
     call(tool, scope, args).pipe(Effect.map((outcome) => expect(outcome).toBe(expected))),
   );
 });
+
+it.effect("a woken caller waits up to 60 seconds for its own continuation run to commit", () =>
+  Effect.gen(function* () {
+    const otherInstance = {
+      ...ended,
+      thread: { ...ended.thread!, providerInstanceId: claudeInstanceId },
+    };
+    const waits = yield* Queue.unbounded<void>();
+    const settled = yield* Deferred.make<void>();
+    // False when the call ends without waiting, so a missing wait fails here instead of hanging.
+    const waitsOnContinuation = (fiber: Fiber.Fiber<unknown, unknown>) =>
+      Effect.raceFirst(
+        Queue.take(waits).pipe(Effect.as(true)),
+        Fiber.await(fiber).pipe(Effect.as(false)),
+      );
+
+    yield* Effect.gen(function* () {
+      const timedOut = yield* Effect.forkChild(call("acts_as_caller", ended), {
+        startImmediately: true,
+      });
+      expect(yield* waitsOnContinuation(timedOut)).toBe(true);
+      yield* TestClock.adjust("60 seconds");
+      expect(yield* Fiber.join(timedOut)).toBe("parent_not_active");
+
+      expect(yield* call("acts_as_caller", otherInstance)).toBe("parent_not_active");
+      expect(yield* Queue.size(waits)).toBe(0);
+
+      const committing = yield* Effect.forkChild(call("acts_as_caller", ended), {
+        startImmediately: true,
+      });
+      expect(yield* waitsOnContinuation(committing)).toBe(true);
+      yield* seedRun(yield* ProjectionStore.ProjectionStoreV2, endedThreadId, "running");
+      yield* Deferred.succeed(settled, undefined);
+      expect(yield* Fiber.join(committing)).toBe("ran");
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          probeServer(),
+          Layer.succeed(ProviderContinuationService.ProviderContinuationService, {
+            awaitSettled: (threadId) =>
+              threadId === endedThreadId
+                ? Queue.offer(waits, undefined).pipe(
+                    Effect.andThen(Deferred.await(settled)),
+                    Effect.as(true),
+                  )
+                : Effect.succeed(false),
+          }),
+        ),
+      ),
+    );
+  }),
+);
 
 it.effect("refuses to build a thread-bound tool that outside clients would be offered", () =>
   Effect.gen(function* () {
