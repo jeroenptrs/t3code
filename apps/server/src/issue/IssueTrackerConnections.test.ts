@@ -199,7 +199,6 @@ describe("IssueTrackerConnections", () => {
   // Fork: Jira signs in with the server's reader identity, not a credential saved in Settings.
   it.effect("reports a server-managed tracker as connected without a stored credential", () => {
     const JIRA = IssueTrackerKind.make("jira");
-    const secrets: Array<string> = [];
     const tracker = {
       kind: JIRA,
       standalone: {
@@ -217,24 +216,20 @@ describe("IssueTrackerConnections", () => {
     } as unknown as StandaloneIssueTrackerApi;
     const layer = IssueTrackerConnections.layer.pipe(
       Layer.provideMerge(IssueTrackerBindings.layer),
+      Layer.provideMerge(ServerSecretStore.layer),
       Layer.provideMerge(
         Layer.mergeAll(
           SqlitePersistence.layerMemory,
+          ServerConfig.layerTest(process.cwd(), {
+            prefix: "t3-issue-tracker-connections-test-",
+          }),
           Layer.succeed(
             IssueTrackerRegistry.IssueTrackerRegistry,
             IssueTrackerRegistry.fromTrackers([tracker]),
           ),
-          Layer.mock(ServerSecretStore.ServerSecretStore)({
-            get: (name) => Effect.sync(() => (secrets.push(name), Option.none())),
-            set: (name) => Effect.sync(() => void secrets.push(name)),
-            remove: (name) => Effect.sync(() => void secrets.push(name)),
-          }),
-          Layer.succeed(
-            SecureRandom.SecureRandom,
-            SecureRandom.make((size) => new Uint8Array(size)),
-          ),
         ),
       ),
+      Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     );
     return Effect.gen(function* () {
       const connections = yield* IssueTrackerConnections.IssueTrackerConnections;
@@ -252,7 +247,7 @@ describe("IssueTrackerConnections", () => {
           detail: "Jira is connected through the server's configuration.",
         });
       }
-      // The refused disconnect left the binding, and nothing touched the secret store.
+      // The refused disconnect left the binding, and no secret was saved.
       expect(yield* connections.list).toMatchObject({
         trackers: [
           {
@@ -267,7 +262,7 @@ describe("IssueTrackerConnections", () => {
         accounts: [],
         bindings: { work: { tracker: JIRA, scope: "ABC" } },
       });
-      expect(secrets).toEqual([]);
+      expect(yield* readSecrets).toEqual({});
     }).pipe(Effect.provide(layer));
   });
 });
