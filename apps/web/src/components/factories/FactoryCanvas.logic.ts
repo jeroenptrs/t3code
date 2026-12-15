@@ -1,16 +1,22 @@
+import {
+  factoryRoleLabel,
+  implementationLabel,
+  latestImplementation,
+} from "@t3tools/client-runtime/factories";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
-import { implementationLabel, latestImplementation } from "@t3tools/client-runtime/factories";
 import type { EnvironmentId, ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
+  type Factory,
+  FACTORY_FOREMAN_ROLE,
   type FactoryRoleName,
   type FactoryThread,
   type WorkItemSummary,
-  type Factory,
-  FACTORY_FOREMAN_ROLE,
 } from "@t3tools/contracts/factories";
-import { m } from "../../i18n/messages";
-import { msg } from "gt-react";
+
+import { mSource, msg } from "gt-react";
+
+import type { MessageResolver } from "../../i18n/messages";
 
 export const CANVAS_NODE_WIDTH = 148;
 export const CANVAS_NODE_HEIGHT = 44;
@@ -71,7 +77,7 @@ export const canvasRoles = (factory: Factory): ReadonlyArray<FactoryRoleName> =>
     .map((role) => role.role);
 
 /** Layered left to right: triggers, the Foreman, its roles and the gate, the output. */
-export function factoryGraph(input: FactoryGraphInput): FactoryGraph {
+export function factoryGraph(input: FactoryGraphInput, m: MessageResolver = mSource): FactoryGraph {
   const triggers = [
     ...input.scheduledTaskIds.map((taskId) => ({
       id: triggerNodeId(taskId),
@@ -307,6 +313,7 @@ function buildState(
   graph: FactoryGraph,
   items: ReadonlyArray<WorkItemSummary>,
   activity: OwnedActivity,
+  m: MessageResolver,
 ): FactoryGraphState {
   const onEdge = new Map<string, ItemOnEdge[]>();
   for (const item of items) {
@@ -386,6 +393,7 @@ const UNLIT_EDGE: CanvasEdgeState = { lit: false, title: null, more: 0, threadId
 export function factoryGraphState(
   graph: FactoryGraph,
   input: FactoryGraphStateInput,
+  m: MessageResolver = mSource,
 ): FactoryGraphState {
   const activity = emptyActivity();
   scanActivity(
@@ -395,7 +403,7 @@ export function factoryGraphState(
     outputThreadOf(input.items),
     input.shells,
   );
-  return buildState(graph, input.items, activity);
+  return buildState(graph, input.items, activity, m);
 }
 
 const sameGraph = (a: FactoryGraph, b: FactoryGraph) =>
@@ -428,7 +436,7 @@ export type FactoryCanvasInput = FactoryGraphInput & FactoryGraphStateInput;
  * A stateful selector for one canvas. It returns the previous state while nothing the canvas shows
  * changed, and when only the shells changed it scans them once without allocating.
  */
-export function createFactoryCanvasSelector() {
+export function createFactoryCanvasSelector(m: MessageResolver = mSource) {
   let previous: FactoryGraphState | null = null;
   let previousInput: FactoryCanvasInput | null = null;
   let roles: ReadonlyMap<ThreadId, FactoryRoleName> = new Map();
@@ -457,9 +465,9 @@ export function createFactoryCanvasSelector() {
     if (previous !== null && definitionSame && workSame && activitySame) return previous;
     if (!activitySame) [activity, scratch] = [scratch, activity];
 
-    let graph = previous !== null && definitionSame ? previous.graph : factoryGraph(input);
+    let graph = previous !== null && definitionSame ? previous.graph : factoryGraph(input, m);
     if (previous !== null && sameGraph(previous.graph, graph)) graph = previous.graph;
-    const next = buildState(graph, input.items, activity);
+    const next = buildState(graph, input.items, activity, m);
     if (
       previous !== null &&
       graph === previous.graph &&
