@@ -896,12 +896,12 @@ export const layerWithOptions = (
             if (Option.getOrElse(backgroundWait, () => false)) {
               capabilities.add("background-wait");
             }
-                if (jiraConfigured) capabilities.add("jira");
+            if (jiraConfigured) capabilities.add("jira");
             const subagent = yield* projectionStore.getThread(threadId).pipe(
               Effect.map((thread) => thread.lineage.relationshipToParent === "subagent"),
               Effect.orElseSucceed(() => false),
             );
-                const factoryRole = yield* factoryRoleOf(threadId);
+            const factoryRole = yield* factoryRoleOf(threadId);
             const existing = yield* mcpSessions.read(threadId);
             if (existing !== undefined) {
               // Reserve before async validation so release cannot revoke between validation and reservation.
@@ -934,22 +934,22 @@ export const layerWithOptions = (
                 // secret store, so an interruption before the caller gets the credential
                 // releases the reservation, as during resolution.
                 yield* Effect.gen(function* () {
-                      yield* mcpSessions.set(
-                        withFactoryRole(
-                          {
-                    ...existing,
-                    mcpProject,
-                    ...gatewaySignInRequiredFor(threadId),
-                    tools: yield* routeThroughGateway(
-                      threadId,
-                      providerInstanceId,
-                      existing,
-                      tools,
-                    ),
-                          },
-                          factoryRole,
+                  yield* mcpSessions.set(
+                    withFactoryRole(
+                      {
+                        ...existing,
+                        mcpProject,
+                        ...gatewaySignInRequiredFor(threadId),
+                        tools: yield* routeThroughGateway(
+                          threadId,
+                          providerInstanceId,
+                          existing,
+                          tools,
                         ),
-                      );
+                      },
+                      factoryRole,
+                    ),
+                  );
                 }).pipe(
                   Effect.onInterrupt(() =>
                     Effect.sync(() =>
@@ -978,29 +978,29 @@ export const layerWithOptions = (
               capabilities,
               subagent,
             });
-                yield* mcpSessions.set(
-                  withFactoryRole(
-                    {
-              ...credential.config,
-              subagent,
-              mcpProject,
-              ...gatewaySignInRequiredFor(threadId),
-              tools: yield* routeThroughGateway(
-                threadId,
-                providerInstanceId,
-                credential.config,
-                tools,
-              ),
-              hasPendingWake: projectionStore
-                .getThreadRecords(threadId, ["runs", "subagents"])
-                .pipe(
-                  Effect.map(delegatedTaskWillWake),
-                  Effect.orElseSucceed(() => false),
-                ),
-                    },
-                    factoryRole,
+            yield* mcpSessions.set(
+              withFactoryRole(
+                {
+                  ...credential.config,
+                  subagent,
+                  mcpProject,
+                  ...gatewaySignInRequiredFor(threadId),
+                  tools: yield* routeThroughGateway(
+                    threadId,
+                    providerInstanceId,
+                    credential.config,
+                    tools,
                   ),
-                );
+                  hasPendingWake: projectionStore
+                    .getThreadRecords(threadId, ["runs", "subagents"])
+                    .pipe(
+                      Effect.map(delegatedTaskWillWake),
+                      Effect.orElseSucceed(() => false),
+                    ),
+                },
+                factoryRole,
+              ),
+            );
             reserveMcpCredential(threadId, credential.config.providerSessionId);
             return { mcpCredentialId: credential.config.providerSessionId, issued: true };
           }),
