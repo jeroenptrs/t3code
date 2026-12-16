@@ -273,16 +273,16 @@ function resolveT3McpToolPresentation(
     jiraTarget !== null
       ? `${fallbackVerb} ${jiraTarget}`
       : sentence === undefined
-      ? `${fallbackVerb} ${pullRequestNumber === null ? detail : `${shortLabel} #${pullRequestNumber}`}`
-      : pullRequestNumber !== null && sentence.changeRequest !== undefined
-        ? resolve(
-            sentence.changeRequest({
-              status: statusKey,
-              changeRequest: shortLabel,
-              number: String(pullRequestNumber),
-            }),
-          )
-        : resolve(sentence.detail({ status: statusKey }));
+        ? `${fallbackVerb} ${pullRequestNumber === null ? detail : `${shortLabel} #${pullRequestNumber}`}`
+        : pullRequestNumber !== null && sentence.changeRequest !== undefined
+          ? resolve(
+              sentence.changeRequest({
+                status: statusKey,
+                changeRequest: shortLabel,
+                number: String(pullRequestNumber),
+              }),
+            )
+          : resolve(sentence.detail({ status: statusKey }));
   return {
     displayName,
     icon: definition.icon,
