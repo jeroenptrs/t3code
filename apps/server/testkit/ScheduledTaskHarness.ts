@@ -344,9 +344,8 @@ function makeScheduledTaskDepsLayer(options: ScheduledTaskDepsOptions = {}) {
         Layer.succeed(ProjectSetupScriptRunner.ProjectSetupScriptRunner, {
           runForThread: () => Effect.succeed({ status: "no-script" as const }),
         }),
-        Layer.succeed(
-          TextGeneration.TextGeneration,
-          TextGenerationOperations.fromRunner("ScheduledTaskHarness", (request) =>
+        Layer.succeed(TextGeneration.TextGeneration, {
+          ...TextGenerationOperations.fromRunner("ScheduledTaskHarness", (request) =>
             TextGenerationOperations.decodeJsonReply(
               request,
               "ScheduledTaskHarness",
@@ -355,7 +354,8 @@ function makeScheduledTaskDepsLayer(options: ScheduledTaskDepsOptions = {}) {
                 : JSON.stringify({ branch: "scheduled-branch" }),
             ),
           ),
-        ),
+          investigationRefusal: () => Effect.succeed(null),
+        }),
         IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)),
       ).pipe(
         Layer.provideMerge(layerOrchestrator),
