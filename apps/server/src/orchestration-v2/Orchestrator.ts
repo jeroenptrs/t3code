@@ -284,6 +284,7 @@ import {
   ProjectionStoreReadError,
   ProjectionStoreThreadNotFoundError,
   ProjectionStoreV2,
+  type ProjectionStoreV2Error,
   type ProjectionRecordField,
   type ProjectionTimelinePage,
   type ProjectionTimelinePageOptions,
@@ -1046,25 +1047,25 @@ function decideIssueWatches(
     host: command.host.trim().toLowerCase(),
     scope: command.scope.trim(),
     key: command.key.trim(),
-      };
+  };
   if (command.type === "thread.issue-watch.sync") {
     if (existing?.startedAt !== command.startedAt) return null;
     return command.watch === null ? others : [...others, { ...key, ...command.watch }];
-    }
+  }
   if (!command.watching) return existing === undefined ? null : others;
   if (existing !== undefined) return null;
   // Changes count from now: the first read takes the issue's status and assignee as it finds them.
-      const startedAt = DateTime.formatIso(now);
+  const startedAt = DateTime.formatIso(now);
   return [
     ...watches,
     {
       ...key,
-        startedAt,
-        updatedThrough: null,
-        statusCategory: null,
-        assigneeAccountId: null,
-        commentsThrough: startedAt,
-        wakes: 0,
+      startedAt,
+      updatedThrough: null,
+      statusCategory: null,
+      assigneeAccountId: null,
+      commentsThrough: startedAt,
+      wakes: 0,
     },
   ];
 }
@@ -13275,21 +13276,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
       effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
     ) {
-      const parentProjection = yield* projectionStore
+      const mapParentReadError = Effect.mapError(
+        (cause: ProjectionStoreV2Error) =>
+          new OrchestratorProjectionError({ threadId: command.parentThreadId, cause }),
+      );
+      const namedProjection = yield* projectionStore
         .getRunProviderRecords(command.parentThreadId, command.parentRunId, command.parentNodeId)
-        .pipe(
-          Effect.mapError(
-            (cause) => new OrchestratorProjectionError({ threadId: command.parentThreadId, cause }),
-          ),
-        );
-      const namedRun = parentProjection.runs.find(
+        .pipe(mapParentReadError);
+      const namedRun = namedProjection.runs.find(
         (candidate) => candidate.id === command.parentRunId,
       );
       // A woken turn's call can pass the MCP check while its ended run's completion is queued and
       // reach here after the run that continued that provider conversation started.
       const continuingRun =
         namedRun?.status === "completed"
-          ? parentProjection.runs.find(
+          ? (yield* projectionStore
+              .getThreadRecords(command.parentThreadId, ["runs"])
+              .pipe(mapParentReadError)).runs.find(
               (candidate) =>
                 candidate.ordinal > namedRun.ordinal &&
                 isActiveRun(candidate) &&
@@ -13300,6 +13303,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           : undefined;
       const parentRun = continuingRun ?? namedRun;
       const parentNodeId = continuingRun?.rootNodeId ?? command.parentNodeId;
+      const parentProjection =
+        continuingRun === undefined
+          ? namedProjection
+          : yield* projectionStore
+              .getRunProviderRecords(command.parentThreadId, continuingRun.id, parentNodeId)
+              .pipe(mapParentReadError);
       if (
         parentRun === undefined ||
         !(isActiveRun(parentRun) || (yield* backgroundSubagentOutlivesRun(parentRun)))
