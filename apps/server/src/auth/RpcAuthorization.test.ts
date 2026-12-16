@@ -88,6 +88,23 @@ describe("RPC authorization scopes", () => {
     );
   });
 
+  it("lets operators run triggers but leaves trigger templates to factory managers", () => {
+    for (const method of [
+      WS_METHODS.triggersSave,
+      WS_METHODS.triggersSetEnabled,
+      WS_METHODS.triggersDelete,
+      WS_METHODS.triggersRunNow,
+      WS_METHODS.triggersFireCurrent,
+      WS_METHODS.triggersRaise,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
+    }
+    expect(requiredScopeForRpcMethod(WS_METHODS.triggerTemplatesList)).toBe(AuthFactoriesReadScope);
+    for (const method of [WS_METHODS.triggerTemplatesSave, WS_METHODS.triggerTemplatesDelete]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthFactoriesManageScope);
+    }
+  });
+
   it("lets readers watch diff walkthroughs and operators write them", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.diffWalkthroughSubscribe)).toBe(
       AuthOrchestrationReadScope,
