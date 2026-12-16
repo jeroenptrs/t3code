@@ -495,7 +495,7 @@ function issueWatchTasks(
   return (watches ?? []).map((watch) => ({
     taskId: `jira-issue-watch:${watch.host}/${watch.key}`,
     description: `Watching Jira issue ${watch.key}`,
-            kind: "monitor" as const,
-            awaited: true as const,
+    kind: "monitor" as const,
+    awaited: true as const,
   }));
 }
