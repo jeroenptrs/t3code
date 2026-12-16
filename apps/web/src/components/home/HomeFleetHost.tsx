@@ -15,10 +15,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { isElectron } from "../../env";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { useThreadShells } from "../../state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { homeEnvironment, liveShellEnvironmentIdsAtom } from "../../state/home";
 import { serverEnvironment } from "../../state/server";
+import { environmentThreadShells } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { diffWatchedThreads, homeWatchKey, type WatchedThreadState } from "./homeWatch";
 
@@ -133,7 +133,7 @@ function HomeWatchReporter({
   readonly environmentId: EnvironmentId;
   readonly home: HomeSettings;
 }) {
-  const shells = useThreadShells();
+  const shells = useAtomValue(environmentThreadShells.threadShellsAtom);
   const liveEnvironmentIds = useAtomValue(liveShellEnvironmentIdsAtom);
   const { environments } = useEnvironments();
   // Watches that exist when the reporter starts only set a baseline.
