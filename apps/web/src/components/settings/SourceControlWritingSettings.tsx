@@ -438,8 +438,7 @@ export function SourceControlWritingSettingsSection() {
                         projectAgentProviders.some(
                           (provider) => provider.instanceId === candidate.instanceId,
                         ) &&
-                        reviewGuideModelDisabledReason(candidate.instanceId, candidate.model) ===
-                          null;
+                    reviewGuideModelDisabledReason(candidate.instanceId, candidate.model) === null;
                       const seed = seedCandidates.find(isUsableSeed) ?? reviewGuideSelection;
                       const reason = reviewGuideModelDisabledReason(seed.instanceId, seed.model);
                       if (reason) {
