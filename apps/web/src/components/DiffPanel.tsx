@@ -1337,7 +1337,7 @@ export default function DiffPanel({
   const walkthroughAtom = useMemo(
     () =>
       showWalkthrough && walkthroughTarget !== null && walkthroughEnvironmentId !== null
-      ? diffWalkthroughAtom(walkthroughEnvironmentId, walkthroughTarget)
+        ? diffWalkthroughAtom(walkthroughEnvironmentId, walkthroughTarget)
         : null,
     [showWalkthrough, walkthroughEnvironmentId, walkthroughTarget],
   );
@@ -1387,7 +1387,7 @@ export default function DiffPanel({
       return {
         kind: "loading",
         label: `Loading changes (${total - remainingFileCount} of ${total} files)...`,
-  };
+      };
     }
     return {
       kind: "ready",
