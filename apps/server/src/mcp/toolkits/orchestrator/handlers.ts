@@ -266,7 +266,9 @@ const handlers = {
     (input, _environmentId, read) =>
       Effect.map(McpInvocationContext.McpInvocationContext, (scope) => {
         const page = OrchestratorMcpService.threadReadPageFor(scope, input, read);
-        return scope.threadGroups === true ? page : { ...page, thread: withoutGroup(page.thread) };
+          return scope.threadGroups === true
+            ? page
+            : { ...page, thread: withoutGroup(page.thread) };
       }),
   ),
   ),
