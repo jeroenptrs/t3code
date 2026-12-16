@@ -86,6 +86,23 @@ describe("RPC authorization scopes", () => {
     );
   });
 
+  it("lets operators run triggers but leaves trigger templates to factory managers", () => {
+    for (const method of [
+      WS_METHODS.triggersSave,
+      WS_METHODS.triggersSetEnabled,
+      WS_METHODS.triggersDelete,
+      WS_METHODS.triggersRunNow,
+      WS_METHODS.triggersFireCurrent,
+      WS_METHODS.triggersRaise,
+    ]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthOrchestrationOperateScope);
+    }
+    expect(requiredScopeForRpcMethod(WS_METHODS.triggerTemplatesList)).toBe(AuthFactoriesReadScope);
+    for (const method of [WS_METHODS.triggerTemplatesSave, WS_METHODS.triggerTemplatesDelete]) {
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthFactoriesManageScope);
+    }
+  });
+
   it("lets readers watch diff walkthroughs and operators write them", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.diffWalkthroughSubscribe)).toBe(
       AuthOrchestrationReadScope,
@@ -706,12 +723,12 @@ describe("Factories authorization", () => {
   it.effect(
     "lets an administrator save a factory and its skills, create work items, answer gates, dismiss failures, and drop items",
     () =>
-    Effect.gen(function* () {
-      const handled: Array<string> = [];
-      const client = yield* clientWith(AuthUserRoleScopes.administrator, handled);
-      yield* client[WS_METHODS.factoriesSave](save);
-      yield* client[WS_METHODS.factoriesWorkItemsCreate](create);
-      yield* client[WS_METHODS.factoriesWorkItemsAnswerGate](answer);
+      Effect.gen(function* () {
+        const handled: Array<string> = [];
+        const client = yield* clientWith(AuthUserRoleScopes.administrator, handled);
+        yield* client[WS_METHODS.factoriesSave](save);
+        yield* client[WS_METHODS.factoriesWorkItemsCreate](create);
+        yield* client[WS_METHODS.factoriesWorkItemsAnswerGate](answer);
         yield* client[WS_METHODS.factoriesWorkItemsDismissFailure](dismiss);
         yield* client[WS_METHODS.factoriesWorkItemsDrop](drop);
         yield* client[WS_METHODS.factoriesSkillsSave](skillSave);
@@ -725,7 +742,7 @@ describe("Factories authorization", () => {
           "skills.save",
           "skills.delete",
         ]);
-    }).pipe(Effect.scoped),
+      }).pipe(Effect.scoped),
   );
 });
 describe("settings mutation authorization", () => {
