@@ -448,8 +448,8 @@ export async function resolveInitialServerAuthGateState(): Promise<ServerAuthGat
     // With Entra sign-in on, a pairing token cannot open a browser session.
     // Fall through so the bootstrap strips it and asks for sign-in instead.
     if (currentSession.auth.entraSignIn !== true) {
-    return { status: "requires-auth", auth: currentSession.auth };
-  }
+      return { status: "requires-auth", auth: currentSession.auth };
+    }
     explicitPairingRequested = false;
   }
 
