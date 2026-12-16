@@ -3298,7 +3298,7 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
                         hasBrowserTools,
                         delivered,
                         dropped?.text,
-                      mcpSession?.capabilities,
+                        mcpSession?.capabilities,
                         mcpSession?.factoryRole,
                       );
               const compacted = resume === undefined && prompt === undefined;
