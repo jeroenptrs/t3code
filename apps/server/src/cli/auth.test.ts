@@ -12,11 +12,9 @@ import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as TestConsole from "effect/testing/TestConsole";
-import * as Command from "effect/cli/Command";
+import { runCliWith } from "../binCli.ts";
 
-import { cli } from "../binCli.ts";
-
-const runCli = (args: ReadonlyArray<string>) => Command.runWith(cli, { version: "0.0.0" })(args);
+const runCli = (args: ReadonlyArray<string>) => runCliWith(args, { version: "0.0.0" });
 
 // Each Console.log call is one entry, so the latest command's output is the last one.
 const lastOutput = Effect.map(
