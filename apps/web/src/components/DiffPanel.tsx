@@ -1445,7 +1445,10 @@ export default function DiffPanel({
     AuthOrchestrationOperateScope,
   );
   // Guides and walkthroughs share one set of preferences, read for this thread's project.
-  const serverSettings = serverConfig?.settings ?? null;
+  const serverSettings = useAtomValue(
+    serverEnvironment.configValueAtom(walkthroughEnvironmentId),
+    (config) => config?.settings ?? null,
+  );
   const walkthroughInstructions =
     serverSettings === null
       ? ""
