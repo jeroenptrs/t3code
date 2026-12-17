@@ -153,6 +153,10 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t3 auth session issue",
   "t3 auth session list",
   "t3 auth session revoke",
+  // Fork: Entra portal users.
+  "t3 auth user",
+  "t3 auth user list",
+  "t3 auth user provision-admin",
   "t3 environment",
   "t3 environment name",
   "t3 environment link",
