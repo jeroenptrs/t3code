@@ -272,6 +272,8 @@ export interface EnvironmentThreadShell {
   readonly branchPullRequest?: ThreadLinkedPullRequest | null;
   /** Absent from rows built before issue linking; the server sends an empty list. */
   readonly issues?: ReadonlyArray<import("@t3tools/contracts/issue").ThreadIssueLink>;
+  /** Fork: the linked issues the server watches for the thread. */
+  readonly issueWatches?: OrchestrationV2ThreadShell["issueWatches"];
   /**
    * Server-tracked visited watermark. `undefined` means the environment's
    * server predates visited tracking and clients should fall back to any
@@ -407,6 +409,7 @@ export function presentThreadShell(
         ? branchPullRequest
         : null,
     issues: thread.issues ?? [],
+    ...(thread.issueWatches === undefined ? {} : { issueWatches: thread.issueWatches }),
     lineage: thread.lineage,
     forkedFrom: thread.forkedFrom,
     linkOrigin: thread.linkOrigin ?? null,
