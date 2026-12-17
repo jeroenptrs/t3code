@@ -277,6 +277,7 @@ it.effect(
 
       const textGen = yield* makeLazyProviderTextGeneration({
         driver: DRIVER,
+        investigationRefusal: null,
         load: Effect.gen(function* () {
           loadAttempts += 1;
           const attempt = loadAttempts;
@@ -298,6 +299,8 @@ it.effect(
             generateBranchName: () => unsupported("generateBranchName"),
             generateThreadTitle: () => Effect.succeed({ title: `title:${dep.label}` }),
             generateReviewGuide: () => unsupported("generateReviewGuide"),
+            generateDiffWalkthrough: () => unsupported("generateDiffWalkthrough"),
+            investigationRefusal: null,
             generateTranscriptionPostProcessing: () =>
               unsupported("generateTranscriptionPostProcessing"),
           } satisfies ProviderTextGeneration;
