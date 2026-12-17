@@ -76,7 +76,10 @@ const make = Effect.gen(function* () {
       );
       if (project === null) return null;
       const identity =
-        project.repositoryIdentity ?? (yield* repositoryIdentities.resolve(project.workspaceRoot));
+        project.repositoryIdentity ??
+        (yield* repositoryIdentities
+          .resolve(project.workspaceRoot)
+          .pipe(Effect.orElseSucceed(() => null)));
       const kind = identity?.provider;
       if (!identity || !isSourceControlProviderKind(kind)) return null;
       return sourceControlDefinitions.changeRequestHost(identity, kind);
