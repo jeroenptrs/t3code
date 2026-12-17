@@ -27,6 +27,7 @@ import {
   makeLazyProviderAdapter,
   makeLazyProviderTextGeneration,
 } from "@t3tools/provider-core/server/lazyAdapter";
+import { cannotInvestigate } from "@t3tools/provider-core/server/textGeneration";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
@@ -588,6 +589,7 @@ export const OpenCodeDriver: ProviderDriver<
       resolveRuntime,
       yield* makeLazyProviderTextGeneration({
         driver: DRIVER_KIND,
+        investigationRefusal: cannotInvestigate("OpenCode"),
         load: Effect.promise(() => import("./textGeneration.ts")).pipe(
           Effect.flatMap(({ makeOpenCodeTextGeneration }) =>
             makeOpenCodeTextGeneration(effectiveConfig).pipe(
@@ -598,6 +600,7 @@ export const OpenCodeDriver: ProviderDriver<
       }),
       yield* makeLazyProviderTextGeneration({
         driver: DRIVER_KIND,
+        investigationRefusal: cannotInvestigate("OpenCode"),
         load: Effect.promise(() => import("./v2/textGeneration.ts")).pipe(
           Effect.flatMap(({ make }) =>
             make().pipe(Effect.provideService(OpenCode2Server.OpenCode2Server, openCode2Server)),

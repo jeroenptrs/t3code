@@ -17,6 +17,7 @@ import {
   makeLazyProviderAdapter,
   makeLazyProviderTextGeneration,
 } from "@t3tools/provider-core/server/lazyAdapter";
+import { cannotInvestigate } from "@t3tools/provider-core/server/textGeneration";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import type { CursorAdapterDriverEnv } from "./adapter.ts";
@@ -239,6 +240,7 @@ export const CursorDriver: ProviderDriver<
     });
     const textGeneration = yield* makeLazyProviderTextGeneration({
       driver: DRIVER_KIND,
+      investigationRefusal: cannotInvestigate("Cursor"),
       load: Effect.promise(() => import("./textGeneration.ts")).pipe(
         Effect.flatMap(({ makeCursorTextGeneration }) =>
           makeCursorTextGeneration(
