@@ -22,9 +22,11 @@ import {
 } from "./sdk.ts";
 import { museModelCapabilities, resolveMuseReasoningEffort } from "./modelCatalog.ts";
 import { isMuseUsageLimitFailure } from "./usageLimits.ts";
-import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import {
   cannotInvestigate,
+  type ProviderTextGeneration,
+} from "@t3tools/provider-core/server/textGeneration";
+import {
   generatedThreadTitle,
   investigationUnsupported,
   timeoutResponse,

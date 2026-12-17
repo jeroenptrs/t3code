@@ -167,6 +167,8 @@ export const makeLazyProviderAdapter = Effect.fn("ProviderAdapter.makeLazy")(fun
 
 export interface LazyProviderTextGenerationOptions<E, R> {
   readonly driver: ProviderDriverKind;
+  /** Known without loading the service, so a caller can refuse before preparing a checkout. */
+  readonly investigationRefusal: string | null;
   readonly load: Effect.Effect<ProviderTextGeneration, E, R | Scope.Scope>;
 }
 
@@ -232,6 +234,11 @@ export const makeLazyProviderTextGeneration = Effect.fn("ProviderTextGeneration.
         Effect.flatMap(resolve("generateReviewGuide"), (service) =>
           service.generateReviewGuide(input),
         ),
+      generateDiffWalkthrough: (input) =>
+        Effect.flatMap(resolve("generateDiffWalkthrough"), (service) =>
+          service.generateDiffWalkthrough(input),
+        ),
+      investigationRefusal: options.investigationRefusal,
     } satisfies ProviderTextGeneration;
   },
 );
