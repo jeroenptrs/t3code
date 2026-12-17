@@ -188,3 +188,7 @@ export interface ProviderTextGeneration {
    */
   readonly investigationRefusal: string | null;
 }
+
+/** Why a provider with no read-only tool mode cannot write a guide or walkthrough. */
+export const cannotInvestigate = (provider: string) =>
+  `${provider} cannot investigate a checkout read-only. Choose another guide and walkthrough model, or source control writer model when none is set.`;
