@@ -8,7 +8,11 @@ import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { formatGeneratedBranchName, sanitizeFeatureBranchName } from "@t3tools/shared/git";
 import { extractJsonObject } from "@t3tools/shared/schemaJson";
 
-import type { DiffWalkthroughGenerationResult, ProviderTextGeneration } from "./textGeneration.ts";
+import {
+  cannotInvestigate,
+  type DiffWalkthroughGenerationResult,
+  type ProviderTextGeneration,
+} from "./textGeneration.ts";
 import {
   buildBranchNamePrompt,
   buildCommitMessagePrompt,
@@ -52,10 +56,6 @@ export interface Request<S extends Schema.Top> {
 }
 
 const INVESTIGATION_TIMEOUT_MS = 15 * 60_000;
-
-/** Why a provider with no read-only tool mode cannot write a guide or walkthrough. */
-export const cannotInvestigate = (provider: string) =>
-  `${provider} cannot investigate a checkout read-only. Choose another guide and walkthrough model, or source control writer model when none is set.`;
 
 export const investigationUnsupported = (operation: Operation, provider: string) =>
   new TextGenerationError({ operation, detail: cannotInvestigate(provider) });

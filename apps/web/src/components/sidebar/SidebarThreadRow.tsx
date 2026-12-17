@@ -675,7 +675,8 @@ export function SortableThreadRow(
 /** A row outside the sortable list, such as under a factory. It reads the live shell too. */
 export function StaticThreadRow(props: Omit<SidebarThreadRowProps, "sortable">) {
   const thread =
-    useThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id)) ?? props.thread;
+    useQuietThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id)) ??
+    props.thread;
   return <SidebarThreadRow key={props.variant} {...props} thread={thread} />;
 }
 export type SidebarSweepAction = "settle" | "unsettle" | "unsnooze";

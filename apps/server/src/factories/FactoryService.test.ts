@@ -1,57 +1,58 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { AuthUserId } from "@t3tools/contracts/authUser";
 import {
-  type FactoryRoleFile,
-  type FactorySaveInput,
-  makeFactoryId,
-  type WorkItemTriggerSource,
-  WorkItemId,
-  type WorkItem,
-  FOREMAN_RESULT_OUTPUT_SCHEMA,
-} from "@t3tools/contracts/factories";
-import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
-import {
+  CommandId,
   ProjectId,
+  RunId,
   RuntimeRequestId,
   ScheduledTaskId,
   ThreadId,
-  CommandId,
-  RunId,
 } from "@t3tools/contracts/baseSchemas";
+import {
+  FOREMAN_RESULT_OUTPUT_SCHEMA,
+  type FactoryRoleFile,
+  type FactorySaveInput,
+  makeFactoryId,
+  type WorkItem,
+  WorkItemId,
+  type WorkItemTriggerSource,
+} from "@t3tools/contracts/factories";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import type { ServerProvider } from "@t3tools/contracts/server";
-import { AuthUserId } from "@t3tools/contracts/authUser";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Path from "effect/Path";
-import * as SqlClient from "effect/sql/SqlClient";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as SqlClient from "effect/sql/SqlClient";
 
+import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
+import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
+import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
+import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
-import * as FactoryService from "./FactoryService.ts";
-import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
-import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
-import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
-import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
-import * as ServerConfig from "../config.ts";
-import * as FactorySkillStore from "./FactorySkillStore.ts";
 import { parseSkillFile } from "./factoryFiles.ts";
-import { builtinSkills } from "./skills/index.ts";
+import * as FactoryService from "./FactoryService.ts";
+import * as FactorySkillStore from "./FactorySkillStore.ts";
 import { rolePresets } from "./roles/index.ts";
-import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapter.ts";
-import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
+import { builtinSkills } from "./skills/index.ts";
 
 const codex = ProviderInstanceId.make("codex");
 const provider: ServerProvider = {
