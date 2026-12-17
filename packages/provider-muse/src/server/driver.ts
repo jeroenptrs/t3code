@@ -17,6 +17,7 @@ import {
   makeLazyProviderAdapter,
   makeLazyProviderTextGeneration,
 } from "@t3tools/provider-core/server/lazyAdapter";
+import { cannotInvestigate } from "@t3tools/provider-core/server/textGeneration";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
@@ -236,6 +237,7 @@ export const MuseDriver: ProviderDriver<
     });
     const textGeneration = yield* makeLazyProviderTextGeneration({
       driver: DRIVER_KIND,
+      investigationRefusal: cannotInvestigate("Muse Code"),
       load: Effect.promise(() => import("./textGeneration.ts")).pipe(
         Effect.flatMap(({ makeMuseTextGeneration }) =>
           makeMuseTextGeneration(effectiveConfig, {
