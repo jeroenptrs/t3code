@@ -46,6 +46,7 @@ import * as Feedback from "../feedback/FeedbackService.ts";
 import * as GitManager from "../git/GitManager.ts";
 import * as ServerHttp from "../http.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
+import * as PullRequestAutoWalkthrough from "../orchestration-v2/PullRequestAutoWalkthrough.ts";
 import * as PullRequestSyncReactor from "../orchestration-v2/PullRequestSyncReactor.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
@@ -146,6 +147,7 @@ const makeLayerPullRequestsSupport = (
     PullRequestSyncReactor.layer.pipe(
       Layer.provide(layerGitManager),
       Layer.provide(layerPullRequestsOverride),
+      Layer.provide(Layer.mock(PullRequestAutoWalkthrough.PullRequestAutoWalkthrough)({})),
     ),
     WorkspaceFolders.layer,
   ).pipe(Layer.provideMerge(layerSupport));
