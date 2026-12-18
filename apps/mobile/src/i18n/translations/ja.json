@@ -1459,7 +1459,7 @@
   "67b629d0f2dcabdb": "依頼したとき",
   "0c642bfe7530bfda": "依頼すると短いレポートが表示され、承認した場合に送信します。",
   "7649181bd2173f19": "自動",
-  "a0d235e2e38f9a13": "手動",
+  "a0d235e2e38f9a13": "Manual",
   "148bd28258dc8545": "Google など、T3 Code によるクライアント登録を許可しないサーバー向けに、サーバーで登録したクライアントを使います。",
   "3fbece5efdbb9f6a": "発行者はサーバー自身と異なる場合だけ、トークンエンドポイントは発行者のアドレスと異なる場合だけ設定してください。",
   "2658bf077d28e922": "サーバーが OAuth でサインインし、許可している場合、T3 Code が自動でクライアントを登録します。",
@@ -12701,5 +12701,6 @@
   "bb3f5a193f3b35e1": "This trigger no longer exists.",
   "207af9f54782b49e": "Save the trigger to get its webhook URL.",
   "d45eaefaaea31167": "scheduled tasks",
-  "2fa02ab595a3f643": "trigger"
+  "2fa02ab595a3f643": "trigger",
+  "8e07f9aad9c41d36": "On trigger"
 }
