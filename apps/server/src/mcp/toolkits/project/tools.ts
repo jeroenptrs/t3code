@@ -1,17 +1,13 @@
 import { McpAttachmentInput } from "../attachment/input.ts";
 import {
-  clampedPositiveInt,
   GitRefName,
   FleetProjectListInput,
   FleetThreadLaunchResult,
   NonNegativeInt,
-  ModelSelection,
   PROJECT_TRACKED_FOLDERS_MAX,
   TrimmedNonEmptyString,
   OrchestrationV2DelegatedFrom,
   OrchestrationV2WorkflowOrigin,
-  OrchestrationV2RunStatus,
-  OrchestrationV2ThreadLaunchWorkspaceStrategy,
   RuntimeMode,
   ProviderInteractionMode,
   Project,

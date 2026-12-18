@@ -323,6 +323,7 @@ const layerFor = (
               host: "gitlab.example.com",
               remote: `https://gitlab.example.com/acme/${id}`,
               repositoryKey: null,
+              credentialScope: "",
             })),
           ),
       }),

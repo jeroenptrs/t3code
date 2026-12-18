@@ -1776,17 +1776,16 @@ export const loadThreadPageRecords = Effect.fn("OrchestratorMcpService.loadThrea
         runtimeRequestStatuses: ["pending"],
       }),
       threadManagement.getRunCount(input.threadId),
-    ]).pipe(Effect.mapError(threadManagementFailure));
+    ]);
     const { providerTurns } =
       records.runs.length === 0
         ? { providerTurns: [] }
-        : yield* threadManagement
-            .getProjectThreadRecords(ref, ["providerTurns"], {
-              providerTurnAttemptIds: records.runs.flatMap((run) => run.activeAttemptId ?? []),
-            })
-            .pipe(Effect.mapError(threadManagementFailure));
+        : yield* threadManagement.getProjectThreadRecords(ref, ["providerTurns"], {
+            providerTurnAttemptIds: records.runs.flatMap((run) => run.activeAttemptId ?? []),
+          });
     return { target: { ...records, providerTurns }, runCount };
   },
+  Effect.mapError(threadManagementFailure),
 );
 
 const make = Effect.gen(function* () {
