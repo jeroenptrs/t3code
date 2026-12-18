@@ -1452,7 +1452,7 @@
   "67b629d0f2dcabdb": "När jag ber om det",
   "0c642bfe7530bfda": "När du ber om det visas en kort rapport som du kan godkänna och skicka.",
   "7649181bd2173f19": "Automatisk",
-  "a0d235e2e38f9a13": "Manuell",
+  "a0d235e2e38f9a13": "Manual",
   "148bd28258dc8545": "Använd en klient du registrerat hos servern, för servrar som Googles som inte låter T3 Code registrera en.",
   "3fbece5efdbb9f6a": "Ange utfärdaren bara om det inte är servern själv, och tokenslutpunkten bara om den inte finns på utfärdarens adress.",
   "2658bf077d28e922": "T3 Code registrerar själv en klient när servern loggar in med OAuth och tillåter det.",
@@ -13290,5 +13290,6 @@
   "56a77ef228ed7571": "Title",
   "ef53a25087bebe35": "Request",
   "b5efea82ba7bd51c": "What should the factory do?",
-  "783fedf8b7858d5f": "Create work item"
+  "783fedf8b7858d5f": "Create work item",
+  "8e07f9aad9c41d36": "On trigger"
 }

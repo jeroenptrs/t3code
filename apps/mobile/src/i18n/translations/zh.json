@@ -1448,7 +1448,7 @@
   "67b629d0f2dcabdb": "当我要求时",
   "0c642bfe7530bfda": "当你要求时，会先看到一份简短报告，经你批准后再发送。",
   "7649181bd2173f19": "自动",
-  "a0d235e2e38f9a13": "手动",
+  "a0d235e2e38f9a13": "Manual",
   "148bd28258dc8545": "对于 Google 等不允许 T3 Code 注册客户端的服务器，请使用你在服务器上注册的客户端。",
   "3fbece5efdbb9f6a": "仅当签发方不是服务器本身时才设置签发方，仅当令牌端点不在签发方地址上时才设置令牌端点。",
   "2658bf077d28e922": "当服务器使用 OAuth 登录并允许时，T3 Code 会自行注册客户端。",
@@ -12589,5 +12589,6 @@
   "56a77ef228ed7571": "Title",
   "ef53a25087bebe35": "Request",
   "b5efea82ba7bd51c": "What should the factory do?",
-  "783fedf8b7858d5f": "Create work item"
+  "783fedf8b7858d5f": "Create work item",
+  "8e07f9aad9c41d36": "On trigger"
 }

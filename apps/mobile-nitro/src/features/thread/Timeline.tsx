@@ -236,6 +236,8 @@ const SUMMARY_TOOL_SYMBOL = {
   device: "iphone",
   "pull-request": "arrow.triangle.pull",
   "t3-code": "sparkles",
+  // The fork does not ship mobile Jira UI; its tools show as any other T3 tool.
+  jira: "sparkles",
 } as const;
 
 // apps/mobile's toolGroupSummarySymbolName.
@@ -275,6 +277,10 @@ function summarySymbol(kind: ToolGroupSummaryKind): string {
     case "dynamic-tool":
     case "update":
     case "mixed":
+    case "jira":
+    case "link-jira":
+    case "unlink-jira":
+    case "list-jira":
       return "hammer";
   }
 }
