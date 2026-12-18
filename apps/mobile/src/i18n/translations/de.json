@@ -1475,7 +1475,7 @@
   "67b629d0f2dcabdb": "Wenn ich darum bitte",
   "0c642bfe7530bfda": "Wenn du darum bittest, siehst du einen kurzen Bericht und sendest ihn, wenn du zustimmst.",
   "7649181bd2173f19": "Automatisch",
-  "a0d235e2e38f9a13": "Manuell",
+  "a0d235e2e38f9a13": "Manual",
   "148bd28258dc8545": "Nutze einen Client, den du beim Server registriert hast, für Server wie die von Google, bei denen T3 Code keinen registrieren kann.",
   "3fbece5efdbb9f6a": "Gib den Aussteller nur an, wenn es nicht der Server selbst ist, und den Token-Endpunkt nur, wenn er nicht unter der Adresse des Ausstellers liegt.",
   "2658bf077d28e922": "T3 Code registriert selbst einen Client, wenn sich der Server per OAuth anmeldet und das erlaubt.",
@@ -13481,5 +13481,6 @@
   "56a77ef228ed7571": "Title",
   "ef53a25087bebe35": "Request",
   "b5efea82ba7bd51c": "What should the factory do?",
-  "783fedf8b7858d5f": "Create work item"
+  "783fedf8b7858d5f": "Create work item",
+  "8e07f9aad9c41d36": "On trigger"
 }
