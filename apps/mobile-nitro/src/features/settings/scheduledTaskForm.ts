@@ -81,6 +81,9 @@ export function scheduleDraftForTask(task: Pick<ScheduledTask, "schedule">): Sch
         filters: webhookFilterDrafts(task.schedule.filters),
         savedFilters: webhookFilterDrafts(task.schedule.filters),
       };
+    // Fork trigger schedules have no editor in this client.
+    default:
+      return DEFAULT_SCHEDULE;
   }
 }
 
@@ -225,6 +228,8 @@ export function describeSchedule(
   }
   if (task.schedule.type === "interval")
     return formatScheduledTaskInterval(task.schedule.everyMs, resolve);
+  if (task.schedule.type === "manual") return resolve(msg("Manual"));
+  if (task.schedule.type !== "fixed_time") return resolve(msg("On trigger"));
   const days = task.schedule.weekdays?.length
     ? repeatLabel(task.schedule.weekdays, resolve, locale)
     : resolve(msg("Every day"));

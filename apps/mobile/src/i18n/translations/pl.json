@@ -1457,7 +1457,7 @@
   "67b629d0f2dcabdb": "Gdy zapytam",
   "0c642bfe7530bfda": "Gdy zapytasz, widzisz krótki raport i wysyłasz go po zatwierdzeniu.",
   "7649181bd2173f19": "Automatycznie",
-  "a0d235e2e38f9a13": "Ręcznie",
+  "a0d235e2e38f9a13": "Manual",
   "148bd28258dc8545": "Użyj klienta zarejestrowanego na serwerze, dla serwerów takich jak Google, które nie pozwalają T3 Code zarejestrować własnego.",
   "3fbece5efdbb9f6a": "Podaj wystawcę tylko wtedy, gdy nie jest nim sam serwer, a endpoint tokenów tylko wtedy, gdy nie znajduje się pod adresem wystawcy.",
   "2658bf077d28e922": "T3 Code sam rejestruje klienta, gdy serwer loguje przez OAuth i na to pozwala.",
@@ -9057,5 +9057,6 @@
   "bb3f5a193f3b35e1": "This trigger no longer exists.",
   "207af9f54782b49e": "Save the trigger to get its webhook URL.",
   "d45eaefaaea31167": "scheduled tasks",
-  "2fa02ab595a3f643": "trigger"
+  "2fa02ab595a3f643": "trigger",
+  "8e07f9aad9c41d36": "On trigger"
 }
