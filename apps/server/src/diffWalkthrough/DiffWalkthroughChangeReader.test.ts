@@ -97,6 +97,7 @@ const readerWith = (stubs: Stubs) =>
                 stubs.resolveTurnRange ?? (() => Effect.die("not resolved in this test")),
             }),
             Layer.mock(PullRequestService.PullRequestService)({
+              pollsChecks: () => false,
               detail: () =>
                 Effect.succeed({ headSha: stubs.headSha } as unknown as PullRequestDetail),
               diff: (input) =>
