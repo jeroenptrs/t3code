@@ -241,6 +241,7 @@ const makeLayer = (input: {
           getThreadShell: (id) => Effect.succeed(id === threadId ? thread : null),
         }),
         Layer.mock(PullRequestService.PullRequestService)({
+          pollsChecks: () => false,
           detail: () =>
             (input.currentHead === undefined
               ? Effect.succeed(repositories.headSha)

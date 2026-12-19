@@ -95,7 +95,7 @@ const run = (
             } as never;
           }),
       }),
-      Layer.mock(PullRequestService.PullRequestService)({}),
+      Layer.mock(PullRequestService.PullRequestService)({ pollsChecks: () => false }),
       Layer.mock(TriggerSources.TriggerSources)({
         observeNeutral: (input) =>
           Effect.sync(() => {
