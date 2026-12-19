@@ -310,6 +310,7 @@ const layerFor = (
     Layer.provide(layerJira(jira)),
     Layer.provide(
       Layer.mock(PullRequestService.PullRequestService)({
+        pollsChecks: () => false,
         providerProjects: () =>
           Effect.succeed(
             projects.map(({ id, root, stub }) => ({
