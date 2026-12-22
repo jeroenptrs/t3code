@@ -45,7 +45,6 @@ import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as TriggerSources from "../triggers/TriggerSources.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
-import * as PullRequestAutoWalkthrough from "./PullRequestAutoWalkthrough.ts";
 import { isTerminalRunStatus } from "./ThreadManagementService.ts";
 
 const SLOW_SYNC_INTERVAL_MS = 15 * 60 * 1_000;
@@ -518,7 +517,6 @@ export const make = Effect.gen(function* () {
   const pullRequests = yield* PullRequestService.PullRequestService;
   const git = yield* GitManager.GitManager;
   const random = yield* SecureRandom.SecureRandom;
-  const autoWalkthrough = yield* PullRequestAutoWalkthrough.PullRequestAutoWalkthrough;
   const triggerSources = yield* Effect.serviceOption(TriggerSources.TriggerSources);
 
   const lastSyncedAt = new Map<string, number>();
@@ -804,8 +802,6 @@ export const make = Effect.gen(function* () {
           ),
         { discard: true },
       );
-      // The entries hold the snapshots from before this read, so a new link still reads as new.
-      yield* autoWalkthrough.observe({ key, reference: ref, summary, entries });
     }, Effect.withSpan("PullRequestSyncReactor.syncGroup"));
 
     const skips = new Map<string, { count: number; readonly key: string }>();

@@ -124,13 +124,11 @@ import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 import { PullRequestsToolkit } from "./toolkits/pullRequests/tools.ts";
 import * as IssuesHandlers from "./toolkits/issues/handlers.ts";
 import { IssuesToolkit } from "./toolkits/issues/tools.ts";
-import * as DiffWalkthroughHandlers from "./toolkits/diffWalkthrough/handlers.ts";
 import * as JiraIdentities from "../jira/JiraIdentities.ts";
 import * as JiraIssuesHandlers from "./toolkits/jiraIssues/handlers.ts";
 import { JiraIssuesToolkit } from "./toolkits/jiraIssues/tools.ts";
 import * as FactoriesHandlers from "./toolkits/factories/handlers.ts";
 import { FactoriesToolkit } from "./toolkits/factories/tools.ts";
-import { DiffWalkthroughToolkit } from "./toolkits/diffWalkthrough/tools.ts";
 import * as DeviceHandlers from "./toolkits/device/handlers.ts";
 import {
   DeviceScreenshotTool,
@@ -1736,10 +1734,6 @@ export const layerPullRequestsToolkit = servedToolkitRegistration(
 ).pipe(Layer.provide(PullRequestWatchService.layer));
 
 const layerIssuesToolkit = servedToolkitRegistration(IssuesToolkit, IssuesHandlers.layer);
-const layerDiffWalkthroughToolkit = servedToolkitRegistration(
-  DiffWalkthroughToolkit,
-  DiffWalkthroughHandlers.layer,
-);
 
 // Fork-only: Jira watches and write proposals, offered only where Jira is configured.
 const layerJiraIssuesToolkit = Layer.unwrap(
@@ -1818,7 +1812,6 @@ export const layerTools = Layer.mergeAll(
   layerWorktreeToolkitRegistration,
   layerPullRequestsToolkit,
   layerIssuesToolkit,
-  layerDiffWalkthroughToolkit,
   layerJiraIssuesToolkit,
   layerFactoriesToolkit,
   layerDeviceToolkit,

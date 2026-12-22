@@ -17,7 +17,7 @@ import {
   EyeOffIcon,
   FileDiffIcon,
   GitBranchIcon,
-  RouteIcon,
+  ScrollTextIcon,
   TriangleAlertIcon,
 } from "lucide-react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -25,6 +25,7 @@ import { useState, type MouseEvent as ReactMouseEvent } from "react";
 
 import type { ComposerThreadTarget } from "~/composerDraftStore";
 import { useLiveRefresh } from "~/hooks/useLiveRefresh";
+import { useEnvironmentSettings } from "~/hooks/useSettings";
 import { usePullRequestChecksRefresh } from "~/hooks/usePullRequestChecksRefresh";
 import { cn } from "~/lib/utils";
 import { useServerConfigs } from "~/state/entities";
@@ -102,7 +103,7 @@ export function ThreadDetailsPrRow({
   onActed,
   onStopWatching,
   composerTarget,
-  onOpenWalkthrough,
+  onOpenGuide,
 }: {
   environmentId: EnvironmentId;
   pr: ThreadPr;
@@ -116,10 +117,14 @@ export function ThreadDetailsPrRow({
   onStopWatching?: (() => void) | undefined;
   /** Fix and Resolve write here instead of checking the pull request out in a new thread. */
   composerTarget?: ComposerThreadTarget | undefined;
-  /** Opens this pull request's Walkthrough tab beside the thread. */
-  onOpenWalkthrough?: (() => void) | undefined;
+  /** Opens this pull request's Guide tab beside the thread. */
+  onOpenGuide?: (() => void) | undefined;
 }) {
   const gt = useGT();
+  const reviewGuidesEnabled = useEnvironmentSettings(
+    environmentId,
+    (settings) => settings.reviewGuidesEnabled,
+  );
   const formatCount = new Intl.NumberFormat(useFormattingLocale()).format;
   const m = useMessages();
   const serverConfigs = useServerConfigs();
@@ -587,12 +592,10 @@ export function ThreadDetailsPrRow({
     </SharedTooltipTrigger>
   );
 
-  // Only opens the view: generating one is the view's own empty-state action. A merged or closed
-  // pull request is past reviewing, so the row keeps its single line there.
-  const walkthroughControl =
-    onOpenWalkthrough !== undefined &&
-    detail?.capabilities.diff === true &&
-    detail.state === "open" ? (
+  // Only opens the tab: writing a guide is the tab's own action. A merged or closed pull request
+  // is past reviewing, so the row keeps its single line there.
+  const guideControl =
+    onOpenGuide !== undefined && reviewGuidesEnabled && detail?.state === "open" ? (
       <SharedTooltipTrigger
         render={
           <ThreadDetailsControl
@@ -601,14 +604,14 @@ export function ThreadDetailsPrRow({
             size="sm"
             part="icon"
             tone="muted"
-            aria-label="Open walkthrough"
-            onClick={onOpenWalkthrough}
+            aria-label={gt`Open guide`}
+            onClick={onOpenGuide}
           />
         }
-        label="Open walkthrough"
+        label={gt`Open guide`}
         side="top"
       >
-        <RouteIcon aria-hidden className="size-3.5" />
+        <ScrollTextIcon aria-hidden className="size-3.5" />
       </SharedTooltipTrigger>
     ) : null;
 
@@ -617,7 +620,7 @@ export function ThreadDetailsPrRow({
   return (
     <>
       {detail !== null &&
-      (showChecks || trailingAction !== null || watching || walkthroughControl !== null) ? (
+      (showChecks || trailingAction !== null || watching || guideControl !== null) ? (
         <div className="pb-1.5">
           {openRow(detail.title, "row", true)}
           <div className="flex h-5 min-w-0 items-center gap-0.5 ps-9 pe-2.5 text-xs text-muted-foreground pointer-coarse:h-8">
@@ -638,7 +641,7 @@ export function ThreadDetailsPrRow({
               />
             ) : null}
             {watchControl("icon")}
-            {walkthroughControl}
+            {guideControl}
             <span className="flex-1" />
             {trailingAction ? (
               <SharedTooltipTrigger

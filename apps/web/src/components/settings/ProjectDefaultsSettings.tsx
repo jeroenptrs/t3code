@@ -113,7 +113,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
   const mixedAutoPull = useScopedSettingsMixed(["defaultAutoPull"]);
   const mixedAgentCredits = useScopedSettingsMixed(["removeAgentCreditsOnMerge"]);
   const mixedMergeMethod = useScopedSettingsMixed(["pullRequestMergeMethod"]);
-  const mixedAutoWalkthrough = useScopedSettingsMixed(["pullRequestAutoWalkthrough"]);
   const modelSource = useScopedSettingSource(["defaultModelSelection"]);
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
   // A repository's account is a setting of its environment, so its checkouts there share one row.
@@ -571,31 +570,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
                   </SelectItem>
                 </SelectPopup>
               </Select>
-            }
-          />
-          <SettingsRow
-            serverScoped
-            settingKeys={["pullRequestAutoWalkthrough"]}
-            mixed={mixedAutoWalkthrough}
-            {...searchableSetting("pull-request-auto-walkthrough")}
-            description="Write a walkthrough in the background when a linked pull request is opened or pushed."
-            resetAction={
-              settings.pullRequestAutoWalkthrough ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset automatic walkthroughs to off`}
-                  onClick={() => updateSettings({ pullRequestAutoWalkthrough: false })}
-                />
-              ) : null
-            }
-            control={
-              <Switch
-                aria-label="Generate walkthroughs automatically"
-                mixed={mixedAutoWalkthrough}
-                checked={mixedAutoWalkthrough ? false : settings.pullRequestAutoWalkthrough}
-                onCheckedChange={(enabled) =>
-                  updateSettings({ pullRequestAutoWalkthrough: enabled })
-                }
-              />
             }
           />
         </>
