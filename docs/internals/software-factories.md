@@ -91,8 +91,9 @@ keeps that shape and binds it to what T3 Code already has.
   launches with the work item as the launch's initial message, so the run waits
   until the worktree is bound. A send right after the launch would start the
   turn in the project checkout, and binding the worktree then interrupts it.
-- **The Foreman is not Home.** Upstream's Home agent is a per-user assistant
-  that acts as the user across machines. A Foreman runs one work item for one
+- **The Foreman is not Home.** Home, an upstream proposal that closed unmerged
+  (#15975), was a per-user assistant that acted as the user across machines. A
+  Foreman runs one work item for one
   factory, is server-owned, and runs under the factory's scope. It starts
   children with `t3_factory_delegate`, which runs upstream's `delegate_task`
   path, and a child's completion wakes it the way it wakes any parent of a
@@ -197,8 +198,8 @@ Current experimental dependencies, as of 2026-11-23. Factories build on no
 unmerged upstream PR. Fresh sessions on send (#30323), one thread per scheduled
 task (#30326), and the follow-ups that wait for nested work (#34958 and
 #36411) merged upstream and are graduated in the ledger. Multi-repo projects
-merged as #35925 and need no adapter. Home (#15975) closed unmerged; the fork
-may carry it for the Home feature, but factories do not use it.
+merged as #35925 and need no adapter. Home (#15975) closed unmerged, and the
+fork no longer carries it.
 
 | Upstream PR                                                                            | What we would build on it                           |
 | -------------------------------------------------------------------------------------- | --------------------------------------------------- |

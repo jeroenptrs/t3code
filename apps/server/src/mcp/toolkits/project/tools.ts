@@ -1,13 +1,16 @@
 import { McpAttachmentInput } from "../attachment/input.ts";
 import {
+  clampedPositiveInt,
   GitRefName,
-  FleetProjectListInput,
-  FleetThreadLaunchResult,
   NonNegativeInt,
+  ModelSelection,
   PROJECT_TRACKED_FOLDERS_MAX,
   TrimmedNonEmptyString,
+  ThreadId,
+  RunId,
   OrchestrationV2DelegatedFrom,
   OrchestrationV2WorkflowOrigin,
+  OrchestrationV2RunStatus,
   RuntimeMode,
   ProviderInteractionMode,
   Project,
@@ -41,7 +44,6 @@ import * as ManagedProjectFolders from "../../../project/ManagedProjectFolders.t
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as SourceControlRepositoryService from "../../../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
-import { homeRoutingDependencies } from "../../homeRouting.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
 const shared = {
@@ -54,13 +56,16 @@ const shared = {
     ProjectService.ProjectService,
     ServerSettings.ServerSettingsService,
     SecureRandom.SecureRandom,
-    ...homeRoutingDependencies,
   ],
 };
 const ProjectListTool = Tool.make("t3_project_list", {
   ...shared,
-  description: "List projects. Pages can shift. Home lists them in any environment.",
-  parameters: FleetProjectListInput,
+  description: "List projects. Pages can shift.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    cursor: Schema.optional(NonNegativeInt),
+    limit: Schema.optional(clampedPositiveInt(100)),
+  }),
   success: Schema.Struct({
     projects: Schema.Array(Project),
     nextCursor: Schema.NullOr(NonNegativeInt),
@@ -103,8 +108,7 @@ const ProjectUpdateTool = Tool.make("t3_project_update", {
 }).annotate(Tool.Destructive, true);
 const ProjectDeleteTool = Tool.make("t3_project_delete", {
   ...shared,
-  description:
-    "Delete one project. Nonempty needs `force: true`. Folder on disk stays. Home cannot delete projects.",
+  description: "Delete one project. Nonempty needs `force: true`. Folder on disk stays.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     projectId: ProjectId,
@@ -159,7 +163,7 @@ const ThreadLaunchWorkspaceStrategy = Schema.Union([
 const ThreadLaunchTool = Tool.make("t3_thread_launch", {
   ...shared,
   description:
-    "Top-level thread. Task in `message`. Inherits project, model, modes (cannot exceed yours). Outside a thread: `projectId` or `scratch`. Reuse `clientRequestId` to retry or check via `t3_thread_list`. Follow: `t3_thread_read`/`t3_thread_wait`. Cite `link`. Home launches in any environment, needs `projectId` or `scratch`, and watches what it launches.",
+    "Top-level thread. Task in `message`. Inherits project, model, modes (cannot exceed yours). Outside a thread: `projectId` or `scratch`. Reuse `clientRequestId` to retry or check via `t3_thread_list`. Follow: `t3_thread_read`/`t3_thread_wait`. Cite `link`.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     projectId: Schema.optional(ProjectId),
@@ -208,7 +212,14 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
     /** Set by a linked environment whose workflow run this thread is a step of; ignored otherwise. */
     workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
   }),
-  success: FleetThreadLaunchResult,
+  success: Schema.Struct({
+    threadId: ThreadId,
+    link: Schema.optional(Schema.String),
+    projectId: ProjectId,
+    modelSelection: ModelSelection,
+    runId: Schema.NullOr(RunId),
+    status: Schema.NullOr(OrchestrationV2RunStatus),
+  }),
   dependencies: [
     ...shared.dependencies,
     ThreadLaunchService.ThreadLaunchService,

@@ -43,7 +43,6 @@ import { SourceControlRateLimitPausedError } from "../../packages/source-control
 import { remoteQuestionNotice } from "../../apps/server/src/peer/remoteQuestion.ts";
 import { taskPrompt } from "../../apps/server/src/mcp/delegatedTaskModes.ts";
 import * as McpInvocationContext from "../../apps/server/src/mcp/McpInvocationContext.ts";
-import { notHomeLayer } from "../../apps/server/src/home/HomeTestkit.ts";
 import { advertisedJsonSchema } from "../../apps/server/src/mcp/advertisedJsonSchema.ts";
 import * as Contracts from "@t3tools/contracts";
 import {
@@ -3922,13 +3921,7 @@ const main = Effect.gen(function* () {
 if (import.meta.main) {
   main.pipe(
     Effect.provide(
-      Layer.mergeAll(
-        NodeServices.layer,
-        PlatformNodeCrypto.layer,
-        FetchHttpClient.layer,
-        // The fork's Home routes are in the toolkits; eval callers are never Home.
-        notHomeLayer,
-      ),
+      Layer.mergeAll(NodeServices.layer, PlatformNodeCrypto.layer, FetchHttpClient.layer),
     ),
     NodeRuntime.runMain,
   );

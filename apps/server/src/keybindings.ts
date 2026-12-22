@@ -208,6 +208,7 @@ const RETIRED_KEYBINDING_COMMANDS: ReadonlySet<unknown> = new Set([
   "walkthrough.previousSection",
   "walkthrough.nextSection",
   "walkthrough.markReviewed",
+  "home.open",
 ]);
 const isCurrentEntry = (entry: unknown) =>
   !(Predicate.hasProperty(entry, "command") && RETIRED_KEYBINDING_COMMANDS.has(entry.command));

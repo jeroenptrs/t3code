@@ -217,6 +217,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           { key: "j", command: "walkthrough.nextSection", when: "!editableFocus" },
           { key: "k", command: "walkthrough.previousSection", when: "!editableFocus" },
           { key: "shift+j", command: "walkthrough.markReviewed" },
+          { key: "mod+shift+0", command: "home.open", when: "!terminalFocus" },
           { key: "mod+shift+y", command: "terminal.toggle" },
         ]),
       );
@@ -228,6 +229,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
       const commands = new Set<string>(persisted.map((entry) => entry.command));
       assert.isFalse([...commands].some((command) => command.startsWith("walkthrough.")));
+      assert.isFalse(commands.has("home.open"));
       for (const defaultRule of SharedKeybindings.DEFAULT_KEYBINDINGS) {
         assert.isTrue(commands.has(defaultRule.command), `expected ${defaultRule.command}`);
       }

@@ -1,4 +1,3 @@
-import { notHomeLayer } from "../src/home/HomeTestkit.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
@@ -165,10 +164,8 @@ const layerLaunch = ThreadLaunch.layer.pipe(Layer.provideMerge(layerProjectOrche
  * environment's own SQLite database, settings, secrets, orchestration, and peer-link layers.
  * Tests that customize a service can provide their override before providing this layer.
  */
-export const layerMcpToolkitSupport = Layer.merge(
-  ScheduledTaskService.layer.pipe(Layer.provideMerge(layerLaunch)),
-  // Fork: tests here never call as Home.
-  notHomeLayer,
+export const layerMcpToolkitSupport = ScheduledTaskService.layer.pipe(
+  Layer.provideMerge(layerLaunch),
 );
 
 const defaultEnvironmentDescriptor: ExecutionEnvironmentDescriptor = {
