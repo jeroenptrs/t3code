@@ -15,8 +15,8 @@ No pinned PR is open. Factories once built on Home
 `b5d05a6ebf3c0b99a097f2a197983cb1203669c6`) for its thread-management toolkit
 and watch reports, but nothing used them: the Foreman delegates through
 `t3_factory_delegate`, and upstream's delegated tasks wake their parent. The
-adapter is gone. #15975 closed unmerged on 2026-11-20, and the fork may still
-carry it for the Home feature itself.
+adapter is gone. #15975 closed unmerged on 2026-11-20, and the fork dropped
+its cherry-pick on 2026-12-22. Upstream's linked environments replace Home.
 
 Commits on this branch are re-hashed whenever `jeroen/dev` is rebuilt on a
 newer upstream base, so find them by subject when a SHA here is gone.

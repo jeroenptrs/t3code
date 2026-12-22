@@ -144,7 +144,6 @@ import {
   scheduledTaskTrigger,
   triggerUpsertToScheduledTaskUpsert,
 } from "@t3tools/contracts/trigger";
-import { HomeUnavailableError } from "@t3tools/contracts/home";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
@@ -402,9 +401,6 @@ import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import { requestUrl } from "./requestUrl.ts";
 import * as TriggerTemplates from "./triggers/TriggerTemplateService.ts";
 import * as TriggerService from "./triggers/TriggerService.ts";
-import * as FleetBroker from "./home/FleetBroker.ts";
-import * as FleetService from "./home/FleetService.ts";
-import * as HomeService from "./home/HomeService.ts";
 import * as WorkspaceReadAccess from "./workspace/WorkspaceReadAccess.ts";
 import * as JiraActingUser from "./jira/JiraActingUser.ts";
 import * as JiraService from "./jira/JiraService.ts";
@@ -2405,7 +2401,6 @@ export const layerServerConfigWsRpc = (options: {
       const secretResolver = yield* SecretResolver.SecretResolver;
       const projectService = yield* ProjectService.ProjectService;
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
-      const home = yield* HomeService.HomeService;
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
       const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
@@ -2574,7 +2569,6 @@ export const layerServerConfigWsRpc = (options: {
             onSome: (root) => ({ scratchWorkspaceRoot: root }),
           }),
           newProjectsRoot: managedFolders.namedProjectsRoot,
-          ...(home.available ? { homeWorkspaceRoot: yield* managedFolders.homeRoot } : {}),
           ...(lastEventLoopStall === undefined ? {} : { lastEventLoopStall }),
           serverTime: DateTime.formatIso(yield* DateTime.now),
         };
@@ -2595,13 +2589,11 @@ export const layerServerConfigWsRpc = (options: {
         [WS_METHODS.serverUpdateSettings]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* ({
-            patch: clientPatch,
+            patch,
             providerInstanceMutation,
             sparseResult,
             settingsDefaultsDigest,
           }) {
-            // Home's state changes only through the Home RPCs and Home's tools.
-            const { home: _home, ...patch } = clientPatch;
             const deviceHosts = patch.deviceHosts
               ? yield* remoteSshDeviceHosts(patch.deviceHosts).pipe(
                   Effect.provide(deviceHostContext),
@@ -3563,9 +3555,6 @@ const layerWsRpc = (
         const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
         const threadWorkspace = yield* ThreadWorkspaceService.ThreadWorkspaceService;
         const threadSearch = yield* ThreadSearch.ThreadSearch;
-        const home = yield* HomeService.HomeService;
-        const fleet = yield* FleetService.FleetService;
-        const fleetBroker = yield* FleetBroker.FleetBroker;
 
         const providerSessionsV2 = yield* ProviderSessionManager.ProviderSessionManagerV2;
         const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
@@ -5331,20 +5320,6 @@ const layerWsRpc = (
           [WS_METHODS.deviceAction]: (input) => deviceService.action(input),
           [WS_METHODS.subscribeDeviceState]: (_input) => DeviceService.stateStream(deviceService),
           [WS_METHODS.previewStopLocalServer]: (input) => portDiscovery.stopServer(input),
-          [WS_METHODS.homeEnable]: (input) => home.enable(input),
-          [WS_METHODS.homeDisable]: (_input) => home.disable,
-          [WS_METHODS.homeStartFresh]: (_input) => home.startFresh,
-          [WS_METHODS.fleetInvoke]: (input) => fleet.execute(input),
-          [WS_METHODS.fleetConnect]: (input) =>
-            home.available
-              ? Stream.unwrap(fleetBroker.connect(input))
-              : Stream.fail(
-                  new HomeUnavailableError({
-                    message: "Home runs only on a server the T3 Code desktop app hosts.",
-                  }),
-                ),
-          [WS_METHODS.fleetRespond]: (input) => fleetBroker.respond(input),
-          [WS_METHODS.fleetReportWatchEvents]: (input) => home.report(input),
           [WS_METHODS.subscribeDiscoveredLocalServers]: (input) =>
             Stream.callback<DiscoveredLocalServerList>((queue) =>
               Effect.gen(function* () {
@@ -5614,9 +5589,6 @@ export const layer = Layer.unwrap(
     const insights = yield* InsightsService.InsightsService;
     const factories = yield* FactoryService.FactoryService;
     const factorySkills = yield* FactorySkillStore.FactorySkillStore;
-    const home = yield* HomeService.HomeService;
-    const fleet = yield* FleetService.FleetService;
-    const fleetBroker = yield* FleetBroker.FleetBroker;
     const triggerTemplates = yield* TriggerTemplates.TriggerTemplateService;
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
@@ -5688,10 +5660,6 @@ export const layer = Layer.unwrap(
                 Layer.provide(Layer.succeed(InsightsService.InsightsService, insights)),
                 Layer.provide(Layer.succeed(FactoryService.FactoryService, factories)),
                 Layer.provide(Layer.succeed(FactorySkillStore.FactorySkillStore, factorySkills)),
-                // Shared with /mcp, so Home's grant, relay, and watches are one per server.
-                Layer.provide(Layer.succeed(HomeService.HomeService, home)),
-                Layer.provide(Layer.succeed(FleetService.FleetService, fleet)),
-                Layer.provide(Layer.succeed(FleetBroker.FleetBroker, fleetBroker)),
                 Layer.provide(
                   SourceControlDiscovery.layer.pipe(
                     Layer.provide(
