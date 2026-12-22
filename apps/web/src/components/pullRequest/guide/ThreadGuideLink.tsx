@@ -3,33 +3,34 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef } from "react";
 
-import { openThreadDiffWalkthrough, useDiffPanelStore } from "../../diffPanelStore";
-import { useOpenPullRequestWalkthrough } from "../../lib/openPullRequestLink";
+import { useOpenPullRequestGuide } from "../../../lib/openPullRequestLink";
 import {
   selectActiveRightPanelSurface,
   selectThreadRightPanelState,
   useRightPanelStore,
-} from "../../rightPanelStore";
+} from "../../../rightPanelStore";
 import {
   readThreadShell,
   useAllEnvironmentShellsBootstrapped,
   useProjects,
-} from "../../state/entities";
-import { isThreadRoutePathname } from "../../threadRoutes";
+} from "../../../state/entities";
+import { isThreadRoutePathname } from "../../../threadRoutes";
 import {
-  readThreadWalkthroughLink,
-  resolveOpenWalkthroughTarget,
-  shownThreadWalkthroughLink,
-  threadWalkthroughLinkKey,
-  withThreadWalkthroughLink,
-  type ThreadWalkthroughLink as Link,
-} from "./openWalkthrough.logic";
+  hasLegacyGuideParam,
+  isLegacyThreadDiffLink,
+  readThreadGuideLink,
+  resolveOpenGuideUrl,
+  shownThreadGuideLink,
+  threadGuideLinkKey,
+  withThreadGuideLink,
+  type ThreadGuideLink as Link,
+} from "./openGuide.logic";
 
 /**
- * Keeps `?walkthrough` in a thread's URL naming the walkthrough its right panel shows, and opens
- * the one a link names. Mount it keyed by thread, so a new thread starts from its own URL.
+ * Keeps `?guide` in a thread's URL naming the review guide its right panel shows, and opens the
+ * one a link names. Mount it keyed by thread, so a new thread starts from its own URL.
  */
-export function ThreadWalkthroughLink({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
+export function ThreadGuideLink({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const navigate = useNavigate();
   const location = useLocation({
     select: (current) => ({ pathname: current.pathname, search: current.searchStr }),
@@ -37,14 +38,13 @@ export function ThreadWalkthroughLink({ threadRef }: { readonly threadRef: Scope
   });
   const projects = useProjects();
   const projectsKnown = useAllEnvironmentShellsBootstrapped();
-  const openPullRequestWalkthrough = useOpenPullRequestWalkthrough();
+  const openPullRequestGuide = useOpenPullRequestGuide();
   const activeSurface = useRightPanelStore((state) =>
     selectActiveRightPanelSurface(state.byThreadKey, threadRef),
   );
   const maximized = useRightPanelStore(
     (state) => selectThreadRightPanelState(state.byThreadKey, threadRef).maximized === true,
   );
-  const diffView = useDiffPanelStore((state) => state.view);
   const pullRequestProject =
     activeSurface?.kind === "pull-request"
       ? projects.find(
@@ -64,30 +64,25 @@ export function ThreadWalkthroughLink({ threadRef }: { readonly threadRef: Scope
         activeSurface.url ??
         null)
       : null;
-  const shown = shownThreadWalkthroughLink({
-    activeSurface,
-    diffView,
-    pullRequestUrl,
-    maximized,
-  });
-  const shownKey = threadWalkthroughLinkKey(shown);
+  const shown = shownThreadGuideLink({ activeSurface, pullRequestUrl, maximized });
+  const shownKey = threadGuideLinkKey(shown);
   // The last URL value the panel and the URL agreed on. A different one came from a link.
   const synced = useRef<string | null>(null);
 
-  const open = (link: Link): "opened" | "pending" => {
-    let target = link.walkthrough;
-    if (target !== "diff" && !URL.canParse(target)) {
+  const open = (link: Link, search: string): "opened" | "nothing" | "pending" => {
+    if (isLegacyThreadDiffLink(search)) {
+      useRightPanelStore.getState().open(threadRef, "diff");
+      return "nothing";
+    }
+    let url: string | null = link.guide;
+    if (!URL.canParse(url)) {
       const thread = readThreadShell(threadRef);
       if (thread === null) return "pending";
-      const resolved = resolveOpenWalkthroughTarget(thread);
-      target = resolved.kind === "pull-request" ? resolved.url : "diff";
+      url = resolveOpenGuideUrl(thread);
     }
-    if (target !== "diff" && !openPullRequestWalkthrough(threadRef, target)) {
-      // Projects still loading may yet resolve it; once they are in, the diff stands in.
-      if (!projectsKnown) return "pending";
-      target = "diff";
-    }
-    if (target === "diff") openThreadDiffWalkthrough(threadRef);
+    if (url === null) return "nothing";
+    // Projects still loading may yet resolve the pull request.
+    if (!openPullRequestGuide(threadRef, url)) return projectsKnown ? "nothing" : "pending";
     if (link.expanded) useRightPanelStore.getState().setMaximized(threadRef, true);
     return "opened";
   };
@@ -98,24 +93,24 @@ export function ThreadWalkthroughLink({ threadRef }: { readonly threadRef: Scope
     (pathname: string, search: string, shownKey: string, _projectsKnown: boolean) => {
       // A pending navigation shows the next location while the params still name this thread.
       if (!isThreadRoutePathname(pathname, threadRef)) return;
-      const asked = readThreadWalkthroughLink(search);
-      const askedKey = threadWalkthroughLinkKey(asked);
+      const asked = readThreadGuideLink(search);
+      const askedKey = threadGuideLinkKey(asked);
       if (askedKey === shownKey) {
         synced.current = askedKey;
-        return;
-      }
-      if (asked !== null && askedKey !== synced.current) {
-        if (open(asked) === "opened") synced.current = askedKey;
-        return;
+        // A legacy param that names the shown guide is rewritten as `?guide` below.
+        if (!hasLegacyGuideParam(search)) return;
+      } else if (asked !== null && askedKey !== synced.current) {
+        const result = open(asked, search);
+        if (result === "pending") return;
+        synced.current = askedKey;
+        // The panel catches up with what was opened; a link with no guide leaves the URL now.
+        if (result === "opened") return;
       }
       synced.current = shownKey;
-      void navigate({
-        href: `${pathname}${withThreadWalkthroughLink(search, shown)}`,
-        replace: true,
-      });
+      void navigate({ href: `${pathname}${withThreadGuideLink(search, shown)}`, replace: true });
     },
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the shown walkthrough into the router URL, and opens the one a link names
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the shown guide into the router URL, and opens the one a link names
   useEffect(
     () => sync(location.pathname, location.search, shownKey, projectsKnown),
     [location.pathname, location.search, projectsKnown, shownKey],

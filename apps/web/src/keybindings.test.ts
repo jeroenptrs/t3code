@@ -781,35 +781,3 @@ describe("isTerminalFindShortcut", () => {
     );
   });
 });
-
-describe("walkthrough shortcuts", () => {
-  const letter = (key: "j" | "k", shiftKey = false) =>
-    event({ key: shiftKey ? key.toUpperCase() : key, shiftKey });
-
-  it.each(["MacIntel", "Win32", "Linux"])(
-    "steps sections outside text fields on %s",
-    (platform) => {
-      for (const [input, command] of [
-        [letter("k"), "walkthrough.previousSection"],
-        [letter("j"), "walkthrough.nextSection"],
-        [letter("j", true), "walkthrough.markReviewed"],
-      ] as const) {
-        assert.strictEqual(
-          resolveShortcutCommand(input, DEFAULT_RESOLVED_KEYBINDINGS, {
-            platform,
-            context: { editableFocus: false, terminalFocus: false },
-          }),
-          command,
-        );
-      }
-    },
-  );
-
-  it("leaves J and K to text fields and the terminal", () => {
-    const resolve = (input: ShortcutEventLike, context: Record<string, boolean>) =>
-      resolveShortcutCommand(input, DEFAULT_RESOLVED_KEYBINDINGS, { platform: "Linux", context });
-    assert.isNull(resolve(letter("j"), { editableFocus: true }));
-    assert.isNull(resolve(letter("j", true), { editableFocus: true }));
-    assert.isNull(resolve(letter("k"), { terminalFocus: true }));
-  });
-});

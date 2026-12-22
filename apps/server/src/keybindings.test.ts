@@ -210,6 +210,37 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
     }).pipe(Effect.provide(layerKeybindings())),
   );
 
+  it.effect("drops entries for retired commands without stopping the default sync", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      yield* fs.writeFileString(
+        keybindingsConfigPath,
+        JSON.stringify([
+          { key: "j", command: "walkthrough.nextSection", when: "!editableFocus" },
+          { key: "k", command: "walkthrough.previousSection", when: "!editableFocus" },
+          { key: "shift+j", command: "walkthrough.markReviewed" },
+          { key: "mod+shift+y", command: "terminal.toggle" },
+        ]),
+      );
+
+      const keybindings = yield* Keybindings.Keybindings;
+      assert.deepEqual((yield* keybindings.loadConfigState).issues, []);
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+
+      const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
+      const commands = new Set<string>(persisted.map((entry) => entry.command));
+      assert.isFalse([...commands].some((command) => command.startsWith("walkthrough.")));
+      for (const defaultRule of SharedKeybindings.DEFAULT_KEYBINDINGS) {
+        assert.isTrue(commands.has(defaultRule.command), `expected ${defaultRule.command}`);
+      }
+      assert.equal(
+        persisted.find((entry) => entry.command === "terminal.toggle")?.key,
+        "mod+shift+y",
+      );
+    }).pipe(Effect.provide(layerKeybindings())),
+  );
+
   it.effect(
     "upserts missing default keybindings on startup without overriding existing command rules",
     () =>

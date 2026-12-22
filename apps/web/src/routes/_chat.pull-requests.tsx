@@ -66,7 +66,10 @@ export const Route = createFileRoute("/_chat/pull-requests")({
     selectedProjectId: Option.getOrUndefined(decodeProjectId(raw.selectedProjectId)),
     selectedHost: searchString(raw.selectedHost, 200),
     selectedEnvironmentId: Option.getOrUndefined(decodeEnvironmentId(raw.selectedEnvironmentId)),
-    walkthrough: raw.walkthrough === true || raw.walkthrough === "true" ? true : undefined,
+    // `walkthrough` named the fork's removed Walkthrough tab; links that carry it open the guide.
+    guide: [raw.guide, raw.walkthrough].some((value) => value === true || value === "true")
+      ? true
+      : undefined,
     expanded: raw.expanded === true || raw.expanded === "true" ? true : undefined,
     q:
       typeof raw.q === "string" && raw.q

@@ -4,7 +4,6 @@ import type { TextGenerationError } from "@t3tools/contracts/git";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { PullRequestReviewGuide } from "@t3tools/contracts/pullRequestReviewGuide";
 import type { BranchNamingOptions } from "@t3tools/contracts/settings";
-import type { DiffWalkthrough } from "@t3tools/contracts/diffWalkthrough";
 import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
 
@@ -121,35 +120,6 @@ export interface TranscriptionPostProcessingInput {
 export interface TranscriptionPostProcessingResult {
   transcription: string;
 }
-export interface DiffWalkthroughGenerationInput {
-  /** A disposable checkout of the diff's head. The model investigates it read-only. */
-  cwd: string;
-  /** The project folder the checkout was made from; the user's own relative paths resolve here. */
-  projectCwd: string;
-  /** What the diff is, in a phrase: `pull request #12, "Add search"`, `branch feature/search`. */
-  subject: string;
-  /** The author's own description, when the diff has one. Empty for none. */
-  description?: string | undefined;
-  /** The commit the diff is measured from, present in `cwd`. */
-  baseCommit: string;
-  /** Whether `baseCommit..HEAD` is a history of commits; a checkpoint pair has none to read. */
-  hasCommitHistory: boolean;
-  /** `git diff --stat` of the diff, so the model starts from every file it must place. */
-  stat: string;
-  /** The user's preferences for guides, which walkthroughs share. Empty for none. */
-  instructions?: string | undefined;
-  /** What model and provider to use for generation. */
-  modelSelection: ModelSelection;
-}
-
-/**
- * A walkthrough as the model wrote it, without what the server fills in, and not yet validated
- * against the contract.
- */
-export type DiffWalkthroughGenerationResult = Omit<
-  (typeof DiffWalkthrough)["Encoded"],
-  "target" | "generatedAt" | "author"
->;
 
 export interface ProviderTextGeneration {
   readonly generateTranscriptionPostProcessing: (
@@ -175,20 +145,4 @@ export interface ProviderTextGeneration {
   readonly generateReviewGuide: (
     input: ReviewGuideGenerationInput,
   ) => Effect.Effect<ReviewGuideGenerationResult, TextGenerationError>;
-
-  /** Walk a reader through a diff: its files grouped by intent, with notes on the hunks. */
-  readonly generateDiffWalkthrough: (
-    input: DiffWalkthroughGenerationInput,
-  ) => Effect.Effect<DiffWalkthroughGenerationResult, TextGenerationError>;
-
-  /**
-   * Why this provider cannot investigate a checkout read-only, or null when it can. When set,
-   * `generateReviewGuide` and `generateDiffWalkthrough` fail with it, so a caller can refuse
-   * before preparing a checkout for them.
-   */
-  readonly investigationRefusal: string | null;
 }
-
-/** Why a provider with no read-only tool mode cannot write a guide or walkthrough. */
-export const cannotInvestigate = (provider: string) =>
-  `${provider} cannot investigate a checkout read-only. Choose another guide and walkthrough model, or source control writer model when none is set.`;

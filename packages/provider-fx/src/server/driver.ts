@@ -48,9 +48,13 @@ const decodeFxSettings = Schema.decodeSync(FxSettings);
 
 // See `supportsTextGeneration` in status.ts.
 const unsupportedTextGeneration: ProviderTextGeneration = (() => {
-  const detail = "fx does not provide application text generation.";
   const unsupported = (operation: string) =>
-    Effect.fail(new TextGenerationError({ operation, detail }));
+    Effect.fail(
+      new TextGenerationError({
+        operation,
+        detail: "fx does not provide application text generation.",
+      }),
+    );
   return {
     generateCommitMessage: () => unsupported("generateCommitMessage"),
     generatePrContent: () => unsupported("generatePrContent"),
@@ -58,8 +62,6 @@ const unsupportedTextGeneration: ProviderTextGeneration = (() => {
     generateThreadTitle: () => unsupported("generateThreadTitle"),
     generateReviewGuide: () => unsupported("generateReviewGuide"),
     generateTranscriptionPostProcessing: () => unsupported("generateTranscriptionPostProcessing"),
-    generateDiffWalkthrough: () => unsupported("generateDiffWalkthrough"),
-    investigationRefusal: detail,
   };
 })();
 
