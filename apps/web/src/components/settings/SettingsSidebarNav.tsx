@@ -21,7 +21,6 @@ import {
   FolderTreeIcon,
   GitBranchIcon,
   GlobeIcon,
-  HouseIcon,
   InfoIcon,
   MessageSquareTextIcon,
   MessagesSquareIcon,
@@ -47,9 +46,7 @@ import { T, useGT, useMessages, part, plural } from "gt-react";
 
 import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
-import { isElectron } from "../../env";
 import { cn } from "../../lib/utils";
-import { primaryServerConfigAtom } from "../../state/server";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { PickerRowContent } from "../ui/picker-row-content";
@@ -110,7 +107,6 @@ const SETTINGS_SECTION_ICONS: Readonly<
   Record<SettingsPath, ComponentType<{ className?: string }>>
 > = {
   "/settings/general": Settings2Icon,
-  "/settings/home": HouseIcon,
   "/settings/diagnostics": WrenchIcon,
   "/settings/voice": MicIcon,
   "/settings/appearance": PaletteIcon,
@@ -165,11 +161,6 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   const canReadUsers = useCanReadPortalUsers();
   const canOpenAccount = useCanOpenAccountSettings();
   const canReadInsights = useCanReadInsights();
-  // Only a desktop app's own server can run Home.
-  const canRunHome = useAtomValue(
-    primaryServerConfigAtom,
-    (config) => isElectron && config?.homeWorkspaceRoot != null,
-  );
   // Empty groups hide.
   const navGroups = settingsNavGroups(useHasSecretProvidersEnvironment())
     .map((group) => ({
@@ -178,8 +169,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
         (to) =>
           (to !== "/settings/account" || canOpenAccount) &&
           (to !== "/settings/users" || canReadUsers) &&
-          (to !== "/settings/insights" || canReadInsights) &&
-          (to !== "/settings/home" || canRunHome),
+          (to !== "/settings/insights" || canReadInsights),
       ),
     }))
     .filter((group) => group.paths.length > 0);
