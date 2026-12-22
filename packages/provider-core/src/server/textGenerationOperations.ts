@@ -6,15 +6,10 @@ import { type ChatAttachment, type ModelSelection, TextGenerationError } from "@
 import { formatGeneratedBranchName, sanitizeFeatureBranchName } from "@t3tools/shared/git";
 import { extractJsonObject } from "@t3tools/shared/schemaJson";
 
-import {
-  cannotInvestigate,
-  type DiffWalkthroughGenerationResult,
-  type ProviderTextGeneration,
-} from "./textGeneration.ts";
+import type { ProviderTextGeneration } from "./textGeneration.ts";
 import {
   buildBranchNamePrompt,
   buildCommitMessagePrompt,
-  buildDiffWalkthroughPrompt,
   buildPrContentPrompt,
   buildReviewGuidePrompt,
   buildThreadTitlePrompt,
@@ -32,7 +27,7 @@ export const TranscriptionPostProcessingOutput = Schema.Struct({ transcription: 
 const TRANSCRIPTION_JSON_REPLY_INSTRUCTION =
   'Return only a JSON object with a single "transcription" string containing the cleaned transcript. This response format overrides any output-format instructions above. Do not include Markdown fences or commentary.';
 
-export type Operation = Exclude<keyof ProviderTextGeneration, "investigationRefusal">;
+export type Operation = keyof ProviderTextGeneration;
 
 export interface Request<S extends Schema.Top> {
   readonly operation: Operation;
@@ -56,21 +51,21 @@ export interface Request<S extends Schema.Top> {
 const INVESTIGATION_TIMEOUT_MS = 15 * 60_000;
 
 export const investigationUnsupported = (operation: Operation, provider: string) =>
-  new TextGenerationError({ operation, detail: cannotInvestigate(provider) });
+  new TextGenerationError({
+    operation,
+    detail: `${provider} cannot investigate a checkout read-only. Choose another review guide model, or source control writer model when none is set.`,
+  });
 
-export type Runner = (<S extends Schema.Top>(
+export type Runner = <S extends Schema.Top>(
   request: Request<S>,
-) => Effect.Effect<S["Type"], TextGenerationError, S["DecodingServices"]>) & {
-  readonly investigationRefusal?: string;
-};
+) => Effect.Effect<S["Type"], TextGenerationError, S["DecodingServices"]>;
 
-export const withoutInvestigation = (provider: string, run: Runner): Runner => {
-  const refusing: Runner = (request) =>
+export const withoutInvestigation =
+  (provider: string, run: Runner): Runner =>
+  (request) =>
     request.investigate
       ? Effect.fail(investigationUnsupported(request.operation, provider))
       : run(request);
-  return Object.assign(refusing, { investigationRefusal: cannotInvestigate(provider) });
-};
 
 export const timeoutResponse =
   (request: Pick<Request<Schema.Top>, "operation" | "responseTimeout">) =>
@@ -122,25 +117,6 @@ export const generatedThreadTitle = (raw: string) => {
       )
     : Effect.succeed(title);
 };
-
-type GeneratedWalkthrough = ReturnType<typeof buildDiffWalkthroughPrompt>["outputSchema"]["Type"];
-
-/** The model answers "" for a field it leaves out, since strict output schemas have no optional keys. */
-function withoutEmptyFields(generated: GeneratedWalkthrough): DiffWalkthroughGenerationResult {
-  const summary = generated.summary.trim();
-  return {
-    ...(summary.length === 0 ? {} : { summary }),
-    groups: generated.groups.map((group) => ({
-      ...group,
-      files: group.files.map(({ path, note }) =>
-        note.trim().length === 0 ? { path } : { path, note: note.trim() },
-      ),
-    })),
-    notes: generated.notes.map(({ body, ...note }) =>
-      body.trim().length === 0 ? note : { ...note, body: body.trim() },
-    ),
-  };
-}
 
 export function fromRunner(
   name: string,
@@ -268,19 +244,6 @@ export function fromRunner(
     });
   });
 
-  const generateDiffWalkthrough: ProviderTextGeneration["generateDiffWalkthrough"] = Effect.fn(
-    `${name}.generateDiffWalkthrough`,
-  )(function* (input) {
-    const generated = yield* run({
-      operation: "generateDiffWalkthrough",
-      cwd: input.cwd,
-      modelSelection: input.modelSelection,
-      investigate: { timeoutMs: INVESTIGATION_TIMEOUT_MS, projectCwd: input.projectCwd },
-      ...buildDiffWalkthroughPrompt(input),
-    });
-    return withoutEmptyFields(generated);
-  });
-
   return {
     generateCommitMessage,
     generatePrContent,
@@ -288,7 +251,5 @@ export function fromRunner(
     generateThreadTitle,
     generateReviewGuide,
     generateTranscriptionPostProcessing,
-    generateDiffWalkthrough,
-    investigationRefusal: run.investigationRefusal ?? null,
   } satisfies ProviderTextGeneration;
 }

@@ -222,7 +222,7 @@ finished while still running
 | Orchestration      | `delegate_task` with roles, worktree isolation, cross-environment targets                                        | No stored roles, no work item ledger, no join over children                              |
 | Harness and access | Runtime modes, managed policy, scopes, Entra roles, provider instances, `request_secret`                         | Nothing binds them per role                                                              |
 | Tools and skills   | Per-provider skill discovery, `$skill` mentions                                                                  | No create, edit, or per-role injection                                                   |
-| Verification       | Checkpoints, PR watch on checks, review guides, diff walkthroughs, browser and device preview, `evals/`          | No gate concept                                                                          |
+| Verification       | Checkpoints, PR watch on checks, review guides, browser and device preview, `evals/`                             | No gate concept                                                                          |
 | Self-improvement   | Insights, run metrics, PostHog counts                                                                            | No per-run record, scorers, or memory                                                    |
 
 ## Milestones

@@ -13,7 +13,6 @@ import * as TriggerSources from "./triggers/TriggerSources.ts";
 import * as TriggerPoller from "./triggers/triggerPoller.ts";
 import * as GitLabCli from "@t3tools/source-control-gitlab/server/GitLabCli";
 import * as ServerSourceControlHost from "./sourceControl/ServerSourceControlHost.ts";
-import * as PullRequestAutoWalkthrough from "./orchestration-v2/PullRequestAutoWalkthrough.ts";
 import * as PullRequestWatchReactor from "./orchestration-v2/PullRequestWatchReactor.ts";
 import * as DelegatedTaskQuestionReactor from "./orchestration-v2/DelegatedTaskQuestionReactor.ts";
 import * as MilestoneHub from "./milestones/MilestoneHub.ts";
@@ -86,11 +85,6 @@ import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import * as PullRequestFilesViewed from "./persistence/PullRequestFilesViewed.ts";
 import * as PullRequestReviewGuides from "./persistence/PullRequestReviewGuides.ts";
 import * as PullRequestReviewGuideService from "./pullRequest/PullRequestReviewGuideService.ts";
-import * as DiffWalkthroughs from "./persistence/DiffWalkthroughs.ts";
-import * as DiffWalkthroughChangeReader from "./diffWalkthrough/DiffWalkthroughChangeReader.ts";
-import * as DiffWalkthroughRunService from "./diffWalkthrough/DiffWalkthroughRunService.ts";
-import * as DiffWalkthroughService from "./diffWalkthrough/DiffWalkthroughService.ts";
-import * as DiffWalkthroughWriter from "./diffWalkthrough/DiffWalkthroughWriter.ts";
 import * as JiraApi from "./jira/JiraApi.ts";
 import * as JiraBranchLinkService from "./jira/JiraBranchLinkService.ts";
 import * as JiraIssueSyncReactor from "./jira/JiraIssueSyncReactor.ts";
@@ -557,10 +551,6 @@ const layerIssueService = Layer.merge(IssueService.layer, IssueTrackerConnection
 // One instance serves MCP link calls and refreshes snapshots on thread events.
 const layerThreadIssueService = ThreadIssueService.layer;
 
-const layerDiffWalkthroughService = DiffWalkthroughService.layer.pipe(
-  Layer.provide(DiffWalkthroughs.layer),
-);
-
 // Fork-only Jira reads; a no-op until T3CODE_JIRA_IDENTITIES is set. The identities are exposed
 // too, for the MCP tools and the background workers that only need the reader's site, and so are
 // personal tokens, for the WebSocket handlers that manage them. Proposals are one instance for
@@ -609,16 +599,6 @@ const layerInsightsWorker = Layer.effectDiscard(
     yield* (yield* Scheduler.Scheduler).register("insights", ingestor.runDueWork);
   }),
 ).pipe(Layer.provide(layerInsights), Layer.provide(Scheduler.layer));
-
-const layerDiffWalkthroughWriter = DiffWalkthroughWriter.layer.pipe(
-  Layer.provide(DiffWalkthroughChangeReader.layer),
-);
-
-// One instance for readers and automatic walkthroughs, so a run either starts is the run every
-// subscriber sees.
-const layerDiffWalkthroughRuns = DiffWalkthroughRunService.layer.pipe(
-  Layer.provide(layerDiffWalkthroughWriter),
-);
 
 const layerGitManager = GitManager.layer.pipe(
   Layer.provide(Layer.merge(ProjectionStoreV2.layer, ProjectStore.layer)),
@@ -968,9 +948,6 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
     }),
   ).pipe(
     Layer.provideMerge(PullRequestSyncReactor.layer),
-    Layer.provide(PullRequestAutoWalkthrough.layer),
-    Layer.provide(layerDiffWalkthroughRuns),
-    Layer.provide(layerDiffWalkthroughService),
     Layer.provide(layerPullRequestService),
     Layer.provide(ProjectionStoreV2.layer),
   ),
@@ -1246,19 +1223,10 @@ const layerMakeRoutes = Layer.mergeAll(
       HandoffImport.layer,
     ).pipe(Layer.provideMerge(HandoffGit.layer)),
   ),
-  // Background walkthrough runs, shared with automatic walkthroughs.
-  Layer.provide(layerDiffWalkthroughRuns),
-  // Both transports and the background run write walkthroughs through it; it reads changes
-  // through the shared pull request service and stores through the shared walkthrough service,
-  // both provided below.
-  Layer.provide(layerDiffWalkthroughWriter),
   // Share the service so HTTP/WS clients single-flight reads and invalidate each other's cached patches.
   Layer.provide(layerPullRequestService),
   Layer.provide(layerThreadIssueService),
   Layer.provide(layerIssueService),
-  // One instance for both transports, so a walkthrough an agent writes over MCP reaches every
-  // WebSocket subscriber.
-  Layer.provide(layerDiffWalkthroughService),
     Layer.provide(TriggerTemplateService.layer),
   // The same instance the ingestion worker uses.
   Layer.provide(layerInsights),

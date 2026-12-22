@@ -199,7 +199,6 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.pullRequestsSubscribeLinkedThreadRefreshes]: AuthOrchestrationReadScope,
   [WS_METHODS.pullRequestsReviewerCandidates]: AuthOrchestrationReadScope,
   [WS_METHODS.pullRequestsLabelCandidates]: AuthOrchestrationReadScope,
-  [WS_METHODS.diffWalkthroughSubscribe]: AuthOrchestrationReadScope,
   // Jira reads go out as the reader identity or the caller's own personal token, so a read grant
   // is enough.
   [WS_METHODS.jiraCapabilities]: AuthOrchestrationReadScope,

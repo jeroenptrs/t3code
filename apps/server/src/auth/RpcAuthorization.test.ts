@@ -103,25 +103,6 @@ describe("RPC authorization scopes", () => {
     }
   });
 
-  it("lets readers watch diff walkthroughs and operators write them", () => {
-    expect(requiredScopeForRpcMethod(WS_METHODS.diffWalkthroughSubscribe)).toBe(
-      AuthOrchestrationReadScope,
-    );
-    expect(requiredScopeForRpcMethod(WS_METHODS.diffWalkthroughPut)).toBe(
-      AuthOrchestrationOperateScope,
-    );
-    expect(clientRpcRequiredScopes(WS_METHODS.diffWalkthroughPut, undefined)).toEqual([
-      AuthOrchestrationOperateScope,
-    ]);
-    // Generating runs a model on the environment's providers, which only an operator may start.
-    expect(requiredScopeForRpcMethod(WS_METHODS.diffWalkthroughGenerate)).toBe(
-      AuthOrchestrationOperateScope,
-    );
-    expect(clientRpcRequiredScopes(WS_METHODS.diffWalkthroughGenerate, undefined)).toEqual([
-      AuthOrchestrationOperateScope,
-    ]);
-  });
-
   it("lets readers see a Jira proposal's choices and operators decide it", () => {
     expect(requiredScopeForRpcMethod(WS_METHODS.jiraCreateMeta)).toBe(AuthOrchestrationReadScope);
     expect(requiredScopeForRpcMethod(WS_METHODS.jiraDecideProposal)).toBe(

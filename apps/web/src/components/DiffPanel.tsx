@@ -9,24 +9,19 @@ import {
 import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadStructure } from "@t3tools/client-runtime/state/shell";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   CHECKPOINT_DIFF_TRUNCATED_MARKER,
-  AuthOrchestrationOperateScope,
-  type DiffWalkthroughTarget,
   type ReviewBranchCommitsResult,
-  type RunId,
   type ScopedThreadRef,
+  type RunId,
 } from "@t3tools/contracts";
 import {
   ArrowRightIcon,
   CheckIcon,
   ChevronDownIcon,
   Columns2Icon,
-  FileDiffIcon,
   FlaskConicalOffIcon,
   FolderTreeIcon,
-  MapIcon,
   PilcrowIcon,
   Rows3Icon,
   TextWrapIcon,
@@ -35,16 +30,7 @@ import {
   ChevronsUpDownIcon,
 } from "lucide-react";
 import * as Schema from "effect/Schema";
-import {
-  memo,
-  type MouseEvent,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type Ref,
-} from "react";
+import { memo, type MouseEvent, useContext, useEffect, useRef, useState } from "react";
 import { useCodeViewFileReveal } from "./diffs/useCodeViewFileReveal";
 import { useCodeViewScrollRestore } from "./diffs/useCodeViewScrollRestore";
 import { useFilesystemReadAccess } from "~/state/filesystem";
@@ -85,7 +71,6 @@ import { useRenderedAppearance } from "../hooks/useTheme";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
   buildFileDiffEntries,
-  buildFileDiffRenderKey,
   getDiffLineStat,
   getRenderablePatch,
   getRenderablePatchSections,
@@ -116,21 +101,8 @@ import { DiffStatLabel } from "./chat/DiffStatLabel";
 import { AnnotatableCodeView, type AnnotatableCodeViewHandle } from "./diffs/AnnotatableCodeView";
 import { DiffFileTree } from "./diffs/DiffFileTree";
 import { FileExplorerPane } from "./files/FileExplorerPane";
-import {
-  DiffWalkthroughView,
-  type DiffWalkthroughViewFiles,
-  type DiffWalkthroughViewHandle,
-  type DiffWalkthroughViewSource,
-} from "./diffs/DiffWalkthroughView";
 import { diffFileTreeEntries } from "./diffs/diffFileTree.logic";
 import { getDiffHeaderClickAction } from "./diffs/diffHeaderClick";
-import { diffWalkthroughStaleNotice } from "./diffs/diffWalkthroughView.logic";
-import { useDiffWalkthroughBackgroundRun } from "./diffs/useDiffWalkthroughBackgroundRun";
-import {
-  branchRangeWalkthroughTarget,
-  buildBranchRangeWalkthroughPrompt,
-  buildThreadDiffWalkthroughPrompt,
-} from "./diffs/threadDiffWalkthrough.logic";
 import { Button, InlineButton } from "./ui/button";
 import { ToggleGroup, Toggle } from "./ui/toggle-group";
 import { Switch } from "./ui/switch";
@@ -154,12 +126,9 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "./ui/menu";
-import { toastManager } from "./ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
-import { diffWalkthroughAtom } from "../state/diffWalkthrough";
 import { useEnvironmentQuery, useEnvironmentQueryRefresh } from "../state/query";
-import { useEnvironmentScope } from "../state/session";
 import { useAtomCommand } from "../state/use-atom-command";
 import { serverEnvironment } from "../state/server";
 import { reviewEnvironment } from "../state/review";
@@ -191,8 +160,6 @@ const NO_GIT_REPOSITORIES: ReturnType<typeof threadChangedRepositories> = Object
 const NO_TURN_DIFF_SECTIONS: ReadonlyArray<TurnDiffSection> = [];
 const EMPTY_FILE_TREE_ENTRIES: ReturnType<typeof diffFileTreeEntries> = [];
 const DIFF_FILE_TREE_STORAGE_KEY = "t3code.diffFileTreeOpen";
-const WORKING_TREE_WALKTHROUGH_REASON =
-  "Walkthroughs cover committed changes. Commit, then walk through the branch.";
 
 const EMPTY_COLLAPSED_DIFF_FILE_KEYS: ReadonlySet<string> = new Set();
 
@@ -314,8 +281,6 @@ interface DiffPanelProps {
   composerDraftTarget: ScopedThreadRef | DraftId;
   workspaceMutationId: string | null;
   visible: boolean;
-  /** The walkthrough's step actions, set while the Walkthrough view shows one. */
-  walkthroughHandleRef?: Ref<DiffWalkthroughViewHandle>;
 }
 
 export default function DiffPanel({
@@ -324,7 +289,6 @@ export default function DiffPanel({
   composerDraftTarget,
   workspaceMutationId,
   visible,
-  walkthroughHandleRef,
 }: DiffPanelProps) {
   const gt = useGT();
   const messages = useMessages();
@@ -348,7 +312,6 @@ export default function DiffPanel({
     Schema.Boolean,
   );
   const [hideTestFiles, setHideTestFiles] = useHideTestFiles();
-  const panelView = useDiffPanelStore((state) => state.view);
   const [baseRefQuery, setBaseRefQuery] = useState("");
   const [baseRefPickerOpen, setBaseRefPickerOpen] = useState(false);
   const [scopeMenuOpen, setScopeMenuOpen] = useState(false);
@@ -1306,180 +1269,6 @@ export default function DiffPanel({
     });
   });
 
-  // A turn's diff is a checkpoint pair, which never moves. The branch scope is pinned to its merge
-  // base and HEAD. The working tree has no revision at all, so it has no walkthrough.
-  const walkthroughAvailable = selectedRunId !== null || selectedGitScope === "branch";
-  const showWalkthrough = panelView === "walkthrough" && walkthroughAvailable;
-  const liveWalkthroughTarget = useMemo<
-    | { readonly kind: "ready"; readonly target: DiffWalkthroughTarget }
-    | { readonly kind: "unavailable"; readonly reason: string }
-    | null
-  >(() => {
-    if (selectedRunId !== null) {
-      if (activeThreadId === null || selectedCheckpointRange === null) {
-        return { kind: "unavailable", reason: "This turn has no checkpoint to walk through." };
-      }
-      return {
-        kind: "ready",
-        target: { kind: "thread-diff", threadId: activeThreadId, ...selectedCheckpointRange },
-      };
-    }
-    if (selectedGitScope !== "branch" || activeProjectId === null) return null;
-    // Unknown until the branch diff has been read.
-    if (selectedGitSource === undefined) return null;
-    // Agents write branch walkthroughs against the automatic merge base, so against any other
-    // base every one would read as stale.
-    if (selectedBaseRef !== null) {
-      return {
-        kind: "unavailable",
-        reason:
-          "Walkthroughs follow the automatic base branch. Compare against Automatic to see it.",
-      };
-    }
-    return branchRangeWalkthroughTarget(activeProjectId, selectedGitSource);
-  }, [
-    activeProjectId,
-    activeThreadId,
-    selectedBaseRef,
-    selectedCheckpointRange,
-    selectedGitScope,
-    selectedGitSource,
-    selectedRunId,
-  ]);
-  const walkthroughTarget =
-    liveWalkthroughTarget?.kind === "ready" ? liveWalkthroughTarget.target : null;
-  const walkthroughEnvironmentId = activeThread?.environmentId ?? null;
-  // Followed only while the view shows it: a walkthrough can run to thousands of notes. The atom
-  // is keyed by the target's identity, so the branch moving to a new HEAD keeps the one stream.
-  const walkthroughAtom = useMemo(
-    () =>
-      showWalkthrough && walkthroughTarget !== null && walkthroughEnvironmentId !== null
-        ? diffWalkthroughAtom(walkthroughEnvironmentId, walkthroughTarget)
-        : null,
-    [showWalkthrough, walkthroughEnvironmentId, walkthroughTarget],
-  );
-  const walkthroughQuery = useEnvironmentQuery(walkthroughAtom);
-  const walkthroughBackground = useDiffWalkthroughBackgroundRun({
-    environmentId: walkthroughEnvironmentId,
-    liveTarget: walkthroughTarget,
-    result: walkthroughQuery.data,
-  });
-  const walkthroughSource = useMemo<DiffWalkthroughViewSource>(() => {
-    if (walkthroughTarget === null || walkthroughQuery.data === null) {
-      return walkthroughQuery.error === null
-        ? { kind: "loading" }
-        : { kind: "error", message: walkthroughQuery.error };
-    }
-    const walkthrough = walkthroughQuery.data.walkthrough;
-    if (walkthrough === null) return { kind: "empty" };
-    return {
-      kind: "ready",
-      walkthrough,
-      staleNotice: diffWalkthroughStaleNotice(walkthrough, walkthroughTarget),
-    };
-  }, [walkthroughQuery.data, walkthroughQuery.error, walkthroughTarget]);
-  // Sections are numbered against every changed file, so a large branch diff that loads a few
-  // files at a time is read to the end once there is a walkthrough to number.
-  const loadAllWalkthroughFiles =
-    showWalkthrough &&
-    walkthroughSource.kind === "ready" &&
-    lazySource !== null &&
-    remainingFileCount > 0;
-  useEffect(() => {
-    if (loadAllWalkthroughFiles) loadNextFiles();
-  }, [loadAllWalkthroughFiles, loadNextFiles]);
-  const walkthroughFiles = useMemo<DiffWalkthroughViewFiles>(() => {
-    if (renderablePatch?.kind === "raw") {
-      return { kind: "error", message: renderablePatch.reason };
-    }
-    if (!renderablePatch && !lazySource) {
-      if (isLoadingSelectedPatch) return { kind: "loading", label: "Loading changes..." };
-      if (selectedPatchError) return { kind: "error", message: selectedPatchError };
-      return hasNoNetChanges
-        ? { kind: "ready", files: [] }
-        : { kind: "error", message: "No patch available for this selection." };
-    }
-    if (lazySource && remainingFileCount > 0) {
-      const total = lazySource.files?.length ?? 0;
-      return {
-        kind: "loading",
-        label: `Loading changes (${total - remainingFileCount} of ${total} files)...`,
-      };
-    }
-    return {
-      kind: "ready",
-      files: renderableFiles.map((fileDiff) => {
-        const path = resolveFileDiffPath(fileDiff);
-        const stat = fileStats.get(path);
-        return {
-          key: buildFileDiffRenderKey(fileDiff),
-          path,
-          fileDiff,
-          ...(stat === undefined
-            ? getDiffLineStat([fileDiff])
-            : { additions: stat.additions, deletions: stat.deletions }),
-        };
-      }),
-    };
-  }, [
-    fileStats,
-    hasNoNetChanges,
-    isLoadingSelectedPatch,
-    lazySource,
-    renderableFiles,
-    renderablePatch,
-    remainingFileCount,
-    selectedPatchError,
-  ]);
-  // The branch diff runs to the working tree, so it can carry changes the walkthrough, written
-  // for the commits, leaves to its "Other" section.
-  const branchHasUncommittedChanges =
-    selectedRunId === null &&
-    branchDiffPreview.data?.sources.some(
-      (source) =>
-        source.kind === "working-tree" &&
-        (source.diff.length > 0 || (source.files?.length ?? 0) > 0),
-    ) === true;
-  // Sending the task is a turn, so a client that cannot operate threads would only be handed a
-  // composer it cannot send from.
-  const canGenerateWalkthrough = useEnvironmentScope(
-    walkthroughEnvironmentId,
-    AuthOrchestrationOperateScope,
-  );
-  // Guides and walkthroughs share one set of preferences, read for this thread's project.
-  const serverSettings = useAtomValue(
-    serverEnvironment.configValueAtom(walkthroughEnvironmentId),
-    (config) => config?.settings ?? null,
-  );
-  const walkthroughInstructions =
-    serverSettings === null
-      ? ""
-      : resolveProjectSettings(serverSettings, activeProjectId).settings.reviewGuideInstructions;
-  const generateWalkthrough = () => {
-    if (walkthroughTarget === null) return;
-    const task =
-      walkthroughTarget.kind === "thread-diff"
-        ? buildThreadDiffWalkthroughPrompt(walkthroughTarget, walkthroughInstructions)
-        : walkthroughTarget.kind === "branch-range"
-          ? buildBranchRangeWalkthroughPrompt(walkthroughTarget.branch, walkthroughInstructions)
-          : null;
-    if (task === null) return;
-    const store = useComposerDraftStore.getState();
-    const prompt = store.getComposerDraft(composerDraftTarget)?.prompt ?? "";
-    // A second press leaves the task that is already there rather than stacking another copy.
-    if (!prompt.includes(task)) {
-      store.setPrompt(
-        composerDraftTarget,
-        prompt.trim().length === 0 ? task : `${prompt.trimEnd()}\n\n${task}`,
-      );
-    }
-    toastManager.add({
-      type: "success",
-      title: "Added to the composer",
-      description: "The walkthrough task is in the composer — read it over, then send.",
-    });
-  };
-
   const toggleDiffFileCollapse = () => {
     codeViewScroll.discard();
     updateCollapsedDiffFiles((current) => toggleAllDiffFiles(shownFileKeys, current));
@@ -2013,36 +1802,6 @@ export default function DiffPanel({
           headerCommitSha !== null && "gap-0",
         )}
       >
-        <ToggleGroup
-          aria-label="Diff panel view"
-          className="mr-1 shrink-0"
-          variant="segmented"
-          value={[showWalkthrough ? "walkthrough" : "diff"]}
-          onValueChange={(value) => {
-            const next = value[0];
-            if (next === "diff" || next === "walkthrough") {
-              useDiffPanelStore.getState().setView(next);
-            }
-          }}
-        >
-          <Tooltip>
-            <TooltipTrigger render={<Toggle aria-label="Diff" value="diff" />}>
-              <FileDiffIcon className="size-3.5" />
-            </TooltipTrigger>
-            <TooltipPopup side="top">Diff</TooltipPopup>
-          </Tooltip>
-          <Tooltip>
-            {/* A disabled button takes no pointer events, so the wrapper carries the tooltip. */}
-            <TooltipTrigger render={<span className="flex" />}>
-              <Toggle aria-label="Walkthrough" value="walkthrough" disabled={!walkthroughAvailable}>
-                <MapIcon className="size-3.5" />
-              </Toggle>
-            </TooltipTrigger>
-            <TooltipPopup side="top">
-              {walkthroughAvailable ? "Walkthrough" : WORKING_TREE_WALKTHROUGH_REASON}
-            </TooltipPopup>
-          </Tooltip>
-        </ToggleGroup>
         {codeViewFiles.length > 0 || (isGitSelection && selectedGitSource?.files?.length) ? (
           <span className={cn("contents", narrowHeaderHidden)}>
             <DiffStatLabel
@@ -2069,7 +1828,7 @@ export default function DiffPanel({
             <RefreshIcon size="sm" refreshing={isRefreshingDiff} />
           </SharedTooltipTrigger>
         )}
-        {!showWalkthrough && shownFileKeys.length > 0 && (
+        {shownFileKeys.length > 0 && (
           <SharedTooltipTrigger
             render={
               <Button
@@ -2144,7 +1903,7 @@ export default function DiffPanel({
         >
           <PilcrowIcon className="size-3.5" />
         </SharedTooltipTrigger>
-        {!showWalkthrough && testFileCount > 0 && (
+        {testFileCount > 0 && (
           <SharedTooltipTrigger
             render={
               <Toggle
@@ -2170,7 +1929,7 @@ export default function DiffPanel({
             <FlaskConicalOffIcon className="size-3.5" />
           </SharedTooltipTrigger>
         )}
-        {!showWalkthrough && shownFileKeys.length > 0 && (
+        {shownFileKeys.length > 0 && (
           <SharedTooltipTrigger
             render={
               <Toggle
@@ -2212,45 +1971,6 @@ export default function DiffPanel({
             {fileAccess.error ?? gt`This connection cannot read local diffs.`}
           </div>
         )
-      ) : showWalkthrough ? (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
-          {liveWalkthroughTarget?.kind === "unavailable" ? (
-            <div className="flex flex-1 items-center justify-center px-5 text-center text-xs text-muted-foreground/70">
-              {liveWalkthroughTarget.reason}
-            </div>
-          ) : (
-            <>
-              {branchHasUncommittedChanges && walkthroughSource.kind === "ready" ? (
-                <p className="shrink-0 border-b border-border/70 bg-muted/40 px-3 py-1.5 text-2xs text-muted-foreground">
-                  Includes uncommitted changes, which the walkthrough does not cover.
-                </p>
-              ) : null}
-              <div className="min-h-0 flex-1">
-                <DiffWalkthroughView
-                  source={walkthroughSource}
-                  files={walkthroughFiles}
-                  viewed={null}
-                  resetKey={collapseScopeKey ?? reviewSectionId}
-                  onGenerate={canGenerateWalkthrough ? generateWalkthrough : undefined}
-                  background={walkthroughBackground}
-                  {...(walkthroughTarget?.kind === "branch-range"
-                    ? {
-                        emptyDescription:
-                          "An agent can group this branch's commits by intent, in the order to read them, and say what each change is for.",
-                      }
-                    : {})}
-                  loadDiffFiles={currentLoadDiffFiles ? loadDiffFiles : undefined}
-                  wordWrap={wordWrap}
-                  cwd={activeCwd}
-                  environmentId={activeThread.environmentId}
-                  {...(walkthroughHandleRef === undefined
-                    ? {}
-                    : { handleRef: walkthroughHandleRef })}
-                />
-              </div>
-            </>
-          )}
-        </div>
       ) : (
         <>
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">

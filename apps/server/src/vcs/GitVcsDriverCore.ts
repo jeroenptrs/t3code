@@ -148,7 +148,7 @@ export const defaultCheckoutWorkers = (
 
 const DEFAULT_MAX_OUTPUT_BYTES = 1_000_000;
 const REF_SNAPSHOT_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
-export const OUTPUT_TRUNCATED_MARKER = "\n\n[truncated]";
+const OUTPUT_TRUNCATED_MARKER = "\n\n[truncated]";
 // `git worktree add` creates this file of a new worktree and fills it a moment later. Another
 // `git worktree add` that reads it in between stops before it makes anything or runs a hook.
 const STOPPED_AT_UNFINISHED_WORKTREE =
@@ -9192,20 +9192,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         : previewMergeBase !== undefined
           ? { baseRef: input.baseRef ?? null, mergeBase: previewMergeBase }
           : yield* resolveReviewMergeBase(cwd, repository.currentBranch, input.baseRef));
-    // The commits the branch range spans, so a client can tell when it has moved. With no base
-    // the range starts at HEAD; an unborn HEAD has no commits to name.
-    const rangeShas = yield* Effect.gen(function* () {
-      if (review.mergeBase === null) return {};
-      const head = yield* executeGit(
-        "GitVcsDriver.getReviewDiffPreview.head",
-        cwd,
-        ["rev-parse", "--verify", "--quiet", "HEAD"],
-        { allowNonZeroExit: true },
-      );
-      const headSha = head.stdout.trim();
-      if (head.exitCode !== 0 || headSha.length === 0) return {};
-      return { baseSha: review.mergeBase === "HEAD" ? headSha : review.mergeBase, headSha };
-    });
 
     const diffArgs = [
       ...REVIEW_DIFF_ARGS,
@@ -9431,7 +9417,6 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         ...(input.metadataOnly && !input.file && baseFiles !== undefined
           ? { patchesDeferred: true }
           : {}),
-        ...rangeShas,
       },
     ];
     const filteredSources = input.sourceKind
