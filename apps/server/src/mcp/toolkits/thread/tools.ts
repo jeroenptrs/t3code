@@ -6,6 +6,8 @@ import {
   RunId,
   NonNegativeInt,
   ProjectId,
+  IsoDateTime,
+  PositiveInt,
 } from "@t3tools/contracts/baseSchemas";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
@@ -24,19 +26,12 @@ import {
   RuntimeMode,
   ProviderInteractionMode,
   ProviderUserInputAnswers,
-  ProviderApprovalDecision,
 } from "@t3tools/contracts/providerPolicy";
 import { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import {
   OrchestrationSearchThreadsInput,
   OrchestrationThreadSearchMatch,
 } from "@t3tools/contracts/threadSearch";
-import {
-  FleetRequestReadResult,
-  FleetRequestsListResult,
-  FleetThreadOrganizeInput,
-  FleetThreadOrganizeResult,
-} from "@t3tools/contracts/home";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
 import * as McpSchema from "effect/ai/McpSchema";
@@ -48,7 +43,6 @@ import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../../../scheduledTasks/ScheduledTaskService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
-import { homeRoutingDependencies } from "../../homeRouting.ts";
 
 const ThreadOrganizeTool = Tool.make("t3_thread_organize", {
   description:
@@ -80,7 +74,6 @@ const ThreadOrganizeTool = Tool.make("t3_thread_organize", {
     McpInvocationContext.McpInvocationContext,
     ThreadManagementService.ThreadManagementService,
     SecureRandom.SecureRandom,
-    ...homeRoutingDependencies,
   ],
 })
   .annotate(Tool.Title, "Organize a thread")
@@ -148,26 +141,40 @@ const QueueTool = Tool.make("t3_queue", {
   ]),
 }).annotate(Tool.Destructive, true);
 
+const question = Schema.Struct({
+  id: Schema.String,
+  header: Schema.String,
+  question: Schema.String,
+  options: Schema.Array(
+    Schema.Struct({
+      label: Schema.String,
+      description: Schema.String,
+      value: Schema.optional(Schema.String),
+      preview: Schema.optional(Schema.String),
+    }),
+  ),
+  multiSelect: Schema.optional(Schema.Boolean),
+  minSelections: Schema.optional(PositiveInt),
+  allowCustomAnswer: Schema.optional(Schema.Boolean),
+  initialAnswer: Schema.optional(Schema.String),
+  required: Schema.optional(Schema.Boolean),
+});
 const PendingRequestTool = Tool.make("t3_pending_request", {
   ...commandTool,
   description:
-    "Pending user questions in a thread. Omit `threadId` for this thread. list: their ids; approvals are not listed. read: one by `requestId`. respond: answer one with `answers`; this cannot approve a permission request. Home, in any environment, also lists and reads approvals and approves with `decision`.",
+    "Pending user questions in a thread. Omit `threadId` for this thread. list: their ids; approvals are not listed. read: one by `requestId`. respond: answer one with `answers`; this cannot approve a permission request.",
   parameters: Schema.Struct({
     action: Schema.Literals(["list", "read", "respond"]),
     environmentId: OrchestratorMcpEnvironmentTarget,
     threadId: Schema.optional(ThreadId),
     requestId: Schema.optional(RuntimeRequestId),
     answers: Schema.optional(ProviderUserInputAnswers),
-    decision: Schema.optional(
-      ProviderApprovalDecision.annotate({ description: "Home only: an approval's decision." }),
-    ),
   }),
   success: Schema.Union([
-    FleetRequestsListResult,
-    FleetRequestReadResult,
+    Schema.Struct({ requestIds: Schema.Array(RuntimeRequestId) }),
+    Schema.Struct({ requestId: RuntimeRequestId, questions: Schema.Array(question) }),
     OrchestrationV2DispatchCommandResult,
   ]),
-  dependencies: [...commandTool.dependencies, ...homeRoutingDependencies],
 })
   .annotate(Tool.Destructive, true)
   .annotate(Tool.OpenWorld, true);
@@ -221,7 +228,7 @@ const ThreadTransferTool = Tool.make("t3_thread_transfer", {
 const ThreadSearchTool = Tool.make("t3_thread_search", {
   ...commandTool,
   description:
-    "Search active non-subagent threads by title, branch, PR, project, then messages. `projectId`: one project, else yours, else all outside a thread or for Home. Not exhaustive.",
+    "Search active non-subagent threads by title, branch, PR, project, then messages. `projectId`: one project, else yours, else all outside a thread. Not exhaustive.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     ...OrchestrationSearchThreadsInput.fields,
@@ -241,11 +248,7 @@ const ThreadSearchTool = Tool.make("t3_thread_search", {
       }),
     ),
   }),
-  dependencies: [
-    ...commandTool.dependencies,
-    ThreadSearch.ThreadSearch,
-    ...homeRoutingDependencies,
-  ],
+  dependencies: [...commandTool.dependencies, ThreadSearch.ThreadSearch],
 })
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);

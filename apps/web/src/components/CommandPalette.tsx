@@ -51,14 +51,13 @@ import {
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
 } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, FactoryId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { FilesystemBrowseResult } from "@t3tools/contracts/filesystem";
 import { type DesktopWslState, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts/ipc";
 import type { Project } from "@t3tools/contracts/project";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
-import { FactoryId } from "@t3tools/contracts/factories";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useLocation, useNavigate, useRouter, useParams } from "@tanstack/react-router";
 import {
@@ -83,7 +82,6 @@ import {
   RotateCcwIcon,
   ScrollTextIcon,
   SettingsIcon,
-  HouseIcon,
   MonitorIcon,
   PinIcon,
   PinOffIcon,
@@ -186,7 +184,6 @@ import {
   inferProjectTitleFromPath,
   isExplicitRelativeProjectPath,
   isFilesystemBrowseQuery,
-  isHomeProject,
   isScratchProject,
   isUnrepresentablePickedProjectPath,
   isUnsupportedWindowsProjectPath,
@@ -306,11 +303,7 @@ import { useFactoryEnvironments, factoriesEnvironment } from "../state/factories
 import { showsFactoriesTab } from "./factories/factories.logic";
 import { openFactoriesTab } from "./factories/useSidebarFactories";
 import { ProjectContentSearchDialog } from "./search/ProjectContentSearchDialog";
-import {
-  primaryServerConfigAtom,
-  primaryServerKeybindingsAtom,
-  primaryServerSettingsAtom,
-} from "../state/server";
+import { primaryServerKeybindingsAtom } from "../state/server";
 import { resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindings";
 import { CommandDialog, CommandDialogPopup, CommandFooterAction } from "./ui/command";
 import { Button } from "./ui/button";
@@ -600,19 +593,6 @@ function OpenCommandPaletteDialog(props: {
   const desktopLocalBootstraps = useDesktopLocalBootstraps();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const settingsSearchItems = useCommandPaletteSettingsItems(deferredQuery.trim().length > 0);
-  const homeThreadId = useAtomValue(
-    primaryServerSettingsAtom,
-    (settings) => settings.home.threadId,
-  );
-  const homeWorkspaceRoot = useAtomValue(
-    primaryServerConfigAtom,
-    (config) => config?.homeWorkspaceRoot ?? null,
-  );
-  // Home's folder belongs to Home alone: no search result or picker starts a thread there.
-  const isPrimaryHomeProject = (project: {
-    readonly environmentId: EnvironmentId;
-    readonly workspaceRoot: string;
-  }) => project.environmentId === primaryEnvironmentId && isHomeProject(project, homeWorkspaceRoot);
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
   const paletteRouteTarget = useThreadRouteTarget();
@@ -1165,7 +1145,7 @@ function OpenCommandPaletteDialog(props: {
   const projectSearchItems = useOrderWhileOpen(
     buildProjectSearchItems(
       {
-        projects: pickerProjects.filter((project) => !isPrimaryHomeProject(project)),
+        projects: pickerProjects,
         projectGroupByTargetKey,
         locationByEnvironmentId: projectEnvironmentLocationById,
         runProject: openProjectFromSearch,
@@ -1186,9 +1166,7 @@ function OpenCommandPaletteDialog(props: {
           ? undefined
           : projectPickerEntries.find((entry) => entry.isPreferred);
       const projectItems = buildNewThreadInProjectItems({
-        projects: pickerProjects.filter(
-          (project) => !isScratch(project) && !isPrimaryHomeProject(project),
-        ),
+        projects: pickerProjects.filter((project) => !isScratch(project)),
         currentProjectKey: currentEntry
           ? `${currentEntry.targetProject.environmentId}:${currentEntry.targetProject.id}`
           : null,
@@ -1946,21 +1924,22 @@ function OpenCommandPaletteDialog(props: {
   if (activeThread !== null) {
     const thread = activeThread;
     // Fork-only. Offered where the pull request's panel has a Guide tab to land on.
-    const guideUrl = activeThreadServerConfig?.settings.reviewGuidesEnabled
-      ? resolveOpenGuideUrl(thread)
-      : null;
+    const guideUrl =
+      activeThreadServerConfig?.settings?.reviewGuidesEnabled === true
+        ? resolveOpenGuideUrl(thread)
+        : null;
     if (guideUrl !== null) {
-    actionItems.push({
-      kind: "action",
+      actionItems.push({
+        kind: "action",
         value: "action:open-review-guide",
         searchTerms: ["guide", "review", "tour", "pull request", "pr", "walkthrough"],
         title: gt`Open review guide`,
         icon: <ScrollTextIcon className={ITEM_ICON_CLASS} />,
         // Opens the tab only; writing a guide is the tab's own action.
-      run: async () => {
+        run: async () => {
           openPullRequestGuide(scopeThreadRef(thread.environmentId, thread.id), guideUrl);
-      },
-    });
+        },
+      });
     }
     actionItems.push({
       kind: "action",
@@ -2296,23 +2275,6 @@ function OpenCommandPaletteDialog(props: {
         groups: [{ value: "factories", label: "Factories", items: factoryItems }],
       });
     }
-  }
-
-  if (primaryEnvironmentId !== null && homeThreadId !== null) {
-    actionItems.push({
-      kind: "action",
-      value: "action:home",
-      searchTerms: ["home", "fleet", "all projects"],
-      title: "Open Home",
-      icon: <HouseIcon className={ITEM_ICON_CLASS} />,
-      shortcutCommand: "home.open",
-      run: async () => {
-        await navigate({
-          to: "/$environmentId/$threadId",
-          params: buildThreadRouteParams(scopeThreadRef(primaryEnvironmentId, homeThreadId)),
-        });
-      },
-    });
   }
 
   actionItems.push({
