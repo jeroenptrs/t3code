@@ -7,7 +7,7 @@ import type { EnvironmentMachineKind, ScopedProjectRef } from "@t3tools/contract
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { isHomeProject, isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { T, useGT, Var } from "gt-react";
 import { FolderPlusIcon, ListTreeIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
@@ -15,7 +15,7 @@ import { useRef, useState } from "react";
 
 import { openCommandPalette } from "~/commandPaletteBus";
 import { shortcutLabelForCommand } from "~/keybindings";
-import { primaryServerConfigAtom, primaryServerKeybindingsAtom } from "~/state/server";
+import { primaryServerKeybindingsAtom } from "~/state/server";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useOrderWhileOpen } from "~/hooks/useOrderWhileOpen";
 import { moveDraftToProject } from "~/lib/moveDraftToProject";
@@ -100,24 +100,12 @@ export function DraftHeroHeadline({
   const { scratchEnvironmentId, scratchWorkspaceRootFor, openScratchProject } = useScratchProject();
   const openProjectDraft = useNewThreadHandler();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const homeWorkspaceRoot = useAtomValue(
-    primaryServerConfigAtom,
-    (config) => config?.homeWorkspaceRoot ?? null,
-  );
 
   const environmentLabelById = new Map(
     environments.map((environment) => [environment.environmentId, environment.label] as const),
   );
   const projectGroups = useSortedProjectGroups(environmentLabelById);
-  // Home's folder is not a project to start a thread in.
-  const pickableGroups = pickableProjectGroups(projectGroups).filter(
-    (group) =>
-      homeWorkspaceRoot === null ||
-      !group.memberProjects.some(
-        (member) =>
-          member.environmentId === primaryEnvironmentId && isHomeProject(member, homeWorkspaceRoot),
-      ),
-  );
+  const pickableGroups = pickableProjectGroups(projectGroups);
   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
   const environmentMachineById = new Map(
     environments.map(

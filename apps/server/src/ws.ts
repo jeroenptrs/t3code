@@ -145,7 +145,6 @@ import {
   scheduledTaskTrigger,
   triggerUpsertToScheduledTaskUpsert,
 } from "@t3tools/contracts/trigger";
-import { HomeUnavailableError } from "@t3tools/contracts/home";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
@@ -405,9 +404,6 @@ import * as UsageLimitSources from "./usage/UsageLimitSources.ts";
 import { requestUrl } from "./requestUrl.ts";
 import * as TriggerTemplates from "./triggers/TriggerTemplateService.ts";
 import * as TriggerService from "./triggers/TriggerService.ts";
-import * as FleetBroker from "./home/FleetBroker.ts";
-import * as FleetService from "./home/FleetService.ts";
-import * as HomeService from "./home/HomeService.ts";
 import * as WorkspaceReadAccess from "./workspace/WorkspaceReadAccess.ts";
 import * as JiraActingUser from "./jira/JiraActingUser.ts";
 import * as JiraService from "./jira/JiraService.ts";
@@ -2429,7 +2425,6 @@ export const layerServerConfigWsRpc = (options: {
       const secretResolver = yield* SecretResolver.SecretResolver;
       const projectService = yield* ProjectService.ProjectService;
       const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
-      const home = yield* HomeService.HomeService;
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
       const refusedUpdatesRef = yield* ServerSelfUpdate.RefusedUpdates;
@@ -2602,7 +2597,6 @@ export const layerServerConfigWsRpc = (options: {
             onSome: (root) => ({ scratchWorkspaceRoot: root }),
           }),
           newProjectsRoot: managedFolders.namedProjectsRoot,
-          ...(home.available ? { homeWorkspaceRoot: yield* managedFolders.homeRoot } : {}),
           ...(lastEventLoopStall === undefined ? {} : { lastEventLoopStall }),
           serverTime: DateTime.formatIso(yield* DateTime.now),
         };
@@ -2623,13 +2617,11 @@ export const layerServerConfigWsRpc = (options: {
         [WS_METHODS.serverUpdateSettings]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* ({
-            patch: clientPatch,
+            patch,
             providerInstanceMutation,
             sparseResult,
             settingsDefaultsDigest,
           }) {
-            // Home's state changes only through the Home RPCs and Home's tools.
-            const { home: _home, ...patch } = clientPatch;
             const deviceHosts = patch.deviceHosts
               ? yield* remoteSshDeviceHosts(patch.deviceHosts).pipe(
                   Effect.provide(deviceHostContext),
@@ -3397,12 +3389,12 @@ export const layerOrchestrationDispatchWsRpc = (options: {
                     ? threadLaunch.retryPreparation(command)
                     : ThreadMessageIntake.dispatchCommand(
                         withSessionUserAttribution(
-                        ThreadManagementService.withCreationProvenance(command, {
-                          createdBy: "user",
-                          creationSource:
-                            ("creationSource" in command ? command.creationSource : undefined) ??
-                            "web",
-                        }),
+                          ThreadManagementService.withCreationProvenance(command, {
+                            createdBy: "user",
+                            creationSource:
+                              ("creationSource" in command ? command.creationSource : undefined) ??
+                              "web",
+                          }),
                           currentSession.userId ?? null,
                         ),
                         {
@@ -3447,34 +3439,34 @@ export const layerVcsStatusAndWorkspaceWsRpc = (
   currentSession: EnvironmentAuth.AuthenticatedSession,
 ) =>
   VcsStatusAndWorkspaceWsRpcGroup.toLayer(
-  Effect.gen(function* () {
-    const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
-    const review = yield* ReviewService.ReviewService;
-    const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
+    Effect.gen(function* () {
+      const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
+      const review = yield* ReviewService.ReviewService;
+      const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
       const path = yield* Path.Path;
       const ensureReadable = yield* makeEnsureReadable(currentSession.scopes);
-    return VcsStatusAndWorkspaceWsRpcGroup.of({
+      return VcsStatusAndWorkspaceWsRpcGroup.of({
         [WS_METHODS.subscribeVcsStatus]: (input) =>
           Stream.unwrap(
             Effect.as(ensureReadable(input.cwd), vcsStatusBroadcaster.streamStatus(input)),
           ),
-      [WS_METHODS.reviewGetDiffPreview]: (input) => review.getDiffPreview(input),
-      [WS_METHODS.projectsListEntries]: (input) =>
+        [WS_METHODS.reviewGetDiffPreview]: (input) => review.getDiffPreview(input),
+        [WS_METHODS.projectsListEntries]: (input) =>
           Effect.andThen(
             ensureReadable(input.cwd, path.resolve(input.cwd, input.directoryPath ?? "")),
-        workspaceEntries.list(input).pipe(
-          Effect.mapError(
-            (cause) =>
-              new ProjectListEntriesError({
-                ...input,
-                ...projectEntriesFailureContext(cause),
-                cause,
-              }),
+            workspaceEntries.list(input).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new ProjectListEntriesError({
+                    ...input,
+                    ...projectEntriesFailureContext(cause),
+                    cause,
+                  }),
+              ),
+            ),
           ),
-        ),
-          ),
-    });
-  }),
+      });
+    }),
   );
 
 export const layerTerminalWsRpc = TerminalWsRpcGroup.toLayer(
@@ -3576,9 +3568,6 @@ const layerWsRpc = (
         const managedFolders = yield* ManagedProjectFolders.ManagedProjectFolders;
         const threadWorkspace = yield* ThreadWorkspaceService.ThreadWorkspaceService;
         const threadSearch = yield* ThreadSearch.ThreadSearch;
-        const home = yield* HomeService.HomeService;
-        const fleet = yield* FleetService.FleetService;
-        const fleetBroker = yield* FleetBroker.FleetBroker;
 
         const providerSessionsV2 = yield* ProviderSessionManager.ProviderSessionManagerV2;
         const mcpAppRequests = yield* McpAppRequests.McpAppRequests;
@@ -4809,7 +4798,7 @@ const layerWsRpc = (
           [WS_METHODS.sourceControlLookupRepository]: (input) =>
             Effect.andThen(
               input.cwd === undefined ? Effect.void : ensureReadable(input.cwd),
-            sourceControlRepositories.lookupRepository(input),
+              sourceControlRepositories.lookupRepository(input),
             ),
           [WS_METHODS.sourceControlCloneRepository]: (input) =>
             sourceControlRepositories.cloneRepository(input),
@@ -4901,62 +4890,62 @@ const layerWsRpc = (
           [WS_METHODS.projectsSearchEntries]: (input) =>
             Effect.andThen(
               ensureReadable(input.cwd),
-            workspaceEntries.search(input).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new ProjectSearchEntriesError({
-                    cwd: input.cwd,
-                    queryLength: input.query.length,
-                    limit: input.limit,
-                    ...projectEntriesFailureContext(cause),
-                    cause,
-                  }),
+              workspaceEntries.search(input).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProjectSearchEntriesError({
+                      cwd: input.cwd,
+                      queryLength: input.query.length,
+                      limit: input.limit,
+                      ...projectEntriesFailureContext(cause),
+                      cause,
+                    }),
+                ),
               ),
-            ),
             ),
           [WS_METHODS.projectsSearchContents]: (input) =>
             Effect.andThen(
               ensureReadable(input.cwd),
-            workspaceEntries.searchContents(input).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new ProjectSearchContentsError({
-                    cwd: input.cwd,
-                    queryLength: input.query.length,
-                    limit: input.limit,
-                    ...projectEntriesFailureContext(cause),
-                    cause,
-                  }),
+              workspaceEntries.searchContents(input).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProjectSearchContentsError({
+                      cwd: input.cwd,
+                      queryLength: input.query.length,
+                      limit: input.limit,
+                      ...projectEntriesFailureContext(cause),
+                      cause,
+                    }),
+                ),
               ),
-            ),
             ),
           [WS_METHODS.projectsListIgnoredFiles]: (input) =>
             Effect.andThen(
               ensureReadable(input.cwd),
-            workspaceEntries.listIgnoredFiles(input).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new ProjectListEntriesError({
-                    ...input,
-                    ...projectEntriesFailureContext(cause),
-                    cause,
-                  }),
+              workspaceEntries.listIgnoredFiles(input).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProjectListEntriesError({
+                      ...input,
+                      ...projectEntriesFailureContext(cause),
+                      cause,
+                    }),
+                ),
               ),
-            ),
             ),
           [WS_METHODS.projectsReadFile]: (input) =>
             Effect.andThen(
               ensureReadable(path.resolve(input.cwd, input.relativePath)),
-            workspaceFileSystem.readFile(input).pipe(
-              Effect.mapError(
-                (cause) =>
-                  new ProjectReadFileError({
-                    ...input,
-                    ...projectFileFailureContext(cause),
-                    cause,
-                  }),
+              workspaceFileSystem.readFile(input).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProjectReadFileError({
+                      ...input,
+                      ...projectFileFailureContext(cause),
+                      cause,
+                    }),
+                ),
               ),
-            ),
             ),
           [WS_METHODS.projectsWriteFile]: (input) =>
             workspaceFileSystem.writeFile(input).pipe(
@@ -5148,7 +5137,7 @@ const layerWsRpc = (
           [WS_METHODS.vcsRefreshBranch]: (input) =>
             Effect.andThen(
               ensureReadable(input.cwd),
-            vcsStatusBroadcaster.refreshBranchStatus(input).pipe(Effect.asVoid),
+              vcsStatusBroadcaster.refreshBranchStatus(input).pipe(Effect.asVoid),
             ),
           [WS_METHODS.subscribeWorktreeSetup]: (input) => worktreeSetupTracker.stream(input),
           [WS_METHODS.worktreeSetupCancel]: (input) =>
@@ -5158,20 +5147,20 @@ const layerWsRpc = (
           [WS_METHODS.vcsRefreshStatus]: (input) =>
             Effect.andThen(
               ensureReadable(input.cwd),
-            vcsStatusBroadcaster
-              .refreshStatus(input.cwd, { localOnly: input.localOnly ?? false })
-              .pipe(
-                Effect.map((result) =>
-                  input.omitResult === true
-                    ? {
-                        omitted: true as const,
-                        ...(result.refsDigest === undefined
-                          ? {}
-                          : { refsDigest: result.refsDigest }),
-                      }
-                    : result,
+              vcsStatusBroadcaster
+                .refreshStatus(input.cwd, { localOnly: input.localOnly ?? false })
+                .pipe(
+                  Effect.map((result) =>
+                    input.omitResult === true
+                      ? {
+                          omitted: true as const,
+                          ...(result.refsDigest === undefined
+                            ? {}
+                            : { refsDigest: result.refsDigest }),
+                        }
+                      : result,
+                  ),
                 ),
-              ),
             ),
           [WS_METHODS.vcsPull]: (input) =>
             gitWorkflow.pullCurrentBranch(input.cwd).pipe(
@@ -5353,20 +5342,6 @@ const layerWsRpc = (
           [WS_METHODS.deviceAction]: (input) => deviceService.action(input),
           [WS_METHODS.subscribeDeviceState]: (_input) => DeviceService.stateStream(deviceService),
           [WS_METHODS.previewStopLocalServer]: (input) => portDiscovery.stopServer(input),
-          [WS_METHODS.homeEnable]: (input) => home.enable(input),
-          [WS_METHODS.homeDisable]: (_input) => home.disable,
-          [WS_METHODS.homeStartFresh]: (_input) => home.startFresh,
-          [WS_METHODS.fleetInvoke]: (input) => fleet.execute(input),
-          [WS_METHODS.fleetConnect]: (input) =>
-            home.available
-              ? Stream.unwrap(fleetBroker.connect(input))
-              : Stream.fail(
-                  new HomeUnavailableError({
-                    message: "Home runs only on a server the T3 Code desktop app hosts.",
-                  }),
-                ),
-          [WS_METHODS.fleetRespond]: (input) => fleetBroker.respond(input),
-          [WS_METHODS.fleetReportWatchEvents]: (input) => home.report(input),
           [WS_METHODS.subscribeDiscoveredLocalServers]: (input) =>
             Stream.callback<DiscoveredLocalServerList>((queue) =>
               Effect.gen(function* () {
@@ -5639,9 +5614,6 @@ export const layer = Layer.unwrap(
     const insights = yield* InsightsService.InsightsService;
     const factories = yield* FactoryService.FactoryService;
     const factorySkills = yield* FactorySkillStore.FactorySkillStore;
-    const home = yield* HomeService.HomeService;
-    const fleet = yield* FleetService.FleetService;
-    const fleetBroker = yield* FleetBroker.FleetBroker;
     const triggerTemplates = yield* TriggerTemplates.TriggerTemplateService;
     const sql = yield* SqlClient.SqlClient;
     return makeWsRoute((connection) =>
@@ -5662,41 +5634,41 @@ export const layer = Layer.unwrap(
               ),
             )
               .pipe(
-              // Handler-context reporters see only request defects, not server-wide defects.
-              Layer.provide(DefectReporter.layer),
-              Layer.provide(AcpRegistrySessions.layer),
-              Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
-              // Installs outlive the connection that started them and lock across clients.
-              Layer.provide(
-                Layer.succeed(
-                  ProviderMaintenanceRunner.ProviderMaintenanceRunner,
-                  providerMaintenanceRunner,
+                // Handler-context reporters see only request defects, not server-wide defects.
+                Layer.provide(DefectReporter.layer),
+                Layer.provide(AcpRegistrySessions.layer),
+                Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
+                // Installs outlive the connection that started them and lock across clients.
+                Layer.provide(
+                  Layer.succeed(
+                    ProviderMaintenanceRunner.ProviderMaintenanceRunner,
+                    providerMaintenanceRunner,
+                  ),
                 ),
-              ),
-              Layer.provide(Layer.succeed(NpmRelease.NpmRelease, npmRelease)),
-              Layer.provide(Layer.succeed(ServerSelfUpdate.ServerSelfUpdate, serverSelfUpdate)),
-              Layer.provide(Layer.succeed(ServerSelfUpdate.RefusedUpdates, refusedUpdates)),
-              // Share server-lifetime PR caches so WS mutations invalidate every client's HTTP diffs.
-              Layer.provide(Layer.succeed(PullRequestService.PullRequestService, pullRequests)),
-              Layer.provide(Layer.succeed(IssueService.IssueService, issues)),
-              Layer.provide(Layer.succeed(ThreadIssueService.ThreadIssueService, threadIssues)),
-              Layer.provide(
-                Layer.succeed(IssueTrackerConnections.IssueTrackerConnections, issueTrackers),
-              ),
-              Layer.provide(OtlpEndpointCheck.layer),
-              Layer.provide(
-                Layer.succeed(
-                  PullRequestReviewGuideService.PullRequestReviewGuideService,
-                  reviewGuides,
+                Layer.provide(Layer.succeed(NpmRelease.NpmRelease, npmRelease)),
+                Layer.provide(Layer.succeed(ServerSelfUpdate.ServerSelfUpdate, serverSelfUpdate)),
+                Layer.provide(Layer.succeed(ServerSelfUpdate.RefusedUpdates, refusedUpdates)),
+                // Share server-lifetime PR caches so WS mutations invalidate every client's HTTP diffs.
+                Layer.provide(Layer.succeed(PullRequestService.PullRequestService, pullRequests)),
+                Layer.provide(Layer.succeed(IssueService.IssueService, issues)),
+                Layer.provide(Layer.succeed(ThreadIssueService.ThreadIssueService, threadIssues)),
+                Layer.provide(
+                  Layer.succeed(IssueTrackerConnections.IssueTrackerConnections, issueTrackers),
                 ),
-              ),
-              Layer.provide(Layer.succeed(PeerLinks.PeerLinks, peerLinks)),
-              Layer.provide(Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests)),
-              Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
+                Layer.provide(OtlpEndpointCheck.layer),
+                Layer.provide(
+                  Layer.succeed(
+                    PullRequestReviewGuideService.PullRequestReviewGuideService,
+                    reviewGuides,
+                  ),
+                ),
+                Layer.provide(Layer.succeed(PeerLinks.PeerLinks, peerLinks)),
+                Layer.provide(Layer.succeed(PeerLinkRequests.PeerLinkRequests, peerLinkRequests)),
+                Layer.provide(Layer.succeed(PeerThreadRelay.PeerThreadRelay, peerThreadRelay)),
                 Layer.provide(
                   Layer.succeed(PeerClientPairing.PeerClientPairing, peerClientPairing),
                 ),
-              Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
+                Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
               )
               .pipe(
                 // Shared, so every client reads through the same Jira caches.
@@ -5714,24 +5686,20 @@ export const layer = Layer.unwrap(
                 Layer.provide(Layer.succeed(InsightsService.InsightsService, insights)),
                 Layer.provide(Layer.succeed(FactoryService.FactoryService, factories)),
                 Layer.provide(Layer.succeed(FactorySkillStore.FactorySkillStore, factorySkills)),
-                // Shared with /mcp, so Home's grant, relay, and watches are one per server.
-                Layer.provide(Layer.succeed(HomeService.HomeService, home)),
-                Layer.provide(Layer.succeed(FleetService.FleetService, fleet)),
-                Layer.provide(Layer.succeed(FleetBroker.FleetBroker, fleetBroker)),
-              Layer.provide(
-                SourceControlDiscovery.layer.pipe(
-                  Layer.provide(
-                    SourceControlProviderRegistry.layer.pipe(
-                      Layer.provide(SourceControlBuiltInDrivers.layer),
-                      Layer.provideMerge(GitVcsDriver.layer),
-                      Layer.provide(
-                        VcsDriverRegistry.layer.pipe(Layer.provide(VcsProjectConfig.layer)),
+                Layer.provide(
+                  SourceControlDiscovery.layer.pipe(
+                    Layer.provide(
+                      SourceControlProviderRegistry.layer.pipe(
+                        Layer.provide(SourceControlBuiltInDrivers.layer),
+                        Layer.provideMerge(GitVcsDriver.layer),
+                        Layer.provide(
+                          VcsDriverRegistry.layer.pipe(Layer.provide(VcsProjectConfig.layer)),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
           ),
         ),
       ),

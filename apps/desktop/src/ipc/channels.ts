@@ -5,7 +5,6 @@ export const SHOW_THREAD_NOTIFICATION_CHANNEL = "desktop:show-thread-notificatio
 export const CLOSE_THREAD_NOTIFICATION_CHANNEL = "desktop:close-thread-notification";
 export const THREAD_NOTIFICATION_READY_CHANNEL = "desktop:thread-notification-ready";
 export const THREAD_NOTIFICATION_EVENT_CHANNEL = "desktop:thread-notification-event";
-export const SET_KEEP_ALIVE_ON_CLOSE_CHANNEL = "desktop:set-keep-alive-on-close";
 export const PICK_PROJECT_FAVICON_CHANNEL = "desktop:pick-project-favicon";
 export const PICK_THEME_FILES_CHANNEL = "desktop:pick-theme-files";
 export const SET_THEME_CHANNEL = "desktop:set-theme";
