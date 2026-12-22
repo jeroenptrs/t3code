@@ -97,7 +97,7 @@ import {
   TextSearchIcon,
   UserPlusIcon,
   WorkflowIcon,
-  RouteIcon,
+  ScrollTextIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
@@ -328,10 +328,9 @@ import { IssueGlyph } from "~/components/issue/issuePresentation";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { threadRecentUse } from "@t3tools/shared/paletteSearch";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
-import { useOpenPullRequestWalkthrough } from "../lib/openPullRequestLink";
-import { openThreadDiffWalkthrough } from "../diffPanelStore";
-import { resolveOpenWalkthroughTarget } from "./diffs/openWalkthrough.logic";
 import { openNewWorkItemDialog } from "./factories/NewWorkItemDialog";
+import { useOpenPullRequestGuide } from "../lib/openPullRequestLink";
+import { resolveOpenGuideUrl } from "./pullRequest/guide/openGuide.logic";
 
 const EMPTY_BROWSE_ENTRIES: FilesystemBrowseResult["entries"] = [];
 const ADD_PROJECT_ENTRY_GROUP = "add-project";
@@ -583,7 +582,7 @@ function OpenCommandPaletteDialog(props: {
       )
     : undefined;
   const workflowsReachable = useWorkflowEnvironmentIds().length > 0;
-  const openPullRequestWalkthrough = useOpenPullRequestWalkthrough();
+  const openPullRequestGuide = useOpenPullRequestGuide();
   const serverConfigs = useServerConfigs();
   const activeThreadServerConfig = serverConfigs.get(
     activeThread?.environmentId ?? ("" as EnvironmentId),
@@ -1885,22 +1884,23 @@ function OpenCommandPaletteDialog(props: {
 
   if (activeThread !== null) {
     const thread = activeThread;
-    const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+    // Fork-only. Offered where the pull request's panel has a Guide tab to land on.
+    const guideUrl = activeThreadServerConfig?.settings.reviewGuidesEnabled
+      ? resolveOpenGuideUrl(thread)
+      : null;
+    if (guideUrl !== null) {
     actionItems.push({
       kind: "action",
-      value: "action:open-walkthrough",
-      searchTerms: ["walkthrough", "guide", "review", "diff", "pull request", "pr", "sections"],
-      title: "Open walkthrough",
-      icon: <RouteIcon className={ITEM_ICON_CLASS} />,
-      // Opens the view only; generating a walkthrough is the view's own action.
+        value: "action:open-review-guide",
+        searchTerms: ["guide", "review", "tour", "pull request", "pr", "walkthrough"],
+        title: gt`Open review guide`,
+        icon: <ScrollTextIcon className={ITEM_ICON_CLASS} />,
+        // Opens the tab only; writing a guide is the tab's own action.
       run: async () => {
-        const target = resolveOpenWalkthroughTarget(thread);
-        if (target.kind === "pull-request" && openPullRequestWalkthrough(threadRef, target.url)) {
-          return;
-        }
-        openThreadDiffWalkthrough(threadRef);
+          openPullRequestGuide(scopeThreadRef(thread.environmentId, thread.id), guideUrl);
       },
     });
+    }
     actionItems.push({
       kind: "action",
       value: "action:restart-agent-session",

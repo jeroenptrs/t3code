@@ -949,18 +949,18 @@ describe("rightPanelStore", () => {
       return surface?.kind === "pull-request" ? surface.tabRequest : undefined;
     };
 
-    useRightPanelStore.getState().openPullRequest(refA, { ...pr, tab: "walkthrough" });
+    useRightPanelStore.getState().openPullRequest(refA, { ...pr, tab: "guide" });
     const first = activeTabRequest();
-    expect(first?.tab).toBe("walkthrough");
+    expect(first?.tab).toBe("guide");
 
     // Asked again for a panel already showing: a new request, so the panel moves even if the
     // reader has since left the tab.
-    useRightPanelStore.getState().openPullRequest(refA, { ...pr, tab: "walkthrough" });
+    useRightPanelStore.getState().openPullRequest(refA, { ...pr, tab: "guide" });
     expect(activeTabRequest()?.requestId).not.toBe(first?.requestId);
 
     // Opening it without a tab leaves it on whatever tab it is on.
     useRightPanelStore.getState().openPullRequest(refA, pr);
-    expect(activeTabRequest()?.tab).toBe("walkthrough");
+    expect(activeTabRequest()?.tab).toBe("guide");
   });
 
   it("tracks split panes and the active pane within a terminal surface", () => {
