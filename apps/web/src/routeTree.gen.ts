@@ -46,7 +46,6 @@ import { Route as ChatSettingsLabsRouteImport } from './routes/_chat.settings.la
 import { Route as ChatSettingsKeybindingsRouteImport } from './routes/_chat.settings.keybindings'
 import { Route as ChatSettingsIntegrationsRouteImport } from './routes/_chat.settings.integrations'
 import { Route as ChatSettingsInsightsRouteImport } from './routes/_chat.settings.insights'
-import { Route as ChatSettingsHomeRouteImport } from './routes/_chat.settings.home'
 import { Route as ChatSettingsGeneralRouteImport } from './routes/_chat.settings.general'
 import { Route as ChatSettingsDiffsRouteImport } from './routes/_chat.settings.diffs'
 import { Route as ChatSettingsDiagnosticsRouteImport } from './routes/_chat.settings.diagnostics'
@@ -254,11 +253,6 @@ const ChatSettingsInsightsRoute = ChatSettingsInsightsRouteImport.update({
   path: '/insights',
   getParentRoute: () => ChatSettingsRoute,
 } as any)
-const ChatSettingsHomeRoute = ChatSettingsHomeRouteImport.update({
-  id: '/home',
-  path: '/home',
-  getParentRoute: () => ChatSettingsRoute,
-} as any)
 const ChatSettingsGeneralRoute = ChatSettingsGeneralRouteImport.update({
   id: '/general',
   path: '/general',
@@ -383,7 +377,6 @@ export interface FileRoutesByFullPath {
   '/settings/diagnostics': typeof ChatSettingsDiagnosticsRoute
   '/settings/diffs': typeof ChatSettingsDiffsRoute
   '/settings/general': typeof ChatSettingsGeneralRoute
-  '/settings/home': typeof ChatSettingsHomeRoute
   '/settings/insights': typeof ChatSettingsInsightsRoute
   '/settings/integrations': typeof ChatSettingsIntegrationsRoute
   '/settings/keybindings': typeof ChatSettingsKeybindingsRoute
@@ -438,7 +431,6 @@ export interface FileRoutesByTo {
   '/settings/diagnostics': typeof ChatSettingsDiagnosticsRoute
   '/settings/diffs': typeof ChatSettingsDiffsRoute
   '/settings/general': typeof ChatSettingsGeneralRoute
-  '/settings/home': typeof ChatSettingsHomeRoute
   '/settings/insights': typeof ChatSettingsInsightsRoute
   '/settings/integrations': typeof ChatSettingsIntegrationsRoute
   '/settings/keybindings': typeof ChatSettingsKeybindingsRoute
@@ -496,7 +488,6 @@ export interface FileRoutesById {
   '/_chat/settings/diagnostics': typeof ChatSettingsDiagnosticsRoute
   '/_chat/settings/diffs': typeof ChatSettingsDiffsRoute
   '/_chat/settings/general': typeof ChatSettingsGeneralRoute
-  '/_chat/settings/home': typeof ChatSettingsHomeRoute
   '/_chat/settings/insights': typeof ChatSettingsInsightsRoute
   '/_chat/settings/integrations': typeof ChatSettingsIntegrationsRoute
   '/_chat/settings/keybindings': typeof ChatSettingsKeybindingsRoute
@@ -554,7 +545,6 @@ export interface FileRouteTypes {
     | '/settings/diagnostics'
     | '/settings/diffs'
     | '/settings/general'
-    | '/settings/home'
     | '/settings/insights'
     | '/settings/integrations'
     | '/settings/keybindings'
@@ -609,7 +599,6 @@ export interface FileRouteTypes {
     | '/settings/diagnostics'
     | '/settings/diffs'
     | '/settings/general'
-    | '/settings/home'
     | '/settings/insights'
     | '/settings/integrations'
     | '/settings/keybindings'
@@ -666,7 +655,6 @@ export interface FileRouteTypes {
     | '/_chat/settings/diagnostics'
     | '/_chat/settings/diffs'
     | '/_chat/settings/general'
-    | '/_chat/settings/home'
     | '/_chat/settings/insights'
     | '/_chat/settings/integrations'
     | '/_chat/settings/keybindings'
@@ -964,13 +952,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatSettingsInsightsRouteImport
       parentRoute: typeof ChatSettingsRoute
     }
-    '/_chat/settings/home': {
-      id: '/_chat/settings/home'
-      path: '/home'
-      fullPath: '/settings/home'
-      preLoaderRoute: typeof ChatSettingsHomeRouteImport
-      parentRoute: typeof ChatSettingsRoute
-    }
     '/_chat/settings/general': {
       id: '/_chat/settings/general'
       path: '/general'
@@ -1107,7 +1088,6 @@ interface ChatSettingsRouteChildren {
   ChatSettingsDiagnosticsRoute: typeof ChatSettingsDiagnosticsRoute
   ChatSettingsDiffsRoute: typeof ChatSettingsDiffsRoute
   ChatSettingsGeneralRoute: typeof ChatSettingsGeneralRoute
-  ChatSettingsHomeRoute: typeof ChatSettingsHomeRoute
   ChatSettingsInsightsRoute: typeof ChatSettingsInsightsRoute
   ChatSettingsIntegrationsRoute: typeof ChatSettingsIntegrationsRoute
   ChatSettingsKeybindingsRoute: typeof ChatSettingsKeybindingsRoute
@@ -1142,7 +1122,6 @@ const ChatSettingsRouteChildren: ChatSettingsRouteChildren = {
   ChatSettingsDiagnosticsRoute: ChatSettingsDiagnosticsRoute,
   ChatSettingsDiffsRoute: ChatSettingsDiffsRoute,
   ChatSettingsGeneralRoute: ChatSettingsGeneralRoute,
-  ChatSettingsHomeRoute: ChatSettingsHomeRoute,
   ChatSettingsInsightsRoute: ChatSettingsInsightsRoute,
   ChatSettingsIntegrationsRoute: ChatSettingsIntegrationsRoute,
   ChatSettingsKeybindingsRoute: ChatSettingsKeybindingsRoute,

@@ -13,7 +13,6 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import type { ClientSettings } from "@t3tools/contracts/settings";
-import { isHomeLaunchedThreadId } from "@t3tools/contracts/home";
 import * as Option from "effect/Option";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import {
@@ -59,7 +58,6 @@ import {
 import { useUiStateStore } from "../uiStateStore";
 import { environmentProjects } from "../state/projects";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
-import { primaryServerSettingsAtom } from "../state/server";
 
 interface NotificationState extends ThreadNotificationObservation {
   readonly raw: OrchestrationV2ThreadShell;
@@ -462,13 +460,6 @@ export function startThreadNotifications(
       reconnecting: false,
       unsubscribe: () => {},
       gate: createThreadNotificationGate<ThreadId>((threadId, kind) => {
-        // Home answers for the threads it launched; it reaches the user through its own thread.
-        if (
-          isHomeLaunchedThreadId(threadId) &&
-          registry.get(primaryServerSettingsAtom).home.threadId !== null
-        ) {
-          return;
-        }
         const state = entry.previous.get(threadId);
         if (!state) return;
         void getMessages().then((m) => {
