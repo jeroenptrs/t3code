@@ -109,9 +109,6 @@ export type T3McpToolSummaryAction =
   | "propose-jira-comment"
   | "propose-jira-transition"
   | "propose-jira-labels"
-  | "diff-walkthrough-write"
-  | "diff-walkthrough-read"
-  | "thread-diff-read"
   | "browser"
   | "device"
   | "html-preview"
@@ -312,15 +309,6 @@ const T3_MCP_TOOL_DEFINITIONS = {
     "propose-jira-labels",
     "jira",
   ),
-  write_diff_walkthrough: tool(
-    ["Write", "Writing", "Wrote", "a diff walkthrough"],
-    "diff-walkthrough-write",
-  ),
-  read_diff_walkthrough: tool(
-    ["Read", "Reading", "Read", "a diff walkthrough"],
-    "diff-walkthrough-read",
-  ),
-  read_thread_diff: tool(["Read", "Reading", "Read", "a thread diff"], "thread-diff-read"),
   orchestrator_capabilities: tool(
     ["Get", "Getting", "Got", "orchestration capabilities"],
     "capabilities",

@@ -27,6 +27,7 @@ import { Kbd } from "../../ui/kbd";
 import { TooltipPath } from "../../ui/tooltip";
 import { PullRequestDiffStat } from "../pullRequestPresentation";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../../ui/collapsible";
+import { CopyGuideLinkButton } from "./CopyGuideLinkButton";
 import { GuideExcerpt, type ExcerptCommenting } from "./GuideExcerpt";
 import { GuideFileDiff } from "./GuideFileDiff";
 import { GuideNotes } from "./GuideNotes";
@@ -107,6 +108,7 @@ export function GuideStop({
               <ChevronDownIcon aria-hidden className={cn(railOpen && "rotate-180")} />
             </CollapsibleTrigger>
             <div className="flex items-center gap-1">
+              <CopyGuideLinkButton />
               <Button
                 size="icon-xs"
                 variant="outline"

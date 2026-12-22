@@ -11,13 +11,13 @@ import { useThreadRouteRef } from "~/hooks/useThreadRouteTarget";
 import {
   ANCHORED_COPY_TOAST_TIMEOUT_MS,
   showAnchoredCopyErrorToast,
-} from "../ui/anchoredCopyToast";
-import { Button } from "../ui/button";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { walkthroughShareUrl } from "./openWalkthrough.logic";
+} from "../../ui/anchoredCopyToast";
+import { Button } from "../../ui/button";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../../ui/tooltip";
+import { guideShareUrl } from "./openGuide.logic";
 
-/** Copies a link that opens this walkthrough, expanded if it is now. */
-export function CopyWalkthroughLinkButton() {
+/** Copies a link that opens this guide, expanded if it is now. */
+export function CopyGuideLinkButton() {
   const gt = useGT();
   const m = useMessages();
   const router = useRouter();
@@ -30,7 +30,7 @@ export function CopyWalkthroughLinkButton() {
   const copy = () => {
     const hostedAppUrl = configuredHostedAppUrl();
     copyToClipboard(
-      walkthroughShareUrl({
+      guideShareUrl({
         href: router.state.location.href,
         // The desktop app's own origin opens nowhere else.
         origin: isElectron ? hostedAppUrl : window.location.origin,
