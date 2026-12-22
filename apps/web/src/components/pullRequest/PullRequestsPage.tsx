@@ -92,6 +92,7 @@ import {
 import { PullRequestsColumn } from "./PullRequestsColumn";
 import { PullRequestListGroups } from "./PullRequestListGroups";
 import { pullRequestPanelReference } from "./usePullRequestDetail";
+import { guideRunKey, useGuideRunStore } from "./guide/guideRunStore";
 import { usePullRequestIntentPrefetch } from "./usePullRequestIntentPrefetch";
 import {
   usePullRequestDisplayGroups,
@@ -121,6 +122,7 @@ import { copyActiveReference } from "~/lib/copyThreadReference";
 import { usePanelAnimationSettings, usePanelPresence } from "~/panelAnimations";
 import {
   PULL_REQUESTS_PANEL_REF,
+  pullRequestSurface,
   pullRequestSurfaceId,
   selectActiveRightPanelSurface,
   selectSelectedRightPanelSurface,
@@ -294,14 +296,14 @@ export function PullRequestsPage() {
     void navigate({
       search: (previous: PullRequestsSearch): PullRequestsSearch => {
         const next = { ...previous, ...patch };
-        // The walkthrough belongs to the pull request it was asked for; another selection drops it.
+        // The guide belongs to the pull request it was asked for; another selection drops it.
         const sameSelection =
           next.repository === previous.repository &&
           next.number === previous.number &&
           next.selectedProjectId === previous.selectedProjectId &&
           next.selectedEnvironmentId === previous.selectedEnvironmentId &&
           next.selectedHost === previous.selectedHost;
-        const walkthrough = "walkthrough" in patch || sameSelection ? next.walkthrough : undefined;
+        const guide = "guide" in patch || sameSelection ? next.guide : undefined;
         return {
           involvement: next.involvement ?? previous.involvement,
           state: next.state ?? previous.state,
@@ -322,7 +324,7 @@ export function PullRequestsPage() {
           ...(next.checks ? { checks: next.checks } : {}),
           ...(next.author ? { author: next.author } : {}),
           ...(next.labels && next.labels.length > 0 ? { labels: next.labels } : {}),
-          ...(walkthrough ? { walkthrough } : {}),
+          ...(guide ? { guide } : {}),
           ...(next.expanded ? { expanded: next.expanded } : {}),
         };
       },
@@ -1208,30 +1210,38 @@ export function PullRequestsPage() {
   const onGuideShown = () => updateSearch({ expanded: true });
   // updateSearch leaves selectedUrl out, so a reload does not reveal the link again.
   const consumeLinkedUrl = useEffectEvent(() => updateSearch({}));
-  // The selection whose `?walkthrough` was already handed to the panel, so the URL catching up
-  // with a tab the reader picked does not ask for it again.
-  const askedWalkthroughFor = useRef<string | null>(null);
-  const walkthroughAsked = search.walkthrough === true;
+  // The selection whose `?guide` was already shown, so the URL catching up with a tab the reader
+  // picked does not ask for it again.
+  const askedGuideFor = useRef<string | null>(null);
+  const guideAsked = search.guide === true;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the URL-linked pull request in the right panel store
   useEffect(() => {
     if (!pullRequestsSupported || rightPanelRef === null || linkedSelection === null) return;
-    const selectionId = pullRequestSurfaceId(linkedSelection);
-    const askWalkthrough = walkthroughAsked && askedWalkthroughFor.current !== selectionId;
-    askedWalkthroughFor.current = walkthroughAsked ? selectionId : null;
-    useRightPanelStore.getState().openPullRequest(rightPanelRef, {
-      ...linkedSelection,
-      ...(askWalkthrough ? { tab: "walkthrough" as const } : {}),
-    });
+    useRightPanelStore.getState().openPullRequest(rightPanelRef, linkedSelection);
+    const surface = pullRequestSurface(linkedSelection);
+    if (guideAsked && askedGuideFor.current !== surface.id) {
+      // The key the panel reads its tab under: its surface's reference, in this environment.
+      useGuideRunStore
+        .getState()
+        .showPageDetailTab(
+          guideRunKey(
+            linkedSelection.environmentId,
+            pullRequestPanelReference({ ...surface, projectId: linkedSelection.projectId }),
+          ),
+          "guide",
+        );
+    }
+    askedGuideFor.current = guideAsked ? surface.id : null;
     if (linkedSelection.revealUrl !== undefined) consumeLinkedUrl();
-  }, [linkedSelection, pullRequestsSupported, rightPanelRef, walkthroughAsked]);
+  }, [guideAsked, linkedSelection, pullRequestsSupported, rightPanelRef]);
   const onTabShown = (surfaceId: string, tab: PullRequestDetailTab) => {
     if (activePullRequestSurface?.id !== surfaceId) return;
-    const walkthrough = tab === "walkthrough";
-    if (walkthrough === walkthroughAsked) return;
-    if (walkthrough && linkedSelection !== null) {
-      askedWalkthroughFor.current = pullRequestSurfaceId(linkedSelection);
+    const guide = tab === "guide";
+    if (guide === guideAsked) return;
+    if (guide && linkedSelection !== null) {
+      askedGuideFor.current = pullRequestSurfaceId(linkedSelection);
     }
-    updateSearch({ walkthrough: walkthrough ? true : undefined });
+    updateSearch({ guide: guide ? true : undefined });
   };
 
   const selected =
@@ -1809,7 +1819,6 @@ export function PullRequestsPage() {
                 ...renderedPullRequestSurface,
                 projectId: renderedPullRequestSurface.projectId as ProjectId,
               })}
-              requestedTab={renderedPullRequestSurface.tabRequest ?? null}
               listEntry={
                 listedPullRequestsBySurface.get(
                   pullRequestListEntryId(renderedPullRequestSurface),

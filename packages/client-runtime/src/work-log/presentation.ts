@@ -343,16 +343,16 @@ function resolveT3McpToolPresentation(
     jiraTarget !== null
       ? `${fallbackVerb} ${jiraTarget}`
       : sentence === undefined
-      ? `${fallbackVerb} ${pullRequestNumber === null ? detail : `${shortLabel} #${pullRequestNumber}`}`
-      : pullRequestNumber !== null && sentence.changeRequest !== undefined
-        ? resolve(
-            sentence.changeRequest({
-              status: statusKey,
-              changeRequest: shortLabel,
-              number: String(pullRequestNumber),
-            }),
-          )
-        : resolve(sentence.detail({ status: statusKey }));
+        ? `${fallbackVerb} ${pullRequestNumber === null ? detail : `${shortLabel} #${pullRequestNumber}`}`
+        : pullRequestNumber !== null && sentence.changeRequest !== undefined
+          ? resolve(
+              sentence.changeRequest({
+                status: statusKey,
+                changeRequest: shortLabel,
+                number: String(pullRequestNumber),
+              }),
+            )
+          : resolve(sentence.detail({ status: statusKey }));
   return {
     displayName,
     icon: definition.icon,
@@ -1055,7 +1055,6 @@ function summaryActionPriority(action: ToolGroupAction | T3McpToolSummaryAction)
     case "attachment-prepare":
     case "attachment-discard":
     case "attachment-send":
-    case "diff-walkthrough-write":
     case "propose-jira-issues":
     case "propose-jira-comment":
     case "propose-jira-transition":

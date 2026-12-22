@@ -6,7 +6,6 @@ import {
 } from "@t3tools/shared/pullRequestAnchor";
 import { PULL_REQUEST_ACTIVITY_STALE_TIME_MS } from "@t3tools/client-runtime/state/pull-requests";
 import { normalizeThreadPullRequestKey } from "@t3tools/client-runtime/thread-pull-requests";
-import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useAtomValue } from "@effect/atom-react";
 import { usePullRequestStack } from "~/state/usePullRequestStack";
 import { pullRequestReferenceHostTarget } from "@t3tools/client-runtime/change-request-links";
@@ -66,7 +65,6 @@ import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
-import { isEditableFocused } from "~/lib/editableFocus";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import {
   prepareDraftCheckout,
@@ -75,7 +73,6 @@ import {
 } from "./usePullRequestActions";
 import { offHeadPullRequestCheckoutToast } from "./pullRequestCheckoutToast";
 import { usePreparePullRequestThreadAction } from "~/state/sourceControlActions";
-import { usePullRequestFilesViewed } from "./usePullRequestFilesViewed";
 import { cn } from "~/lib/utils";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { readLocalApi } from "~/localApi";
@@ -135,8 +132,6 @@ import { PullRequestTitleEditor } from "./PullRequestTitleEditor";
 import { PullRequestActivityUnavailableState } from "./PullRequestActivityUnavailableState";
 import { SourceControlAppAccessNotice } from "../SourceControlAppAccessNotice";
 import { DiffPanelLoadingState } from "../DiffPanelShell";
-import type { DiffWalkthroughViewHandle } from "../diffs/DiffWalkthroughView";
-import { walkthroughStepForCommand } from "../diffs/diffWalkthroughView.logic";
 import { PullRequestsUnavailableState } from "./PullRequestsUnavailableState";
 import type { PullRequestAgentSelectionInput } from "./PullRequestCodeTab";
 import { openOnHostLabel } from "./pullRequestLinkContextMenu";
@@ -150,7 +145,6 @@ import {
   buildAskAboutGuideStopHandoff,
   buildAskAboutPullRequestHandoff,
   buildExplainPullRequestHandoff,
-  buildGenerateWalkthroughHandoff,
   buildFixFindingHandoff,
   buildFixFindingsHandoff,
   buildPullRequestCommentContext,
@@ -332,15 +326,12 @@ const TABS: ReadonlyArray<{ value: PullRequestDetailTab; label: string | Msg }> 
   { value: "timeline", label: msg({ context: "pull request tab" })`Timeline` },
   { value: "code", label: msg({ context: "pull request tab" })`Code` },
   { value: "artifacts", label: msg({ context: "pull request tab" })`Artifacts` },
-  { value: "walkthrough", label: msg({ context: "pull request tab" })`Walkthrough` },
 ];
 
 // Defer the diff viewer's worker pool until Code is approached.
 const loadCodeTab = () => import("./PullRequestCodeTab");
 const PullRequestCodeTab = lazy(loadCodeTab);
 const PullRequestArtifactsTab = lazy(() => import("./PullRequestArtifactsTab"));
-const loadWalkthroughTab = () => import("./PullRequestWalkthroughTab");
-const PullRequestWalkthroughTab = lazy(loadWalkthroughTab);
 
 function reportCheckoutCommandError(error: Error, m: MessageResolver) {
   toastManager.add({
@@ -438,7 +429,7 @@ export function PullRequestDetailPanel({
   initialTab = "summary",
   onTabChange,
   onTabShown,
-  requestedTab = null,
+  tabRequest = null,
 }: {
   environmentId: EnvironmentId;
   shortcutsEnabled: boolean;
@@ -472,10 +463,11 @@ export function PullRequestDetailPanel({
   /** The tab on screen, whatever moved it there. */
   onTabShown?: ((tab: PullRequestDetailTab) => void) | undefined;
   /**
-   * A tab someone outside the panel asked for, such as the Walkthrough from a thread's pull
+   * A tab someone outside a thread's panel asked for, such as the Guide from the thread's pull
    * request row. Each new `requestId` switches to it once; the reader is free to move on after.
+   * The pull requests page asks through `showPageDetailTab` instead.
    */
-  requestedTab?: { readonly tab: PullRequestDetailTab; readonly requestId: number } | null;
+  tabRequest?: { readonly tab: PullRequestDetailTab; readonly requestId: number } | null;
 }) {
   const gt = useGT();
   const resolve = useMessages();
@@ -534,29 +526,19 @@ export function PullRequestDetailPanel({
   const guideKey = guideRunKey(environmentId, reference);
   // Derived after the query hooks so React Compiler caches closures keyed on it.
   const pullRequestKey = pullRequestRefKey(reference);
-  const pageDetailTabs = useGuideRunStore((state) => state.pageDetailTabs);
-  const pageTab = tabOnPage ? (pageDetailTabs[guideKey] ?? null) : null;
-  // Applied while rendering rather than from an effect, so the panel never paints the old tab.
-  // On the page, a request holds until the page's tab store next changes or a tab is picked.
-  const [appliedTabRequestId, setAppliedTabRequestId] = useState(requestedTab?.requestId ?? null);
-  // A request the page made before this panel mounted is new too: requests do not survive a reload.
-  const [pageTabRequest, setPageTabRequest] = useState<{
-    readonly tab: PullRequestDetailTab;
-    readonly since: typeof pageDetailTabs;
-  } | null>(() =>
-    tabOnPage && requestedTab !== null ? { tab: requestedTab.tab, since: pageDetailTabs } : null,
+  const pageTab = useGuideRunStore((state) =>
+    tabOnPage ? (state.pageDetailTabs[guideKey] ?? null) : null,
   );
-  if (requestedTab !== null && requestedTab.requestId !== appliedTabRequestId) {
-    setAppliedTabRequestId(requestedTab.requestId);
-    if (tabOnPage) setPageTabRequest({ tab: requestedTab.tab, since: pageDetailTabs });
-    else setTab(requestedTab.tab);
+  // Applied while rendering rather than from an effect, so the panel never paints the old tab.
+  const [appliedTabRequestId, setAppliedTabRequestId] = useState(tabRequest?.requestId ?? null);
+  if (tabRequest !== null && tabRequest.requestId !== appliedTabRequestId) {
+    setAppliedTabRequestId(tabRequest.requestId);
+    setTab(tabRequest.tab);
   }
-  const requestedPageTab =
-    pageTabRequest !== null && pageTabRequest.since === pageDetailTabs ? pageTabRequest.tab : null;
-  const wantedTab = tabOnPage ? (requestedPageTab ?? pageTab ?? initialTab) : selectedTab;
+  const requestedTab = tabOnPage ? (pageTab ?? initialTab) : selectedTab;
   const tabScopeKey = `${environmentId}:${pullRequestKey}`;
   const effectiveTabBeforeDetail: PullRequestDetailTab =
-    wantedTab === "guide" && !reviewGuidesEnabled ? "summary" : wantedTab;
+    requestedTab === "guide" && !reviewGuidesEnabled ? "summary" : requestedTab;
   const [tabMountState, setTabMountState] = useState(() => ({
     key: tabScopeKey,
     tabs: new Set<PullRequestDetailTab>([effectiveTabBeforeDetail]),
@@ -585,7 +567,7 @@ export function PullRequestDetailPanel({
     ? hostClient.changeRequestArtifactsUrl?.(detail.url)
     : null;
   const isTabAvailable = (value: PullRequestDetailTab) =>
-    ((value !== "code" && value !== "walkthrough") || codeTabAvailable) &&
+    (value !== "code" || codeTabAvailable) &&
     (value !== "guide" || reviewGuidesEnabled) &&
     (value !== "artifacts" || !!artifactsUrl);
   // An unavailable tab falls back without overwriting the saved selection.
@@ -597,13 +579,10 @@ export function PullRequestDetailPanel({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the page the shown tab, which it mirrors into the router URL
   useEffect(() => reportTabShown(tab), [tab]);
   const selectTab = (next: PullRequestDetailTab) => {
-    setPageTabRequest(null);
     if (tabOnPage) useGuideRunStore.getState().showPageDetailTab(guideKey, next);
     else setTab(next);
     onTabChange?.(next);
   };
-  // The walkthrough's step actions, for keybindings the panel holds.
-  const walkthroughHandle = useRef<DiffWalkthroughViewHandle>(null);
   const [timelineOrder, setTimelineOrder] = useLocalStorage(
     PULL_REQUEST_COMMENT_ORDER_STORAGE_KEY,
     "newest",
@@ -678,7 +657,6 @@ export function PullRequestDetailPanel({
   // while a pending hover timer still targets the pull request that started it.
   const handleTabIntent = (item: PullRequestDetailTab) => {
     if (pullRequestTabUsesActivity(item)) setActivityIntentKey(pullRequestKey);
-    if (item === "walkthrough") void loadWalkthroughTab();
     if (item !== "code") return;
     void loadCodeTab();
     setCodeIntentKey(pullRequestKey);
@@ -699,9 +677,6 @@ export function PullRequestDetailPanel({
     },
     code: (node: HTMLElement | null) => {
       scrollerByTab.current.code = node;
-    },
-    walkthrough: (node: HTMLDivElement | null) => {
-      scrollerByTab.current.walkthrough = node;
     },
   }));
   const foldRef = useRef<HTMLDivElement | null>(null);
@@ -742,16 +717,6 @@ export function PullRequestDetailPanel({
   };
   const [handoff, setHandoff] = useState<string | null>(null);
   const turnRefresh = usePullRequestTurnRefresh(environmentId, reference);
-  // One set of viewed ticks for the Code and Walkthrough tabs, so a file cleared in one is
-  // cleared in the other at once rather than after the host's next answer. Read only once a tab
-  // that shows them has been opened.
-  const filesViewed = usePullRequestFilesViewed({
-    environmentId,
-    reference,
-    enabled:
-      detail?.capabilities.viewedFiles !== undefined &&
-      (mountedTabs.has("code") || mountedTabs.has("walkthrough")),
-  });
   const handoffSummary = detail ?? sharedSummary;
   const terminology = sourceControlClients.get(
     handoffSummary?.provider ?? listEntry?.provider ?? referenceHost.provider,
@@ -784,7 +749,7 @@ export function PullRequestDetailPanel({
         description: thrownErrorMessage(error, resolve),
       }),
   });
-  const runPanelShortcut = useEffectEvent((event: KeyboardEvent) => {
+  const copyFromShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (
       !shortcutsEnabled ||
       backgroundThread ||
@@ -794,9 +759,9 @@ export function PullRequestDetailPanel({
     )
       return;
     const command = resolveShortcutCommand(event, keybindings, {
-      context: { ...getShortcutContext(), editableFocus: isEditableFocused(event.target) },
+      context: getShortcutContext(),
     });
-    if (command === "pullRequest.copyNumber") {
+    if (command !== "pullRequest.copyNumber") return;
     event.preventDefault();
     event.stopPropagation();
     if (!event.repeat)
@@ -813,20 +778,11 @@ export function PullRequestDetailPanel({
           )} number`,
         ),
       );
-      return;
-    }
-    const step = walkthroughStepForCommand(command);
-    const handle = walkthroughHandle.current;
-    if (step === null || tab !== "walkthrough" || handle === null) return;
-    event.preventDefault();
-    event.stopPropagation();
-    // Held down, marking would sweep through every section the reader never saw.
-    if (!event.repeat || command !== "walkthrough.markReviewed") step(handle);
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window keydown capture listener for the copy-number shortcut
   useEffect(() => {
     if (!shortcutsEnabled || backgroundThread) return;
-    const onKeyDown = (event: KeyboardEvent) => runPanelShortcut(event);
+    const onKeyDown = (event: KeyboardEvent) => copyFromShortcut(event);
     view.addEventListener("keydown", onKeyDown, true);
     return () => view.removeEventListener("keydown", onKeyDown, true);
   }, [backgroundThread, shortcutsEnabled, view]);
@@ -1503,34 +1459,6 @@ export function PullRequestDetailPanel({
       { keepGuide: true },
     );
   };
-
-  // The pull request's own project decides, as it does for the guide: guides and walkthroughs
-  // share one set of preferences.
-  const walkthroughInstructions = useEnvironmentSettings(
-    environmentId,
-    (settings) =>
-      resolveProjectSettings(settings, reference.projectId).settings.reviewGuideInstructions,
-  );
-  const generateWalkthrough = () => {
-    if (!detail) return;
-    void startAsk(
-      "walkthrough",
-      buildGenerateWalkthroughHandoff({
-        provider: detail.provider,
-        number: detail.number,
-        title: detail.title,
-        url: detail.url,
-        headBranch: detail.headBranch,
-        baseBranch: detail.baseBranch,
-        state: detail.state,
-        isDraft: detail.isDraft,
-        instructions: walkthroughInstructions,
-      }),
-    );
-  };
-  // Sending the task is a turn, so a client that cannot operate threads would only be handed a
-  // composer it cannot send from.
-  const canGenerateWalkthrough = canOperateThread;
 
   const addSelectionToAgent = (
     selection: PullRequestAgentSelectionInput,
@@ -2645,25 +2573,6 @@ export function PullRequestDetailPanel({
                     revealRequest={codeRevealRequest}
                     revealUrl={tab === "code" ? revealUrl : undefined}
                     onRevealSettled={settleReveal}
-                    filesViewed={filesViewed}
-                  />
-                </Suspense>
-              </div>
-            ) : null}
-            {mountedTabs.has("walkthrough") ? (
-              <div className={cn("absolute inset-0", tab !== "walkthrough" && "invisible")}>
-                <Suspense fallback={<DiffPanelLoadingState label="Loading walkthrough..." />}>
-                  <PullRequestWalkthroughTab
-                    scrollerRef={scrollerRefs.walkthrough}
-                    environmentId={environmentId}
-                    reference={reference}
-                    detail={detail}
-                    onGenerate={canGenerateWalkthrough ? generateWalkthrough : undefined}
-                    generateThread={attachTarget === null ? "new" : "this"}
-                    generatePending={handoff === "walkthrough"}
-                    handleRef={walkthroughHandle}
-                    refreshToken={refreshToken + (turnRefresh ?? 0)}
-                    filesViewed={filesViewed}
                   />
                 </Suspense>
               </div>

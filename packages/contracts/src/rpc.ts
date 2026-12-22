@@ -158,15 +158,6 @@ import {
   OrchestrationGetTurnDiffError,
 } from "./checkpointDiff.ts";
 import {
-  DiffWalkthroughError,
-  DiffWalkthroughGenerateInput,
-  DiffWalkthroughGenerateResult,
-  DiffWalkthroughGetInput,
-  DiffWalkthroughGetResult,
-  DiffWalkthroughPutInput,
-  DiffWalkthroughPutResult,
-} from "./diffWalkthrough.ts";
-import {
   Factory,
   FactoryError,
   FactoryListInput,
@@ -904,9 +895,6 @@ export const WS_METHODS = {
   issueTrackersList: "issueTrackers.list",
   issueTrackersConnect: "issueTrackers.connect",
   issueTrackersBindProject: "issueTrackers.bindProject",
-  diffWalkthroughSubscribe: "diffWalkthrough.subscribe",
-  diffWalkthroughPut: "diffWalkthrough.put",
-  diffWalkthroughGenerate: "diffWalkthrough.generate",
 
   // Jira (fork-only), read as the server's designated reader identity
   jiraCapabilities: "jira.capabilities",
@@ -1887,27 +1875,6 @@ const WsIssueTrackersBindProjectRpc = Rpc.make(WS_METHODS.issueTrackersBindProje
   payload: IssueTrackerBindProjectInput,
   success: Schema.Void,
   error: IssueTrackerRpcError,
-});
-
-/** Streams the stored walkthrough for a target, then every replacement an agent writes. */
-const WsDiffWalkthroughSubscribeRpc = Rpc.make(WS_METHODS.diffWalkthroughSubscribe, {
-  payload: DiffWalkthroughGetInput,
-  success: DiffWalkthroughGetResult,
-  error: Schema.Union([DiffWalkthroughError, EnvironmentAuthorizationError]),
-  stream: true,
-});
-
-const WsDiffWalkthroughPutRpc = Rpc.make(WS_METHODS.diffWalkthroughPut, {
-  payload: DiffWalkthroughPutInput,
-  success: DiffWalkthroughPutResult,
-  error: Schema.Union([DiffWalkthroughError, EnvironmentAuthorizationError]),
-});
-
-/** Starts a background run that writes the walkthrough on this environment's guide model. */
-const WsDiffWalkthroughGenerateRpc = Rpc.make(WS_METHODS.diffWalkthroughGenerate, {
-  payload: DiffWalkthroughGenerateInput,
-  success: DiffWalkthroughGenerateResult,
-  error: Schema.Union([DiffWalkthroughError, EnvironmentAuthorizationError]),
 });
 
 const JiraRpcError = Schema.Union([JiraError, EnvironmentAuthorizationError]);
@@ -3503,9 +3470,6 @@ export const WsCoreRpcGroup = RpcGroup.make(
   WsPullRequestsRequestReviewersRpc,
   WsPullRequestsLabelCandidatesRpc,
   WsPullRequestsSetLabelsRpc,
-  WsDiffWalkthroughSubscribeRpc,
-  WsDiffWalkthroughPutRpc,
-  WsDiffWalkthroughGenerateRpc,
   WsSourceControlLookupRepositoryRpc,
   WsSourceControlCloneRepositoryRpc,
   WsSourceControlPublishRepositoryRpc,

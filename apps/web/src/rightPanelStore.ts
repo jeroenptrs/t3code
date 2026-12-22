@@ -37,14 +37,12 @@ const RIGHT_PANEL_KINDS = [
 ] as const;
 export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
-/** The pull request panel's tabs, in the order it shows them. */
-export type PullRequestDetailTab =
-  | "summary"
-  | "guide"
-  | "timeline"
-  | "code"
-  | "artifacts"
-  | "walkthrough";
+export type PullRequestDetailTab = "summary" | "guide" | "timeline" | "code" | "artifacts";
+
+/** A panel saved on the fork's removed Walkthrough tab opens on the Guide tab that replaced it. */
+export const savedPullRequestDetailTab = (
+  tab: PullRequestDetailTab | "walkthrough" | undefined,
+): PullRequestDetailTab | undefined => (tab === "walkthrough" ? "guide" : tab);
 
 export type FileTabMode = "preview" | "kept";
 
@@ -100,8 +98,8 @@ export type RightPanelSurface =
       detailTab?: PullRequestDetailTab;
       /**
        * A tab the panel should switch to, asked for by whatever opened it. A fresh `requestId`
-       * per ask, so asking again for a panel already open still moves it. Session-only: a
-       * reload restores the panel without it.
+       * per ask, so asking again for a panel already open still moves it. A panel treats the
+       * one it mounts with as answered, so a reload does not ask again.
        */
       tabRequest?: { tab: PullRequestDetailTab; requestId: number };
     }
@@ -1830,6 +1828,12 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             if (surface.kind === "file") {
               lastFileRevealRequestId = Math.max(lastFileRevealRequestId, surface.revealRequestId);
             }
+            if (surface.kind === "pull-request" && surface.tabRequest !== undefined) {
+              pullRequestTabRequests = Math.max(
+                pullRequestTabRequests,
+                surface.tabRequest.requestId,
+              );
+            }
           }
         }
       },
@@ -1858,11 +1862,7 @@ useRightPanelStore.subscribe((next, previous) => {
         (surface.kind === "preview" && surface.resourceId !== null)
       )
         continue;
-      useClosedViewStore.getState().remember({
-        kind: "panel-tab",
-        threadRef,
-        surface,
-      });
+      useClosedViewStore.getState().remember({ kind: "panel-tab", threadRef, surface });
     }
   }
 });

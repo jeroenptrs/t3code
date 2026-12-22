@@ -204,6 +204,16 @@ function encodeWhenAst(node: KeybindingWhenNode): string {
   }
 }
 
+// Commands the fork removed. A stored entry for one is dropped on load, without an issue, and
+// stays out of the next write: reported as invalid it would stop new defaults being added.
+const RETIRED_KEYBINDING_COMMANDS: ReadonlySet<unknown> = new Set([
+  "walkthrough.previousSection",
+  "walkthrough.nextSection",
+  "walkthrough.markReviewed",
+]);
+const isCurrentEntry = (entry: unknown) =>
+  !(Predicate.hasProperty(entry, "command") && RETIRED_KEYBINDING_COMMANDS.has(entry.command));
+
 const RawKeybindingsEntries = fromLenientJson(Schema.Array(Schema.Unknown));
 const RawKeybindingsEntriesPrettyJson = fromJsonStringPretty(Schema.Array(Schema.Unknown));
 const decodeKeybindingRuleExit = Schema.decodeUnknownExit(KeybindingRule);
@@ -350,7 +360,7 @@ const make = Effect.gen(function* () {
       ),
     );
 
-    return rawConfig.map((entry) => {
+    return rawConfig.filter(isCurrentEntry).map((entry) => {
       const decodedRule = decodeKeybindingRuleExit(entry);
       if (
         decodedRule._tag === "Success" &&
@@ -385,9 +395,10 @@ const make = Effect.gen(function* () {
       };
     }
 
+    const entries = decodedEntries.value.filter(isCurrentEntry);
     const keybindings: KeybindingRule[] = [];
     const issues: ServerConfigIssue[] = [];
-    for (const [index, entry] of decodedEntries.value.entries()) {
+    for (const [index, entry] of entries.entries()) {
       const decodedRule = decodeKeybindingRuleExit(entry);
       if (decodedRule._tag === "Failure") {
         const detail = Cause.pretty(decodedRule.cause);
@@ -416,7 +427,7 @@ const make = Effect.gen(function* () {
       keybindings.push(decodedRule.value);
     }
 
-    return { keybindings, issues, entries: decodedEntries.value };
+    return { keybindings, issues, entries };
   });
 
   const appliedMigrationsPath = path.join(

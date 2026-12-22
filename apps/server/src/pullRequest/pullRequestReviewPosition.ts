@@ -1,6 +1,6 @@
 import type { PullRequestReviewPosition } from "@t3tools/contracts/pullRequest";
 
-import { HUNK_HEADER, headerPath } from "../review/diffChange.ts";
+import { HUNK_HEADER, headerPath } from "./pullRequestReviewGuideNormalize.ts";
 
 /** `new` numbers a line in the PR's head, `old` in its base. */
 export type ReviewLineSide = "new" | "old";
