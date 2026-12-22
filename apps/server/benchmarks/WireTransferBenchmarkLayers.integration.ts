@@ -124,7 +124,6 @@ import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 import * as ProviderReplayHarness from "../testkit/ProviderReplayHarness.ts";
 import { FLEET_PROJECT_IDENTITY } from "./TransferBudgetV2Fixture.integration.ts";
 import type { WireTransportMode } from "./WireTransferBenchmarkReport.integration.ts";
-import { notHomeLayer } from "../src/home/HomeTestkit.ts";
 import * as WorkspaceReadAccess from "../src/workspace/WorkspaceReadAccess.ts";
 
 const CODEX_PROVIDER = ProviderDriverKind.make("codex");
@@ -773,8 +772,6 @@ export function makeWireBenchmarkServicesLayer(input: WireBenchmarkServicesInput
     ThreadLaunchService.layer,
     layerThreadWorktreeRestore,
     WorkspaceReadAccess.layer,
-    // Fork: no benchmark session is Home.
-    notHomeLayer,
     VcsStatusBroadcaster.layer.pipe(
       Layer.provide(
         Layer.succeed(

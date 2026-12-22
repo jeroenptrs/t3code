@@ -727,37 +727,6 @@ const TOP_STATUS_ICONS = {
   woke: AlarmClockFilledIcon,
 } as const;
 
-/** The status a row shows at its top right. Home's fixed row shows the same one. */
-export function resolveSidebarTopStatus(
-  input: {
-    readonly status: ThreadListStatus;
-    readonly goalActive: boolean;
-    readonly isWoke: boolean;
-    readonly isUnread: boolean;
-  },
-  gt: ReturnType<typeof useGT>,
-) {
-  const { status } = input;
-  if (status === "connecting" || status === "reconnecting" || status === "offline") {
-    return {
-      label:
-        status === "connecting"
-          ? gt`Connecting`
-          : status === "reconnecting"
-            ? gt`Reconnecting`
-            : gt`Offline`,
-      icon: "connection" as const,
-      className: "text-muted-foreground",
-    };
-  }
-  return resolveThreadStatusPresentation(gt, {
-    status,
-    goal: input.goalActive,
-    woke: input.isWoke,
-    unread: input.isUnread,
-  });
-}
-
 export function TopStatusIcon(props: {
   icon: keyof typeof TOP_STATUS_ICONS;
   className?: string | undefined;
@@ -866,10 +835,24 @@ export function resolveSidebarThreadStatus(
     wokeAtDate !== null &&
     (lastVisitedDate === null || lastVisitedDate < wokeAtDate) &&
     thread.settledOverride !== "settled";
-  const topStatus = resolveSidebarTopStatus(
-    { status, goalActive: thread.goal?.status === "active", isWoke, isUnread },
-    gt,
-  );
+  const topStatus =
+    status === "connecting" || status === "reconnecting" || status === "offline"
+      ? {
+          label:
+            status === "connecting"
+              ? gt`Connecting`
+              : status === "reconnecting"
+                ? gt`Reconnecting`
+                : gt`Offline`,
+          icon: "connection" as const,
+          className: "text-muted-foreground",
+        }
+      : resolveThreadStatusPresentation(gt, {
+          status,
+          goal: thread.goal?.status === "active",
+          woke: isWoke,
+          unread: isUnread,
+        });
   return { status, topStatus, isWoke, isUnread };
 }
 
