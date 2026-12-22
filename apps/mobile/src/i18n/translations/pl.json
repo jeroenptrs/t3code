@@ -3513,6 +3513,7 @@
   "d1a4bc08377537c4": "Dni robocze",
   "3ee11581d8862b41": "Wybierz dni",
   "4ca0309557e3e88e": ["Jednorazowo, ", ["date"], " o ", ["time"]],
+  "8e07f9aad9c41d36": "On trigger",
   "d233ff3336e524e0": [["days"], " o ", ["time"]],
   "40a6e4f62efd2581": [["days"], " o ", ["time"], " ", ["zone"]],
   "652b56316179c8ac": "Co tydzień",
@@ -4855,17 +4856,17 @@
     " na serwerze."
   ],
   "76a0e0c752060998": "New",
-  "3cb902afb6abd1d7": "Working",
-  "729733cf40545f2c": "Waiting",
-  "d2c1f7c9f6076451": "Done",
-  "7133daf0dd0f5bcc": "Failed",
+  "3cb902afb6abd1d7": "Działające",
+  "729733cf40545f2c": "Oczekujące",
+  "d2c1f7c9f6076451": "Dokończone",
+  "7133daf0dd0f5bcc": "Nieudane",
   "afda00744d2b4014": "Dropped",
-  "2d007bd1c72f5f81": "Active",
+  "2d007bd1c72f5f81": "Aktywne",
   "2bf42ae6fd5ba0bc": "Foreman",
   "c90421303c0655dc": "Implement",
-  "f6dab2bf00db7729": "Review",
+  "f6dab2bf00db7729": "Przegląd",
   "bf0150b33617bafd": "Person",
-  "c2b0178e57378f9c": "Server",
+  "c2b0178e57378f9c": "Serwer",
   "4ca16ad7e0f1c54b": "Add a note to reject.",
   "b7f7421694ec0fcc": ["The item cannot move from ", ["from"], " to ", ["to"], "."],
   "a279312cbf1d834e": "Oczekiwanie w oryginalnym wątku",
@@ -6194,66 +6195,6 @@
         "many": ["Próbowano przeczytać ", ["count"], " przewodników przeglądu"],
         "one": ["Próbowano przeczytać ", ["count"], " przewodnik przeglądu"],
         "other": ["Próbowano przeczytać ", ["count"], " przewodników przeglądu"]
-      }
-    ]
-  ],
-  "8871c25c7dd1641a": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Wrote ", ["count"], " diff walkthrough"],
-        "other": ["Wrote ", ["count"], " diff walkthroughs"]
-      }
-    ]
-  ],
-  "ec22d83899c1a283": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to write ", ["count"], " diff walkthrough"],
-        "other": ["Tried to write ", ["count"], " diff walkthroughs"]
-      }
-    ]
-  ],
-  "0b963118267fa4aa": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Read ", ["count"], " thread diff"],
-        "other": ["Read ", ["count"], " thread diffs"]
-      }
-    ]
-  ],
-  "39dd6189cbc3ca8c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to read ", ["count"], " thread diff"],
-        "other": ["Tried to read ", ["count"], " thread diffs"]
-      }
-    ]
-  ],
-  "ace6d319e653279b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Read ", ["count"], " diff walkthrough"],
-        "other": ["Read ", ["count"], " diff walkthroughs"]
-      }
-    ]
-  ],
-  "37c0a7efd4d7f41b": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Tried to read ", ["count"], " diff walkthrough"],
-        "other": ["Tried to read ", ["count"], " diff walkthroughs"]
       }
     ]
   ],
@@ -11969,10 +11910,8 @@
   "2f8c7afff475f9fa": "Triggers",
   "46dd64bc4fee4c02": "New trigger",
   "48b51ccbd68ac426": "Edit trigger",
-  "3b3e92c2b7d50036": "Użyj szablonu",
   "ce3f8d944ab50a0a": "Factories",
   "3859db6da9308af9": "Factory",
-  "e16a5f04ad34bea6": "Edytuj zaplanowane zadanie",
   "fc4d22d805be5987": "Konto",
   "62a91d7d9601d676": "Komponenty UI",
   "2fbd421139ce3c29": "Wróć",
@@ -13089,7 +13028,7 @@
   "a9a2339d3bffca0b": "No factories",
   "de448b525cc12adc": "Factories from your connected environments show up here.",
   "d2789eb733eb2651": "Project default",
-  "fb711652c8dd7a66": "Overview",
+  "fb711652c8dd7a66": "Przegląd",
   "29d044bbd9f7990b": "Work items",
   "a7ec6e2456752f1c": "Roles",
   "14d64803e12bc236": "New work item",
@@ -13102,8 +13041,8 @@
   "e090aa8111f3e6ac": "Its folder under .t3/factories was renamed or removed, or its project is gone.",
   "7eaae63245ecb78f": "Could not load the factory",
   "55f3656c133b0147": "Refresh factory",
-  "3fa8f2db539948b2": "Loading",
-  "4b4347a583a51a97": "Needs you",
+  "3fa8f2db539948b2": "Ładowanie",
+  "4b4347a583a51a97": "Potrzebuje Ciebie",
   "4bf2ba4e0a5616d7": "Could not load work items",
   "a5054b14cc3e1aaf": "No work items yet",
   "cb1fef0720ec4768": "Send the factory a request, or attach a trigger that sends them.",
@@ -13128,7 +13067,6 @@
   "5ddade4fe685db07": "The answer could not be sent.",
   "bd5e6a5e2fee67c5": "Note",
   "0a5bb56e7cec483b": "Optional when you approve",
-  "f574e91662aef3a8": "Reject",
   "a662c11e30461f87": "Could not restore the failure",
   "7bd5a0663cc22e04": "Could not dismiss the failure",
   "7b05764e5898ef80": "The failure could not be updated.",
@@ -13141,13 +13079,13 @@
   "5c973bc9f8a8c096": ["Drop ", ["title"], "?"],
   "3c0629e1bbe46cf1": "The item ends as dropped and its Foreman thread is told to stop. This cannot be undone.",
   "af98f134cdf6501e": "The work item could not be created.",
-  "56a77ef228ed7571": "Title",
-  "ef53a25087bebe35": "Request",
+  "56a77ef228ed7571": "Tytuł",
+  "ef53a25087bebe35": "Żądanie",
   "b5efea82ba7bd51c": "What should the factory do?",
   "783fedf8b7858d5f": "Create work item",
   "5d1a5b5b5dd1fa27": "Implementation",
   "b74dbfef93591e1e": "No findings",
-  "ac4efeadf5233e9e": "Request",
+  "ac4efeadf5233e9e": "Żądanie",
   "6ebeb52ef415e320": "Stage history",
   "3ec58a971b514f70": "No stage changes yet",
   "2be440682069ca88": "The Foreman asks",
@@ -13862,7 +13800,6 @@
   "29ae57a173db626e": "Nowsza wersja nie jest jeszcze dostępna.",
   "4e75e24839ff0af8": ["Usuń ", ["name"], " z projektu"],
   "37e80263a4e725ab": "Usuń",
-  "7d0b77f5a0a6e80e": "Trigger",
   "fb3e47fd490abb12": "Wyczyść wyszukiwanie wątków",
   "8e89234d6742e19e": "Open a trigger form first.",
   "82d19e72f239570e": "Brak pasujących wątków",
@@ -14035,19 +13972,14 @@
   "dfd8d8712b6e89e3": "Incomplete trigger",
   "dc23e15f4c6a4acb": "Could not save trigger",
   "6883a09e40aa2fc6": "Trigger",
-  "88371b74f569f3ce": ["Czas, ", ["time"], " ", ["zone"]],
-  "a274f39c481a4760": ["Czas, ", ["time"]],
   "350a8c37a8518226": "Powtarzaj",
   "31361888c0812f2c": "Each run adds a work item to this factory. Its Foreman picks the thread, workspace, and model.",
   "fe5e0a13ca1b25c0": "Work item in factory",
   "52f50ad4967315bb": "Create trigger",
-  "cc181225a24c3e9a": ["Data, ", ["date"]],
-  "6fd2a4b4beb6fdc4": "Zadanie włączone",
   "240d74d5b3cc8755": "Skopiuj adres URL webhooka",
   "79d270b92d8840c2": "Kopiuje adres URL do schowka",
   "d35e21ff63f28632": "No triggers yet.",
   "b5ee706d6163adce": "No triggers in this project.",
-  "a856c8aadc52ce1a": "Brak zadań w tym projekcie.",
   "381a989d1c911bf6": ["Edytuj ", ["title"]],
   "8dcb8bfee463ca18": [
     "Filtr ",
@@ -14689,6 +14621,7 @@
   "da64789fe051c23a": "Plik",
   "bd1803359fc85c16": "Nie udało się otworzyć załącznika.",
   "61a3d1ef248832b0": ["Pobierz ", ["name"]],
+  "3b3e92c2b7d50036": "Użyj szablonu",
   "e67d305ddecc3b56": ["Użyj szablonu ", ["name"]],
   "de47f523169f904e": "Wybierz źródło cytatu",
   "5d8e9eaa0b66771c": "Ten tekst pojawia się więcej niż raz. Wybierz zaznaczony fragment.",
@@ -15875,6 +15808,7 @@
   ],
   "172bd168010e1783": "Żaden model mowy nie pasuje.",
   "15cf1e5f6faf65ee": "Żaden głos nie pasuje.",
+  "7d0b77f5a0a6e80e": "Trigger",
   "2a2fa55f8a6965af": "Cel",
   "a49ef781dc54ea85": "Kopiuj cel",
   "8a4854e7c82b6069": "Pokazuje cel i zużycie",
@@ -16511,7 +16445,5 @@
   "35191466396e93e0": ["+", ["percent"], "% teraz"],
   "eb1790e015a8b351": ["+", ["percent"], "% resetuje się za chwilę"],
   "8e371011c030c973": ["+", ["percent"], "% za ", ["duration"]],
-  "69b9a667f6add019": ["Odwołanie w ", ["source"]],
-  "a0d235e2e38f9a13": "Manual",
-  "8e07f9aad9c41d36": "On trigger"
+  "69b9a667f6add019": ["Odwołanie w ", ["source"]]
 }
