@@ -223,8 +223,6 @@ const makeService = (input: {
         ),
       ),
       generateReviewGuide: input.generate,
-      generateDiffWalkthrough: () => Effect.die("unused"),
-      investigationRefusal: () => Effect.succeed(null),
     });
     const baseLayer = PullRequestReviewGuideService.layer.pipe(
       Layer.provide(
