@@ -13,7 +13,6 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { withNewFilesFolded } from "./lib/diffCollapse";
 import { resolveStorage } from "./lib/storage";
-import { useRightPanelStore } from "./rightPanelStore";
 
 export interface ToolCallDiffTarget {
   readonly threadId: ThreadId;
@@ -47,18 +46,12 @@ const DEFAULT_SELECTIONS: Record<DiffPanelDefaultScope, DiffPanelSelection> = {
   "latest-turn": { kind: "latest-turn" },
 };
 
-/** What the panel shows of its selection: the diff itself, or the walkthrough of it. */
-export type DiffPanelView = "diff" | "walkthrough";
-
 interface DiffPanelStoreState {
   byThreadKey: Record<string, DiffPanelSelection>;
   defaultScope: DiffPanelDefaultScope;
   branchBaseRefByThreadKey: Record<string, string | null>;
   /** A tracked repository the Git scopes read instead of the thread's folder. */
   gitRepositoryPathByThreadKey: Record<string, string>;
-  /** One choice for every thread, as the layout and file tree toggles are. */
-  view: DiffPanelView;
-  setView: (view: DiffPanelView) => void;
   selectGitScope: (ref: ScopedThreadRef, scope: "branch" | "unstaged") => void;
   selectDefaultScope: (ref: ScopedThreadRef) => void;
   setDefaultScope: (scope: DiffPanelDefaultScope) => void;
@@ -126,8 +119,6 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
       defaultScope: "branch",
       branchBaseRefByThreadKey: {},
       gitRepositoryPathByThreadKey: {},
-      view: "diff",
-      setView: (view) => set({ view }),
       selectGitScope: (ref, scope) => set((state) => withScope(state, ref, scope)),
       selectDefaultScope: (ref) => set((state) => withScope(state, ref, state.defaultScope)),
       setDefaultScope: (defaultScope) => set({ defaultScope }),
@@ -265,7 +256,6 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
         defaultScope: state.defaultScope,
         branchBaseRefByThreadKey: state.branchBaseRefByThreadKey,
         gitRepositoryPathByThreadKey: state.gitRepositoryPathByThreadKey,
-        view: state.view,
       }),
     },
   ),
@@ -346,18 +336,4 @@ export function resolveToolCallDiffTarget(
   if (row?.item.type !== "file_change") return target;
   const revision = turnItemDetailRevision(row.item);
   return revision === target.revision ? target : { ...target, revision };
-}
-
-/**
- * Opens the thread's Diff panel on its walkthrough. Uncommitted changes and tool calls have none,
- * so those give way to the branch rather than leave the panel on its diff.
- */
-export function openThreadDiffWalkthrough(ref: ScopedThreadRef): void {
-  const diffPanel = useDiffPanelStore.getState();
-  const selection = selectThreadDiffPanelSelection(diffPanel, ref);
-  if (selection.kind === "unstaged" || selection.kind === "tool-call") {
-    diffPanel.selectGitScope(ref, "branch");
-  }
-  diffPanel.setView("walkthrough");
-  useRightPanelStore.getState().open(ref, "diff");
 }

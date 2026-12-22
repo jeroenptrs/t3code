@@ -1028,7 +1028,6 @@ function summaryActionPriority(action: ToolGroupAction | T3McpToolSummaryAction)
     case "attachment-prepare":
     case "attachment-discard":
     case "attachment-send":
-    case "diff-walkthrough-write":
     case "propose-jira-issues":
     case "propose-jira-comment":
     case "propose-jira-transition":

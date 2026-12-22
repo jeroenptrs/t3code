@@ -27,7 +27,7 @@ import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { setThreadDetailsExpanded, useThreadDetailsExpanded } from "~/threadDetailsExpandedStore";
 
-import { useOpenPrLink, useOpenPullRequestWalkthrough } from "../../lib/openPullRequestLink";
+import { useOpenPrLink, useOpenPullRequestGuide } from "../../lib/openPullRequestLink";
 import {
   useLinkedPullRequestStatus,
   prStatusIndicator,
@@ -44,7 +44,7 @@ function ThreadDetailsPrLinkRow({
   onActed,
   onStopWatching,
   composerTarget,
-  onOpenWalkthrough,
+  onOpenGuide,
 }: {
   environmentId: EnvironmentId;
   projectId: ProjectId | null;
@@ -53,7 +53,7 @@ function ThreadDetailsPrLinkRow({
   onActed?: (() => void) | undefined;
   onStopWatching?: (() => void) | undefined;
   composerTarget?: ComposerThreadTarget | undefined;
-  onOpenWalkthrough: () => void;
+  onOpenGuide: () => void;
 }) {
   const m = useMessages();
   const projects = useProjects();
@@ -79,7 +79,7 @@ function ThreadDetailsPrLinkRow({
       onOpen={onOpen}
       onStopWatching={onStopWatching}
       composerTarget={composerTarget}
-      onOpenWalkthrough={onOpenWalkthrough}
+      onOpenGuide={onOpenGuide}
       {...(onActed ? { onActed } : {})}
     />
   );
@@ -100,7 +100,7 @@ function ThreadDetailsPrRows({
   onOpenLink: (event: ReactMouseEvent<HTMLElement>, url: string) => void;
 }) {
   const expanded = useThreadDetailsExpanded(threadRef, "pullRequests");
-  const openWalkthrough = useOpenPullRequestWalkthrough();
+  const openGuide = useOpenPullRequestGuide();
   const watch = useAtomCommand(threadEnvironment.watchPullRequest, { reportFailure: true });
   const stopWatching = (link: ThreadPullRequestLink | null) =>
     link?.watch === undefined
@@ -147,7 +147,7 @@ function ThreadDetailsPrRows({
               onActed={row.onActed}
               onStopWatching={stopWatching(link)}
               composerTarget={row.composerTarget}
-              onOpenWalkthrough={() => openWalkthrough(threadRef, link.url)}
+              onOpenGuide={() => openGuide(threadRef, link.url)}
             />
           ))}
         </div>
@@ -180,7 +180,7 @@ export function ThreadDetailsThreadPrRows({
     branchSourceControlProvider,
   );
   const openPrLink = useOpenPrLink(threadRef);
-  const openWalkthrough = useOpenPullRequestWalkthrough();
+  const openGuide = useOpenPullRequestGuide();
   const { currentLink, pr, number, url } = displayed;
   const projects = useProjects();
   const parsed =
@@ -211,7 +211,7 @@ export function ThreadDetailsThreadPrRows({
       project={rowProject}
       label={`#${number}${pr?.title.trim() ? `: ${pr.title}` : ""}`}
       onOpen={(event) => openPrLink(event, url)}
-      onOpenWalkthrough={() => openWalkthrough(threadRef, url)}
+      onOpenGuide={() => openGuide(threadRef, url)}
       composerTarget={composerTarget}
       {...(onActed ? { onActed } : {})}
     />

@@ -29,7 +29,6 @@ import {
   makeLazyProviderAdapter,
   makeLazyProviderTextGeneration,
 } from "@t3tools/provider-core/server/lazyAdapter";
-import { cannotInvestigate } from "@t3tools/provider-core/server/textGeneration";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
@@ -250,13 +249,6 @@ function selectOpenCodeRuntimeTextGeneration(
         v1: v1.generateTranscriptionPostProcessing(input),
         v2: v2.generateTranscriptionPostProcessing(input),
       }),
-    generateDiffWalkthrough: (input) =>
-      byOpenCodeRuntime(resolve, {
-        v1: v1.generateDiffWalkthrough(input),
-        v2: v2.generateDiffWalkthrough(input),
-      }),
-    // Known before the probe settles which server runs it, so either refusing refuses.
-    investigationRefusal: v1.investigationRefusal ?? v2.investigationRefusal,
   };
 }
 
@@ -591,7 +583,6 @@ export const OpenCodeDriver: ProviderDriver<
       resolveRuntime,
       yield* makeLazyProviderTextGeneration({
         driver: DRIVER_KIND,
-        investigationRefusal: cannotInvestigate("OpenCode"),
         load: Effect.promise(() => import("./textGeneration.ts")).pipe(
           Effect.flatMap(({ makeOpenCodeTextGeneration }) =>
             makeOpenCodeTextGeneration(effectiveConfig).pipe(
@@ -602,7 +593,6 @@ export const OpenCodeDriver: ProviderDriver<
       }),
       yield* makeLazyProviderTextGeneration({
         driver: DRIVER_KIND,
-        investigationRefusal: cannotInvestigate("OpenCode"),
         load: Effect.promise(() => import("./v2/textGeneration.ts")).pipe(
           Effect.flatMap(({ make }) =>
             make().pipe(Effect.provideService(OpenCode2Server.OpenCode2Server, openCode2Server)),

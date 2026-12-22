@@ -12,7 +12,7 @@ import type {
   ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { lazy, Suspense, type Ref, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { LinkedThreadPane } from "./LinkedThreadPane";
 import SideThreadPane from "./SideThreadPane";
 import { ThreadSubagentsPanel } from "./ThreadSubagentsPanel";
@@ -24,6 +24,7 @@ import type { SideChatParentPanel } from "../../lib/sideChatPane";
 import {
   type FileTabMode,
   type RightPanelSurface,
+  savedPullRequestDetailTab,
   useRightPanelStore,
 } from "../../rightPanelStore";
 import {
@@ -33,7 +34,6 @@ import {
 import { IssueGlyph } from "../issue/issuePresentation";
 import { getConfiguredPreviewUrls } from "../preview/previewEmptyStateLogic";
 import { pullRequestPanelContext } from "../pullRequest/pullRequestDetail.logic";
-import type { DiffWalkthroughViewHandle } from "../diffs/DiffWalkthroughView";
 import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
 import { PullRequestsUnavailableState } from "../pullRequest/PullRequestsUnavailableState";
 import { isOfficeDocumentSurface, keptDocumentSurfaceIds } from "./rightPanelKeptDocuments.logic";
@@ -95,7 +95,6 @@ interface RightPanelSurfaceContentProps {
   readonly workspaceMutationId: string | null;
   /** What the diff is read under, as the Changes totals are; see `useWorkspaceRevision`. */
   readonly workspaceRevision: string | null;
-  readonly diffWalkthroughHandleRef: Ref<DiffWalkthroughViewHandle>;
   readonly getShortcutContext: () => ShortcutMatchContext;
   readonly onSendAnnotation: (
     annotation: PreviewAnnotationPayload,
@@ -288,7 +287,6 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
             composerDraftTarget={props.composerDraftTarget}
             workspaceMutationId={props.workspaceRevision}
             visible={visible}
-            walkthroughHandleRef={props.diffWalkthroughHandleRef}
           />
         </Suspense>
       );
@@ -324,14 +322,14 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
               });
             }}
             threadRef={threadRef}
-            requestedTab={surface.tabRequest ?? null}
+            tabRequest={surface.tabRequest ?? null}
             reference={{
               projectId: surface.projectId as ProjectId,
               ...(surface.host ? { host: surface.host } : {}),
               repository: surface.repository,
               number: surface.number,
             }}
-            initialTab={surface.detailTab ?? "summary"}
+            initialTab={savedPullRequestDetailTab(surface.detailTab) ?? "summary"}
             revealUrl={surface.revealUrl}
             onRevealSettled={(revealUrl) => {
               useRightPanelStore
