@@ -24,6 +24,7 @@ import {
   CommandId,
   MessageId,
   RunId,
+  FactoryId,
 } from "@t3tools/contracts/baseSchemas";
 import { IssueTrackerKind } from "@t3tools/contracts/issue";
 import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
@@ -39,7 +40,7 @@ import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { clientRpcRequiredScopes } from "@t3tools/contracts/clientRpcPermissions";
 import { AuthUserRoleScopes } from "@t3tools/contracts/authUser";
 import { InsightsContributorId } from "@t3tools/contracts/insights";
-import { FactoryId, WorkItemId } from "@t3tools/contracts/factories";
+import { WorkItemId } from "@t3tools/contracts/factories";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -103,25 +104,6 @@ describe("RPC authorization scopes", () => {
     for (const method of [WS_METHODS.triggerTemplatesSave, WS_METHODS.triggerTemplatesDelete]) {
       expect(requiredScopeForRpcMethod(method)).toBe(AuthFactoriesManageScope);
     }
-  });
-
-  it("lets readers watch diff walkthroughs and operators write them", () => {
-    expect(requiredScopeForRpcMethod(WS_METHODS.diffWalkthroughSubscribe)).toBe(
-      AuthOrchestrationReadScope,
-    );
-    expect(requiredScopeForRpcMethod(WS_METHODS.diffWalkthroughPut)).toBe(
-      AuthOrchestrationOperateScope,
-    );
-    expect(clientRpcRequiredScopes(WS_METHODS.diffWalkthroughPut, undefined)).toEqual([
-      AuthOrchestrationOperateScope,
-    ]);
-    // Generating runs a model on the environment's providers, which only an operator may start.
-    expect(requiredScopeForRpcMethod(WS_METHODS.diffWalkthroughGenerate)).toBe(
-      AuthOrchestrationOperateScope,
-    );
-    expect(clientRpcRequiredScopes(WS_METHODS.diffWalkthroughGenerate, undefined)).toEqual([
-      AuthOrchestrationOperateScope,
-    ]);
   });
 
   it("lets readers see a Jira proposal's choices and operators decide it", () => {

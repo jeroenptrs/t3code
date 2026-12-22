@@ -3,7 +3,6 @@ import * as Effect from "effect/Effect";
 import * as Migrator from "effect/sql/Migrator";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
-import { DiffWalkthrough } from "@t3tools/contracts/diffWalkthrough";
 import { ThreadIssueLink } from "@t3tools/contracts/issue";
 import { ThreadIssueWatch } from "@t3tools/contracts/jira";
 import * as Schema from "effect/Schema";
@@ -12,8 +11,6 @@ import { forkMigrationManifest, forkMigrationsTable, runForkMigrations } from ".
 import { migrationManifest, runMigrations } from "./Migrations.ts";
 import * as SqlitePersistence from "./Sqlite.ts";
 
-const decodeWalkthrough = Schema.decodeUnknownEffect(DiffWalkthrough);
-const encodeWalkthrough = Schema.encodeEffect(DiffWalkthrough);
 const decodeIssueLink = Schema.decodeUnknownEffect(ThreadIssueLink);
 const decodeIssueWatch = Schema.decodeUnknownEffect(ThreadIssueWatch);
 
@@ -57,21 +54,12 @@ const assertScheduledTaskAuditSchema = Effect.gen(function* () {
   }
 });
 
-const assertDiffWalkthroughSchema = Effect.gen(function* () {
+const assertDiffWalkthroughsDropped = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const columns = yield* sql<{ readonly name: string; readonly pk: number }>`
-    PRAGMA table_info(fork_diff_walkthroughs)
+  const tables = yield* sql<{ readonly name: string }>`
+    SELECT name FROM sqlite_master WHERE name = 'fork_diff_walkthroughs'
   `;
-  assert.deepStrictEqual(
-    columns.map(({ name, pk }) => [name, pk]),
-    [
-      ["target_key", 1],
-      ["target_kind", 0],
-      ["thread_id", 0],
-      ["walkthrough_json", 0],
-      ["updated_at", 0],
-    ],
-  );
+  assert.deepStrictEqual(tables, []);
 });
 
 const assertRetiredJiraTablesDropped = Effect.gen(function* () {
@@ -206,7 +194,7 @@ it.effect("server startup records upstream and fork migrations in separate ledge
     assert.deepStrictEqual(yield* readLedger(forkMigrationsTable), forkMigrationManifest);
     yield* assertEntraSchema;
     yield* assertScheduledTaskAuditSchema;
-    yield* assertDiffWalkthroughSchema;
+    yield* assertDiffWalkthroughsDropped;
     yield* assertRetiredJiraTablesDropped;
     yield* assertJiraRemoteLinksSchema;
     yield* assertInsightsSchema;
@@ -248,11 +236,12 @@ it.effect("adds fork migrations to a database already at upstream's latest", () 
       [27, "FactoryForemanResult"],
       [28, "NeutralJiraThreadLinks"],
       [29, "DropRetiredJiraTables"],
+      [30, "DropDiffWalkthroughs"],
     ]);
     assert.deepStrictEqual(yield* readLedger("effect_sql_migrations"), migrationManifest);
     yield* assertEntraSchema;
     yield* assertScheduledTaskAuditSchema;
-    yield* assertDiffWalkthroughSchema;
+    yield* assertDiffWalkthroughsDropped;
     yield* assertRetiredJiraTablesDropped;
     yield* assertJiraRemoteLinksSchema;
     yield* assertInsightsSchema;
@@ -628,9 +617,10 @@ it.effect("rewrites stored walkthroughs into the guided review vocabulary", () =
     const rows = yield* sql<{ readonly walkthroughJson: string }>`
       SELECT walkthrough_json AS "walkthroughJson" FROM fork_diff_walkthroughs
     `;
-    const json: unknown = JSON.parse(rows[0]!.walkthroughJson);
-    const walkthrough = yield* decodeWalkthrough(json);
-    assert.deepStrictEqual(walkthrough.groups, [
+    const { groups, notes, ...rest } = JSON.parse(rows[0]!.walkthroughJson);
+    const { groups: _groups, notes: _notes, ...storedRest } = stored;
+    assert.deepStrictEqual(rest, storedRest);
+    assert.deepStrictEqual(groups, [
       {
         id: "storage",
         title: "Storage",
@@ -640,7 +630,7 @@ it.effect("rewrites stored walkthroughs into the guided review vocabulary", () =
         questions: [],
       },
     ]);
-    assert.deepStrictEqual(walkthrough.notes, [
+    assert.deepStrictEqual(notes, [
       {
         groupId: "storage",
         path: "src/a.ts",
@@ -659,8 +649,6 @@ it.effect("rewrites stored walkthroughs into the guided review vocabulary", () =
         body: "It was never read.",
       },
     ]);
-    // The stored document is explicit, not reliant on decoding defaults.
-    assert.deepStrictEqual(json, yield* encodeWalkthrough(walkthrough));
   }).pipe(Effect.provide(memoryDatabase())),
 );
 

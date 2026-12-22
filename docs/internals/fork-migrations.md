@@ -38,7 +38,6 @@ Fork columns on upstream tables:
 Fork-owned tables:
 
 - `auth_users`, `auth_user_access_changes` (001)
-- `fork_diff_walkthroughs` (005, documents rewritten by 006)
 - `fork_jira_user_credentials` (008)
 - `fork_jira_proposals` (009)
 - `fork_jira_remote_links` (011)
@@ -55,8 +54,9 @@ Fork-owned tables:
 - `fork_thread_branch_issue_keys` (028)
 
 Fork 029 drops `fork_projection_thread_jira_issues` (007, 010) and `fork_jira_breakdowns` (012).
+Fork 030 drops `fork_diff_walkthroughs` (005, 006), the table of the removed diff walkthroughs.
 Their migration files stay: the ledger skips the ids it recorded, and a fresh install runs them
-before 029 drops their tables. Removing an applied fork migration makes every start log a
+before 029 and 030 drop their tables. Removing an applied fork migration makes every start log a
 divergence warning, and renumbering one past the recorded ids runs it again.
 
 Fork indexes on upstream tables:

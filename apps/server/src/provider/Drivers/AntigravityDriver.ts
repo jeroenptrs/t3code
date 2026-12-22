@@ -46,7 +46,6 @@ import {
   makeLazyProviderAdapter,
   makeLazyProviderTextGeneration,
 } from "@t3tools/provider-core/server/lazyAdapter";
-import { cannotInvestigate } from "@t3tools/provider-core/server/textGeneration";
 import { acpSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import {
@@ -1264,7 +1263,6 @@ export const AntigravityDriver: ProviderDriver<
     });
     const textGeneration = yield* makeLazyProviderTextGeneration({
       driver: DRIVER,
-      investigationRefusal: cannotInvestigate("Antigravity"),
       load: Effect.promise(() => import("../../textGeneration/AntigravityTextGeneration.ts")).pipe(
         Effect.flatMap(({ makeAntigravityTextGeneration }) =>
           makeAntigravityTextGeneration({

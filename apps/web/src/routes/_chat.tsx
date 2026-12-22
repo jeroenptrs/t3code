@@ -8,7 +8,7 @@ import { SidebarInset } from "../components/ui/sidebar";
 import { resolveThreadRouteTarget } from "../threadRoutes";
 import { retainThreadFindForRoute } from "../components/chat/threadFindStore";
 import { ThreadLinkPrompt } from "../components/promptLinks/ThreadLinkPrompt";
-import { ThreadWalkthroughLink } from "../components/diffs/ThreadWalkthroughLink";
+import { ThreadGuideLink } from "../components/pullRequest/guide/ThreadGuideLink";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 import { requiresPairingRedirect } from "../authGate";
 
@@ -20,7 +20,7 @@ function ChatRouteLayout() {
       {shownTarget?.kind === "server" && !modalOpen ? (
         <>
           <ThreadLinkPrompt threadRef={shownTarget.threadRef} />
-          <ThreadWalkthroughLink
+          <ThreadGuideLink
             key={scopedThreadKey(shownTarget.threadRef)}
             threadRef={shownTarget.threadRef}
           />

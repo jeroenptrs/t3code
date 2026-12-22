@@ -128,9 +128,6 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.threadHandoffAdopt]: AuthOrchestrationOperateScope,
   // Send stores and sends a report from a thread's turn: the bar of running that thread.
   [WS_METHODS.agentFeedbackAnswerRequest]: AuthOrchestrationOperateScope,
-  [WS_METHODS.diffWalkthroughPut]: AuthOrchestrationOperateScope,
-  // Like writing a guide, a background walkthrough runs a model on this environment's providers.
-  [WS_METHODS.diffWalkthroughGenerate]: AuthOrchestrationOperateScope,
   // Approving writes to Jira as the caller; a reader may look at a proposal but not decide it.
   [WS_METHODS.jiraDecideProposal]: AuthOrchestrationOperateScope,
   // Insights configuration decides whose work is stored, so only administrators change it.
