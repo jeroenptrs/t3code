@@ -15,8 +15,8 @@ No pinned PR is open. Factories once built on Home
 `b5d05a6ebf3c0b99a097f2a197983cb1203669c6`) for its thread-management toolkit
 and watch reports, but nothing used them: the Foreman delegates through
 `t3_factory_delegate`, and upstream's delegated tasks wake their parent. The
-adapter is gone. #15975 closed unmerged on 2026-11-20, and the fork may still
-carry it for the Home feature itself.
+adapter is gone. #15975 closed unmerged on 2026-11-20, and the fork dropped
+its cherry-pick on 2026-12-22. Upstream's linked environments replace Home.
 
 Commits on this branch are re-hashed whenever `jeroen/dev` is rebuilt on a
 newer upstream base, so find them by subject when a SHA here is gone.
@@ -57,5 +57,5 @@ These fork commits fix upstream issues that no pulled PR covers yet.
 
 | Upstream issue                                                                                                                                                              | Commit on this branch                  | When upstream fixes it                                                                                                                                                                                                                       |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [#16565](https://github.com/pingdotgg/t3code/issues/16565), closed as a duplicate of merged [#23198](https://github.com/pingdotgg/t3code/pull/23198), which does not fix it | `f907bc69592`                          | Drop the fork commit's source change and keep its test in `ProviderSessionManager.test.ts`.                                                                                                                                                  |
-| [#23006](https://github.com/pingdotgg/t3code/issues/23006); #63072 makes woken turns wait for their run, so the fork's `fa05c4fe9f` is dropped                              | `7990f2d482a`, follow-up `d6421da726e` | #63072 does not cover a run that ends between the check and the dispatch. Drop both commits' source changes and keep "attaches a delegated task to the run that continued its completed parent run" in `Orchestrator.control-reads.test.ts`. |
+| [#16565](https://github.com/pingdotgg/t3code/issues/16565), closed as a duplicate of merged [#23198](https://github.com/pingdotgg/t3code/pull/23198), which does not fix it | `34bc065b75e`                          | Drop the fork commit's source change and keep its test in `ProviderSessionManager.test.ts`.                                                                                                                                                  |
+| [#23006](https://github.com/pingdotgg/t3code/issues/23006); #63072 makes woken turns wait for their run, so the fork's `fa05c4fe9f` is dropped                              | `509e8e6208a`, follow-up `6dd5d9ad676` | #63072 does not cover a run that ends between the check and the dispatch. Drop both commits' source changes and keep "attaches a delegated task to the run that continued its completed parent run" in `Orchestrator.control-reads.test.ts`. |

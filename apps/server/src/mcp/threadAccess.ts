@@ -351,7 +351,7 @@ export const resolveProjectId = (context: Caller, projectId: ProjectId | undefin
       ? Effect.succeed(context.caller.projectId)
       : Effect.fail(targetRequired(context.scope, "projectId"));
 
-export const resolveThreadId = (context: Caller, threadId: ThreadId | undefined) =>
+const resolveThreadId = (context: Caller, threadId: ThreadId | undefined) =>
   threadId !== undefined
     ? Effect.succeed(threadId)
     : context.caller !== undefined

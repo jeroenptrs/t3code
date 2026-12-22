@@ -55,14 +55,13 @@ import {
   AuthSourceControlWriteScope,
   AuthFilesystemReadScope,
 } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, FactoryId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import type { FilesystemBrowseResult } from "@t3tools/contracts/filesystem";
 import { type DesktopWslState, PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts/ipc";
 import type { Project } from "@t3tools/contracts/project";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
-import { FactoryId } from "@t3tools/contracts/factories";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useLocation, useNavigate, useRouter, useParams } from "@tanstack/react-router";
 import {
@@ -1851,9 +1850,10 @@ function OpenCommandPaletteDialog(props: {
   if (activeThread !== null) {
     const thread = activeThread;
     // Fork-only. Offered where the pull request's panel has a Guide tab to land on.
-    const guideUrl = activeThreadServerConfig?.settings.reviewGuidesEnabled
-      ? resolveOpenGuideUrl(thread)
-      : null;
+    const guideUrl =
+      activeThreadServerConfig?.settings?.reviewGuidesEnabled === true
+        ? resolveOpenGuideUrl(thread)
+        : null;
     if (guideUrl !== null) {
       actionItems.push({
         kind: "action",

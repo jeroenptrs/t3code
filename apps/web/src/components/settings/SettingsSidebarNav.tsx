@@ -38,7 +38,6 @@ import {
   UserRoundIcon,
   UsersRoundIcon,
   XIcon,
-  HouseIcon,
 } from "lucide-react";
 import { isHiddenSettingsPhrase } from "@t3tools/client-runtime/hidden-settings";
 import { resolveEventKeys } from "@t3tools/shared/keybindings";
@@ -82,8 +81,6 @@ import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { useCanOpenAccountSettings } from "./useCanOpenAccountSettings";
 import { useCanReadPortalUsers } from "./useCanReadPortalUsers";
 import { useCanReadInsights } from "../../state/insights";
-import { isElectron } from "../../env";
-import { primaryServerConfigAtom } from "../../state/server";
 
 const SnapShotIcon = createLucideIcon("snap-shot", [
   [
@@ -112,7 +109,6 @@ const SETTINGS_SECTION_ICONS: Readonly<
   Record<SettingsPath, ComponentType<{ className?: string }>>
 > = {
   "/settings/general": Settings2Icon,
-  "/settings/home": HouseIcon,
   "/settings/diagnostics": WrenchIcon,
   "/settings/voice": MicIcon,
   "/settings/appearance": PaletteIcon,
@@ -167,11 +163,6 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
   const canReadUsers = useCanReadPortalUsers();
   const canOpenAccount = useCanOpenAccountSettings();
   const canReadInsights = useCanReadInsights();
-  // Only a desktop app's own server can run Home.
-  const canRunHome = useAtomValue(
-    primaryServerConfigAtom,
-    (config) => isElectron && config?.homeWorkspaceRoot != null,
-  );
   // Empty groups hide.
   const navGroups = settingsNavGroups(useHasSecretProvidersEnvironment())
     .map((group) => ({
@@ -180,8 +171,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
         (to) =>
           (to !== "/settings/account" || canOpenAccount) &&
           (to !== "/settings/users" || canReadUsers) &&
-          (to !== "/settings/insights" || canReadInsights) &&
-          (to !== "/settings/home" || canRunHome),
+          (to !== "/settings/insights" || canReadInsights),
       ),
     }))
     .filter((group) => group.paths.length > 0);
