@@ -1556,13 +1556,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("linear jira issues tracker team api key connect bind project")],
   },
   {
-    id: "pull-request-auto-walkthrough",
-    title: "Generate walkthroughs automatically when a pull request is linked or pushed",
-    to: "/settings/source-control",
-    scope: "project-defaults",
-    searchTerms: ["diff walkthrough guide review background push linked pull request automatic"],
-  },
-  {
     id: "source-control",
     title: msg("Source control"),
     to: "/settings/source-control",
@@ -1646,19 +1639,20 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "review-guide-model",
-    title: msg("Guide and walkthrough model"),
+    title: msg("Review guide model"),
     to: "/settings/source-control",
-    searchTerms: [msg("pull request pr guided review guide diff walkthrough brief maintainer")],
+    // Hidden until review guides are on, so a search lands on the switch that shows it.
+    targetId: "review-guides",
+    searchTerms: [msg("pull request pr guided review guide brief maintainer")],
     environmentOnly: true,
     scope: "project-defaults",
   },
   {
     id: "review-guide-instructions",
-    title: msg("Guide and walkthrough instructions"),
+    title: msg("Review guide instructions"),
     to: "/settings/source-control",
-    searchTerms: [
-      msg("pull request pr guided review guide diff walkthrough preferences taste prompt custom"),
-    ],
+    targetId: "review-guides",
+    searchTerms: [msg("pull request pr guided review guide preferences taste prompt custom")],
     environmentOnly: true,
     scope: "project-defaults",
   },

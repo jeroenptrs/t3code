@@ -406,9 +406,6 @@ import * as FleetBroker from "./home/FleetBroker.ts";
 import * as FleetService from "./home/FleetService.ts";
 import * as HomeService from "./home/HomeService.ts";
 import * as WorkspaceReadAccess from "./workspace/WorkspaceReadAccess.ts";
-import * as DiffWalkthroughRunService from "./diffWalkthrough/DiffWalkthroughRunService.ts";
-import * as DiffWalkthroughService from "./diffWalkthrough/DiffWalkthroughService.ts";
-import * as DiffWalkthroughWriter from "./diffWalkthrough/DiffWalkthroughWriter.ts";
 import * as JiraActingUser from "./jira/JiraActingUser.ts";
 import * as JiraService from "./jira/JiraService.ts";
 import * as JiraProposals from "./jira/JiraProposals.ts";
@@ -3601,8 +3598,6 @@ const layerWsRpc = (
         const issueTrackers = yield* IssueTrackerConnections.IssueTrackerConnections;
         const reviewGuides = yield* PullRequestReviewGuideService.PullRequestReviewGuideService;
         const pullRequestSync = yield* PullRequestSyncReactor.PullRequestSyncReactor;
-        const diffWalkthroughWriter = yield* DiffWalkthroughWriter.DiffWalkthroughWriter;
-        const diffWalkthroughRuns = yield* DiffWalkthroughRunService.DiffWalkthroughRunService;
         const deviceService = yield* DeviceService.DeviceService;
         const orchestrationEngine = yield* Orchestrator.OrchestratorV2;
         const random = yield* SecureRandom.SecureRandom;
@@ -4789,14 +4784,6 @@ const layerWsRpc = (
             withPullRequestViewer(input, pullRequests.labelCandidates(input)),
           [WS_METHODS.pullRequestsSetLabels]: (input) =>
             withPullRequestViewer(input, pullRequests.setLabels(input)),
-          [WS_METHODS.diffWalkthroughSubscribe]: (input) =>
-            diffWalkthroughRuns.subscribe(input.target),
-          [WS_METHODS.diffWalkthroughPut]: (input) =>
-            diffWalkthroughWriter
-              .write(input.walkthrough)
-              .pipe(Effect.map(({ walkthrough }) => ({ walkthrough }))),
-          [WS_METHODS.diffWalkthroughGenerate]: (input) =>
-            diffWalkthroughRuns.generate(input.target),
           [WS_METHODS.sourceControlLookupRepository]: (input) =>
             Effect.andThen(
               input.cwd === undefined ? Effect.void : ensureReadable(input.cwd),
@@ -5621,9 +5608,6 @@ export const layer = Layer.unwrap(
     const peerThreadRelay = yield* PeerThreadRelay.PeerThreadRelay;
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const threadHandoff = yield* ThreadHandoff.ThreadHandoff;
-    const diffWalkthroughs = yield* DiffWalkthroughService.DiffWalkthroughService;
-    const diffWalkthroughWriter = yield* DiffWalkthroughWriter.DiffWalkthroughWriter;
-    const diffWalkthroughRuns = yield* DiffWalkthroughRunService.DiffWalkthroughRunService;
     const jira = yield* JiraService.JiraService;
     const jiraCredentials = yield* JiraUserCredentials.JiraUserCredentials;
     const jiraProposals = yield* JiraProposals.JiraProposals;
@@ -5689,20 +5673,6 @@ export const layer = Layer.unwrap(
                 Layer.provide(Layer.succeed(ThreadHandoff.ThreadHandoff, threadHandoff)),
               )
               .pipe(
-                // Shared with MCP, so an agent's write reaches every subscribed client.
-                Layer.provide(
-                  Layer.succeed(DiffWalkthroughService.DiffWalkthroughService, diffWalkthroughs),
-                ),
-                // Shared, so a run started by one client is the one every subscriber sees.
-                Layer.provide(
-                  Layer.succeed(
-                    DiffWalkthroughRunService.DiffWalkthroughRunService,
-                    diffWalkthroughRuns,
-                  ),
-                ),
-                Layer.provide(
-                  Layer.succeed(DiffWalkthroughWriter.DiffWalkthroughWriter, diffWalkthroughWriter),
-                ),
                 // Shared, so every client reads through the same Jira caches.
                 Layer.provide(Layer.succeed(JiraService.JiraService, jira)),
                 Layer.provide(
