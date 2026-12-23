@@ -98,7 +98,11 @@ import {
   ComposerAttachmentThumbnail,
 } from "../../components/ComposerAttachmentStrip";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
-import { ComposerEditor, type ComposerEditorHandle } from "../../components/ComposerEditor";
+import {
+  ComposerEditor,
+  type ComposerCitedQuote,
+  type ComposerEditorHandle,
+} from "../../components/ComposerEditor";
 import {
   COMPOSER_BOTTOM_GUTTER,
   COMPOSER_TRANSITION_DURATION_MS,
@@ -216,6 +220,8 @@ export interface ThreadComposerProps {
   readonly canSteerActiveTurn: boolean;
   readonly hidden: boolean;
   readonly editorRef?: RefObject<ComposerEditorHandle | null>;
+  /** A quote just added by Cite, whose comment opens for editing. */
+  readonly citationToComment?: ComposerCitedQuote | null;
   readonly onChangeDraftMessage: (value: string) => void;
   readonly onPickDraftMedia: (source: ComposerMediaSource) => Promise<void>;
   readonly onPickDraftFiles: () => Promise<void>;
@@ -1186,6 +1192,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   onOpenAttachment={openDraftDocument}
                   chipsInert={!isExpanded}
                   onInertChipPress={() => inputRef.current?.focus()}
+                  citationToComment={props.citationToComment}
+                  onCitationCommentClose={() => inputRef.current?.focus()}
                   ref={inputRef}
                   multiline
                   value={draftMessage}

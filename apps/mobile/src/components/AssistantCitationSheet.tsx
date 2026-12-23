@@ -3,9 +3,9 @@ import {
   type AssistantCitation,
 } from "@t3tools/contracts/assistantCitations";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { T, useGT } from "gt-react-native";
-import { Platform, ScrollView, TextInput, View } from "react-native";
+import { Platform, ScrollView, TextInput, View, type TextInputInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOpenLinkedThread } from "../features/threads/useOpenLinkedThread";
 import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
@@ -40,11 +40,15 @@ export function AssistantCitationSheet(props: {
   readonly onRemove?: () => void;
   readonly onCommentChange?: (comment: string) => void;
   readonly canChangeComment?: (comment: string) => boolean;
+  /** Focuses the comment once the sheet is up, as after Cite. */
+  readonly focusComment?: boolean;
 }) {
   const gt = useGT();
   const openLinkedThread = useOpenLinkedThread();
   const insets = useSafeAreaInsets();
   const citation = props.citation;
+  const editable = props.onCommentChange !== undefined;
+  const commentInput = useRef<TextInputInstance>(null);
   const [comment, setComment] = useState(citation.comment ?? "");
   const commentChanged = comment.trim() !== (citation.comment ?? "");
   const commentTooLong = commentChanged && props.canChangeComment?.(comment) === false;
@@ -58,7 +62,11 @@ export function AssistantCitationSheet(props: {
   return (
     <Sheet
       title={gt({ context: "noun, a quoted passage" })`Quote`}
+      // Closing saves the comment, so it reads Done rather than an X that looks like cancel.
+      closeLabel={editable ? gt`Done` : undefined}
       onClose={close}
+      // autoFocus runs before the sheet is on screen, and the keyboard would not open.
+      onShown={editable && props.focusComment ? () => commentInput.current?.focus() : undefined}
       dismissDisabled={commentTooLong}
     >
       <ScrollView
@@ -80,9 +88,10 @@ export function AssistantCitationSheet(props: {
             {contextAfter(citation.suffix)}
           </Text>
         </View>
-        {props.onCommentChange ? (
+        {editable ? (
           <ListSection title={gt({ context: "noun" })`Comment`}>
             <TextInput
+              ref={commentInput}
               accessibilityLabel={gt`Comment on quote`}
               placeholder={gt`Add an optional comment…`}
               placeholderTextColorClassName="accent-foreground-muted"

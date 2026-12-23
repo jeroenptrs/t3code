@@ -502,6 +502,16 @@ export interface ThreadFeedHistoryControls {
   readonly hasDeferredTurnWork: boolean;
 }
 
+export interface CiteAssistantTextOptions {
+  /** Opens the new chip's comment, as desktop does when citing reply text. */
+  readonly openComment?: boolean;
+}
+
+export type CiteAssistantText = (
+  citation: AssistantCitation,
+  options?: CiteAssistantTextOptions,
+) => boolean;
+
 export interface ThreadFeedProps {
   readonly childThreadInputs?: ThreadFeedDisplay["childThreadInputs"];
   readonly onOpenAgents?: (() => void) | undefined;
@@ -553,7 +563,7 @@ export interface ThreadFeedProps {
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
   readonly canCiteInThread?: boolean;
-  readonly onCiteAssistantText?: (citation: AssistantCitation) => boolean;
+  readonly onCiteAssistantText?: CiteAssistantText;
   readonly onAttachPreviewFile?: AttachPreviewFile | undefined;
 }
 
@@ -1497,7 +1507,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   readonly environmentId: EnvironmentId;
   readonly citationSource?: Pick<AssistantCitation, "threadId" | "messageId">;
   readonly onCopyThought?: () => void;
-  readonly onCiteAssistantText?: (citation: AssistantCitation) => void;
+  readonly onCiteAssistantText?: CiteAssistantText;
   readonly markdownStyles: MarkdownStyleSet;
   readonly linkHandlers: MarkdownLinkHandlers;
   readonly reply?: MarkdownLinkReply | undefined;
@@ -1524,17 +1534,27 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
     markdown: string;
     selectors: ReturnType<typeof collectMobileAssistantTextSelectors>;
   } | null>(null);
-  if (quoteSelection !== null && quoteSelection.markdown !== liveMarkdown) setQuoteSelection(null);
+  // iOS cannot present the quote's comment sheet while this picker is still closing.
+  const [chosenQuote, setChosenQuote] = useState<
+    ReturnType<typeof collectMobileAssistantTextSelectors>[number] | null
+  >(null);
+  if (quoteSelection !== null && quoteSelection.markdown !== liveMarkdown) {
+    setQuoteSelection(null);
+    setChosenQuote(null);
+  }
   const quoteChoices = quoteSelection?.selectors ?? [];
   const cite = ({ selector }: (typeof quoteChoices)[number]) => {
     if (!props.citationSource || !props.onCiteAssistantText) return;
     setQuoteSelection(null);
-    props.onCiteAssistantText({
-      version: 1,
-      environmentId: props.environmentId,
-      ...props.citationSource,
-      ...selector,
-    });
+    props.onCiteAssistantText(
+      {
+        version: 1,
+        environmentId: props.environmentId,
+        ...props.citationSource,
+        ...selector,
+      },
+      { openComment: true },
+    );
   };
   const models = useModelMentions(props.environmentId, props.markdown);
   const threadIcons = useThreadChipIcons(props.environmentId, liveMarkdown);
@@ -1598,7 +1618,15 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
         }
       />
       {quoteChoices.length > 0 && props.onCiteAssistantText ? (
-        <Sheet title={gt`Choose quote source`} onClose={() => setQuoteSelection(null)}>
+        <Sheet
+          title={gt`Choose quote source`}
+          open={chosenQuote === null}
+          onClose={() => {
+            setQuoteSelection(null);
+            setChosenQuote(null);
+            if (chosenQuote) cite(chosenQuote);
+          }}
+        >
           <ScrollView
             contentInsetAdjustmentBehavior="automatic"
             contentContainerStyle={{ padding: 20 }}
@@ -1611,7 +1639,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
                   key={choice.selector.start}
                   label={gt`Occurrence ${{ index: choice.index + 1 }} of ${{ count: choice.count }}`}
                   description={`${choice.selector.prefix}${choice.selector.text}${choice.selector.suffix}`}
-                  onPress={() => cite(choice)}
+                  onPress={() => setChosenQuote(choice)}
                 />
               ))}
             </ListSection>
@@ -2211,7 +2239,7 @@ type AssistantMessageRowProps = {
   readonly markdownLinkHandlers: MarkdownLinkHandlers;
   readonly renderMarkdownImage: MarkdownImageRenderer;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
-  readonly onCiteAssistantText?: (citation: AssistantCitation) => void;
+  readonly onCiteAssistantText?: CiteAssistantText;
   readonly onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
   readonly onPressPreview: (source: FilePreviewSource) => void;
   readonly onPlaybackStart: () => void;

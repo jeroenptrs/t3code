@@ -5,6 +5,7 @@ import { FormSheet } from "react-native-screens";
 import { useResolveClassNames } from "uniwind";
 import { AppBar } from "./AppBar";
 import { BottomSheetContext } from "./BottomSheetContext";
+import { Button } from "./Button";
 import { RoutedFormSheetContext } from "./RoutedFormSheetContext";
 import { ScreenContent } from "./ScreenContent";
 import { SheetOpenContext } from "./SheetOpenContext";
@@ -57,7 +58,18 @@ export function Sheet(props: SheetProps) {
                 hideBottomBorder
                 {...(confirm
                   ? { confirm, onClose: close, closeAccessibilityLabel: gt`Cancel` }
-                  : { onBack: close })}
+                  : props.closeLabel
+                    ? {
+                        trailing: (
+                          <Button
+                            label={props.closeLabel}
+                            tone="text"
+                            disabled={props.dismissDisabled}
+                            onPress={() => close?.()}
+                          />
+                        ),
+                      }
+                    : { onBack: close })}
               />
             )}
             <ScreenContent avoidsKeyboard={confirm !== undefined || page?.confirm !== undefined}>

@@ -21,6 +21,8 @@ export interface SheetProps {
   readonly open?: boolean;
   /** Runs once the sheet is on screen. */
   readonly onShown?: (() => void) | undefined;
+  /** Replaces the close icon with a text button, such as "Done" when closing saves. */
+  readonly closeLabel?: string;
   /** Blocks the close button and the swipe, such as while a submit is in flight. */
   readonly dismissDisabled?: boolean;
   /**

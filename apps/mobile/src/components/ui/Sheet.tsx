@@ -62,8 +62,12 @@ export function Sheet(props: SheetProps) {
         ];
   const closeItem = {
     type: "button" as const,
-    icon: { name: "xmark" as const, type: "sfSymbol" as const },
-    accessibilityLabel: confirm ? gt`Cancel` : gt`Close ${{ title: props.title }}`,
+    ...(props.closeLabel && !confirm
+      ? { title: props.closeLabel, variant: "done" as const }
+      : { icon: { name: "xmark" as const, type: "sfSymbol" as const } }),
+    accessibilityLabel: confirm
+      ? gt`Cancel`
+      : (props.closeLabel ?? gt`Close ${{ title: props.title }}`),
     identifier: `app-sheet-close-${screenId}`,
     disabled: props.dismissDisabled,
     onPress: close,

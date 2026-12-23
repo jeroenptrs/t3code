@@ -56,6 +56,14 @@ import {
   type ComposerDocumentAttachment,
 } from "../lib/composerContext";
 
+/** A quote chip in the draft, located as it was in `original`. */
+export interface ComposerCitedQuote {
+  readonly source: string;
+  readonly start: number;
+  readonly end: number;
+  readonly original: string;
+}
+
 export type ComposerEditorProps = NativeComposerEditorProps & {
   readonly acceptPendingContextPaste?: boolean;
   readonly onContextPasteStart?: () => (success: boolean) => void;
@@ -66,6 +74,9 @@ export type ComposerEditorProps = NativeComposerEditorProps & {
   readonly onOpenAttachment?: (attachment: ComposerDocumentAttachment) => void;
   readonly chipsInert?: boolean;
   readonly onInertChipPress?: () => void;
+  /** Opens this quote's sheet with its comment focused; a new object opens it again. */
+  readonly citationToComment?: ComposerCitedQuote | null;
+  readonly onCitationCommentClose?: () => void;
 };
 
 export function ComposerEditor({
@@ -78,6 +89,8 @@ export function ComposerEditor({
   onOpenAttachment,
   chipsInert,
   onInertChipPress,
+  citationToComment,
+  onCitationCommentClose,
   ...props
 }: ComposerEditorProps) {
   const m = useMessages();
@@ -108,7 +121,14 @@ export function ComposerEditor({
     end: number;
     original: string;
     generation: number;
+    focusComment?: boolean;
   } | null>(null);
+  const [requestedCitation, setRequestedCitation] = useState(citationToComment);
+  if (citationToComment !== requestedCitation) {
+    setRequestedCitation(citationToComment);
+    if (citationToComment)
+      setOpened({ ...citationToComment, generation: readResetGeneration(), focusComment: true });
+  }
   const selected = opened && opened.generation === readResetGeneration() ? opened : null;
   const linkedEnvironments = useLinkedEnvironments(environmentId ?? null);
   const models = useModelMentions(environmentId ?? draft.project?.environmentId, props.value);
@@ -340,7 +360,11 @@ export function ComposerEditor({
       {selectedCitation ? (
         <AssistantCitationSheet
           citation={selectedCitation}
-          onClose={() => setOpened(null)}
+          focusComment={selected?.focusComment === true}
+          onClose={() => {
+            setOpened(null);
+            if (selected?.focusComment) onCitationCommentClose?.();
+          }}
           onRemove={removeSelected}
           onCommentChange={commentSelectedCitation}
           canChangeComment={

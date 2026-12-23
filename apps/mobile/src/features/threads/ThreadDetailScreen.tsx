@@ -160,7 +160,7 @@ import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspace
 import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { collectProviderUsageLimits } from "@t3tools/shared/usageLimits";
-import type { ComposerEditorHandle } from "../../components/ComposerEditor";
+import type { ComposerCitedQuote, ComposerEditorHandle } from "../../components/ComposerEditor";
 import type { StatusTone } from "../../components/StatusPill";
 import {
   getComposerDraftSnapshot,
@@ -257,7 +257,11 @@ import {
   type ThreadComposerProps,
 } from "./ThreadComposer";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
-import { ThreadFeed, type ThreadFeedHistoryControls } from "./ThreadFeed";
+import {
+  type CiteAssistantTextOptions,
+  ThreadFeed,
+  type ThreadFeedHistoryControls,
+} from "./ThreadFeed";
 import { WorkspaceMutationIdProvider } from "./WorkspaceMutationIdProvider";
 import { useThreadHasSubagents, useThreadTurnSubagents } from "./ThreadAgentsSheet";
 import { ComposerQueuedEditBanner } from "./ComposerQueuedEdit";
@@ -1708,6 +1712,7 @@ function ThreadDetailBody(
     composerEditorRef.current?.blur();
   };
 
+  const [citationToComment, setCitationToComment] = useState<ComposerCitedQuote | null>(null);
   const canCiteInThread =
     props.composerDraftKey !== null &&
     !isProviderSubagent &&
@@ -1715,18 +1720,23 @@ function ThreadDetailBody(
     !props.draftMode?.interactionLocked;
   const canCiteAssistantText =
     canCiteInThread && !props.isSavingQueuedEdit && pendingSendOwnerKey !== props.composerDraftKey;
-  const handleCiteAssistantText = useStableCallback((citation: AssistantCitation) => {
-    if (!canCiteAssistantText || props.composerDraftKey === null) return false;
-    if (!insertComposerCitation(props.composerDraftKey, citation)) {
-      Dialog.alert(
-        gt`Could not add quote`,
-        gt`This quote would make the message too long to send. Shorten the draft or select less text.`,
-      );
-      return false;
-    }
-    composerEditorRef.current?.focus();
-    return true;
-  });
+  const handleCiteAssistantText = useStableCallback(
+    (citation: AssistantCitation, options?: CiteAssistantTextOptions) => {
+      if (!canCiteAssistantText || props.composerDraftKey === null) return false;
+      const inserted = insertComposerCitation(props.composerDraftKey, citation);
+      if (!inserted) {
+        Dialog.alert(
+          gt`Could not add quote`,
+          gt`This quote would make the message too long to send. Shorten the draft or select less text.`,
+        );
+        return false;
+      }
+      // As on desktop, citing reply text goes straight to the quote's comment.
+      if (options?.openComment) setCitationToComment(inserted);
+      else composerEditorRef.current?.focus();
+      return true;
+    },
+  );
 
   const handleUseArtifactTemplate = useStableCallback((template: CodexArtifactTemplate) => {
     const draftMessage =
@@ -2306,6 +2316,7 @@ function ThreadDetailBody(
                         canOperateThread={props.canOperateThread}
                         reportedModelSelection={reportedModelSelection}
                         editorRef={composerEditorRef}
+                        citationToComment={citationToComment}
                         promptSuggestion={
                           props.draftMode ||
                           !props.canOperateThread ||
