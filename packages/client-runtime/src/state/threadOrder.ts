@@ -320,9 +320,19 @@ export function createPendingThreadOrder(input: {
   const orderedIds =
     step && threadOrderAfterMove(input.ordered.map(rowId), step.movedId, step.destination);
   if (!orderedIds) throw new Error("Cannot begin an invalid thread move");
+  return holdThreadOrder({ ...input, orderedIds });
+}
+
+/** Holds `ordered` in `orderedIds` order until the server confirms the assigned keys. */
+export function holdThreadOrder(input: {
+  readonly section: PendingThreadOrder["section"];
+  readonly ordered: readonly OrderRow[];
+  readonly orderedIds: readonly string[];
+  readonly assignments: readonly { readonly id: string; readonly orderKey: string }[];
+}): PendingThreadOrder {
   return {
     section: input.section,
-    orderedIds,
+    orderedIds: input.orderedIds,
     // Grouped rows' sort keys move when another member saves, so the hold tracks saved keys.
     before: new Map(input.ordered.map((row) => [rowId(row), savedOrder(row, input.section)])),
     assignments: new Map(input.assignments.map(({ id, orderKey }) => [id, orderKey])),
